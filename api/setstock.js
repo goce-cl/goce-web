@@ -4,7 +4,7 @@
 
 const SB = process.env.SUPABASE_URL || "";
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-const TOKEN = "20df0e5e27d3133204e7405f2a87a2880bdb";
+const TOKEN = process.env.SYNC_TOKEN || "";
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -12,7 +12,7 @@ module.exports = async (req, res) => {
   try {
     const d = (typeof req.body === "string") ? JSON.parse(req.body || "{}") : (req.body || {});
     const token = d.token || (req.query && req.query.k) || "";
-    if (token !== TOKEN) { res.status(403).json({ ok: false }); return; }
+    if (!TOKEN || token !== TOKEN) { res.status(403).json({ ok: false }); return; }
     if (!SB || !KEY) { res.status(500).json({ ok: false, error: "config" }); return; }
 
     const stock = d.stock || {};
