@@ -407,6 +407,19 @@
   }
   .historia-cierre b{color:#F2AA8A}
 
+  /* ---------- SECCIÓN CONTÁCTANOS ---------- */
+  .contacto{
+    position:relative;z-index:2;color:#fff;text-align:center;
+    background:#2a1006;border-top:1px solid rgba(242,170,138,.18);
+    padding:64px 22px 90px;
+  }
+  .contacto h2{font-size:clamp(23px,5vw,36px);margin:0 auto 14px;color:#fff;font-weight:800}
+  .contacto-lead{
+    max-width:520px;margin:0 auto 30px;font-size:clamp(15px,3.6vw,18px);
+    line-height:1.6;color:rgba(255,255,255,.86);font-weight:300;
+  }
+  .contacto-links{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+
   /* ---------- MODAL ---------- */
   /* Siempre renderizado (para que el vidrio ya esté "calentito"), pero
      invisible y sin capturar clics hasta que se abre. Así el efecto liquid
@@ -735,6 +748,17 @@
       <p>Hoy seguimos experimentando, creando y buscando nuevas formas de hacer que la comida sea un poco más entretenida.</p>
     </div>
     <p class="historia-cierre"><b>GOCE.</b> Pruébalo con todo.</p>
+  </section>
+
+  <!-- ====== CONTÁCTANOS ====== -->
+  <section class="contacto" id="contacto">
+    <h2>Contáctanos</h2>
+    <p class="contacto-lead">¿Preguntas, pedidos especiales o ideas para hacer algo juntos? Escríbenos.</p>
+    <div class="contacto-links">
+      <a class="hero-news destacado" href="https://wa.me/56957459591" target="_blank" rel="noopener">💬 WhatsApp +56 9 5745 9591</a>
+      <a class="hero-news suave" href="mailto:goce.salsas@gmail.com">✉️ goce.salsas@gmail.com</a>
+      <a class="hero-news suave" href="https://www.instagram.com/goce_cl/" target="_blank" rel="noopener">📸 @goce_cl</a>
+    </div>
   </section>
 
   <!-- ====== MODAL REGISTRO ====== -->
