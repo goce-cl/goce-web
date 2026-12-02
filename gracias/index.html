@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>¡Gracias! · GOCE</title>
+<link rel="icon" type="image/png" href="/favicon.png" />
+<!-- Google tag (gtag.js) — GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-30T3SZ4RLB"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-30T3SZ4RLB');
+
+  // Evento de COMPRA para GA4 — solo si Mercado Pago volvió con pago APROBADO.
+  // transaction_id (el orderId) hace que GA no cuente dos veces si se refresca.
+  (function(){
+    try{
+      var q = new URLSearchParams(location.search);
+      var status = (q.get('status') || q.get('collection_status') || '').toLowerCase();
+      var txid = q.get('external_reference') || q.get('payment_id') || q.get('collection_id') || '';
+      if(status === 'approved' && txid){
+        gtag('event', 'purchase', { transaction_id: String(txid), currency: 'CLP' });
+      }
+    }catch(e){}
+  })();
+</script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Helvetica Neue',Arial,sans-serif;color:#fff;text-align:center;
+    background:linear-gradient(160deg,#e8934a 0%,#d8622f 55%,#b83d1c 100%);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:20px;padding:30px;min-height:100svh;
+  }
+  img.face{width:clamp(110px,32vw,160px);filter:drop-shadow(0 8px 20px rgba(0,0,0,.3))}
+  h1{font-size:clamp(26px,7vw,42px)}
+  p{font-size:clamp(15px,4vw,19px);opacity:.95;max-width:440px;line-height:1.55;font-weight:300}
+  a.btn{
+    margin-top:12px;background:#fff;color:#c0421f;text-decoration:none;font-weight:800;
+    padding:14px 30px;border-radius:999px;font-size:16px;box-shadow:0 8px 22px rgba(0,0,0,.2);
+  }
+</style>
+</head>
+<body>
+  <img class="face" src="/favicon.png" alt="GOCE" />
+  <h1>¡Gracias por tu compra! 🍯</h1>
+  <p>Tu pedido está confirmado. Te contactaremos para coordinar el envío. <br>¡Prepárate para puro goce! 🌶️🔥</p>
+  <a class="btn" href="https://goce.cl">Volver a GOCE</a>
+</body>
+</html>

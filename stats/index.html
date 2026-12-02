@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>GOCE · Embudo</title>
+<style>
+  :root{ --bg:#2a1810; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.14);
+    --accent:#F2AA8A; --txt:#fff; --dim:rgba(255,255,255,.62); --green:#8fe3a8; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Helvetica Neue',Arial,sans-serif;color:var(--txt);
+    background:linear-gradient(180deg,#3a1c0d,#1c0e07);min-height:100vh;padding:24px 16px 60px}
+  .wrap{max-width:680px;margin:0 auto}
+  h1{font-size:24px;margin-bottom:4px}
+  .sub{color:var(--dim);font-size:14px;margin-bottom:22px}
+
+  /* Gate */
+  .gate{max-width:340px;margin:16vh auto 0;text-align:center;background:var(--card);
+    border:1px solid var(--line);border-radius:18px;padding:30px 24px}
+  .gate h2{font-size:20px;margin-bottom:14px}
+  .gate input{width:100%;padding:13px 14px;border-radius:10px;border:1.5px solid var(--line);
+    background:rgba(255,255,255,.92);color:#222;font-size:16px;text-align:center;margin-bottom:12px}
+  .gate button,.btn{background:var(--accent);color:#3a1e12;border:none;cursor:pointer;
+    padding:12px 20px;border-radius:11px;font-size:15px;font-weight:800;transition:background .2s}
+  .gate button{width:100%}
+  .gate .err{color:#ff9a7a;font-size:13px;margin-top:10px;min-height:16px}
+
+  .filtros{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+  .filtros button{background:var(--card);color:var(--txt);border:1px solid var(--line);
+    padding:8px 16px;border-radius:999px;font-size:13.5px;font-weight:700;cursor:pointer}
+  .filtros button.on{background:var(--accent);color:#3a1e12;border-color:var(--accent)}
+  .refresh{margin-left:auto;background:transparent;border:1px solid var(--line);color:var(--dim)}
+
+  .funnel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 18px}
+  .row{margin-bottom:16px}
+  .row:last-child{margin-bottom:0}
+  .row .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .row .name{font-size:14.5px;font-weight:700}
+  .row .name .emoji{margin-right:7px}
+  .row .nums{font-size:14px;color:var(--dim)}
+  .row .nums b{color:var(--txt);font-size:18px;font-weight:800}
+  .bar{height:26px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden}
+  .bar span{display:block;height:100%;border-radius:8px;
+    background:linear-gradient(90deg,#F2AA8A,#e8926e);transition:width .5s ease;min-width:2px}
+  .row.final .bar span{background:linear-gradient(90deg,#8fe3a8,#5fc98a)}
+  .drop{font-size:12px;color:var(--dim);margin-top:5px}
+  .drop b{color:#ffcf9e}
+
+  .conclu{margin-top:22px;background:rgba(242,170,138,.12);border:1px solid rgba(242,170,138,.4);
+    border-radius:16px;padding:18px}
+  .conclu h3{font-size:15px;margin-bottom:8px}
+  .conclu p{font-size:14px;color:rgba(255,255,255,.9);line-height:1.55;margin-bottom:6px}
+  .kpi{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+  .kpi .box{flex:1 1 140px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi .box .n{font-size:26px;font-weight:800}
+  .kpi .box .l{font-size:12.5px;color:var(--dim);margin-top:2px}
+  .loading,.empty{text-align:center;color:var(--dim);padding:40px 0;font-size:15px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+  <!-- Puerta de acceso -->
+  <div class="gate" id="gate">
+    <h2>🔒 Panel GOCE</h2>
+    <input id="code" type="password" placeholder="Código de acceso" autocomplete="off" />
+    <button onclick="checkCode()">Entrar</button>
+    <div class="err" id="gateErr"></div>
+  </div>
+
+  <!-- Panel -->
+  <div class="wrap" id="panel" hidden>
+    <h1>📊 Embudo de GOCE</h1>
+    <p class="sub">De la visita a la compra. Cada paso cuenta visitantes únicos.</p>
+
+    <div class="filtros">
+      <button data-days="7">7 días</button>
+      <button data-days="30" class="on">30 días</button>
+      <button data-days="0">Todo</button>
+      <button class="refresh" onclick="cargar()">↻ Actualizar</button>
+    </div>
+
+    <div class="kpi" id="kpi"></div>
+    <div id="cuerpo"><div class="loading">Cargando…</div></div>
+  </div>
+
+<script>
+  var CODE = "gozador";   // 🔑 cámbialo por el que quieras (compártelo con Enrique)
+  var dias = 30;
+
+  function checkCode(){
+    var v = document.getElementById('code').value.trim().toLowerCase();
+    if(v === CODE){ try{ sessionStorage.setItem('goce_stats_ok','1'); }catch(e){} abrir(); }
+    else { document.getElementById('gateErr').textContent = 'Código incorrecto'; }
+  }
+  function abrir(){
+    document.getElementById('gate').hidden = true;
+    document.getElementById('panel').hidden = false;
+    cargar();
+  }
+  document.getElementById('code').addEventListener('keydown', function(e){ if(e.key==='Enter') checkCode(); });
+  try{ if(sessionStorage.getItem('goce_stats_ok')==='1') abrir(); }catch(e){}
+
+  document.querySelectorAll('.filtros button[data-days]').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('.filtros button[data-days]').forEach(function(x){ x.classList.remove('on'); });
+      b.classList.add('on'); dias = parseInt(b.getAttribute('data-days'),10); cargar();
+    });
+  });
+
+  var PASOS = [
+    { key:'visitas',   label:'Visitas',              emoji:'👀' },
+    { key:'productos', label:'Vieron los productos',  emoji:'🍯' },
+    { key:'carrito',   label:'Agregaron al carrito',  emoji:'🛒' },
+    { key:'checkout',  label:'Abrieron el pago',      emoji:'📝' },
+    { key:'pagar',     label:'Clic en “Pagar”',       emoji:'💳' },
+    { key:'pagado',    label:'Pagaron',               emoji:'✅', final:true }
+  ];
+  var pct = function(a,b){ return b>0 ? Math.round(a/b*100) : 0; };
+
+  async function cargar(){
+    var cuerpo = document.getElementById('cuerpo');
+    var kpi = document.getElementById('kpi');
+    cuerpo.innerHTML = '<div class="loading">Cargando…</div>';
+    kpi.innerHTML = '';
+    try{
+      var r = await fetch('/api/funnel?days=' + dias + '&t=' + Date.now());
+      var d = await r.json();
+      if(!d || d.ok === false){ cuerpo.innerHTML = '<div class="empty">No se pudieron cargar los datos.</div>'; return; }
+      render(d);
+    }catch(e){ cuerpo.innerHTML = '<div class="empty">Error de conexión.</div>'; }
+  }
+
+  function render(d){
+    var top = d.visitas || 0;
+    var kpi = document.getElementById('kpi');
+    kpi.innerHTML =
+      box(top, 'Visitas') +
+      box(d.pagado || 0, 'Compras') +
+      box(pct(d.pagado||0, top) + '%', 'Conversión total');
+
+    if(top === 0){
+      document.getElementById('cuerpo').innerHTML =
+        '<div class="empty">Aún no hay datos en este período.<br>Comparte goce.cl y vuelve en un rato 🌶️</div>';
+      return;
+    }
+
+    var html = '<div class="funnel">';
+    var prev = null, maxDropIdx = -1, maxDrop = -1;
+    PASOS.forEach(function(p, i){
+      var val = d[p.key] || 0;
+      var w = Math.max(top>0 ? (val/top*100) : 0, val>0 ? 2 : 0);
+      var contin = (prev !== null && prev.val > 0) ? pct(val, prev.val) : null;
+      var dropTxt = '';
+      if(contin !== null){
+        var perdida = 100 - contin;
+        if(perdida > maxDrop){ maxDrop = perdida; maxDropIdx = i; }
+        dropTxt = '<div class="drop">Siguieron desde “'+prev.label+'”: <b>'+contin+'%</b> (se fueron '+perdida+'%)</div>';
+      }
+      html += '<div class="row'+(p.final?' final':'')+'">'
+        + '<div class="top"><span class="name"><span class="emoji">'+p.emoji+'</span>'+p.label+'</span>'
+        + '<span class="nums"><b>'+val+'</b> · '+pct(val,top)+'% de visitas</span></div>'
+        + '<div class="bar"><span style="width:'+w+'%"></span></div>'
+        + dropTxt + '</div>';
+      prev = { val:val, label:p.label };
+    });
+    html += '</div>';
+
+    // Conclusión automática: mayor punto de fuga
+    html += '<div class="conclu"><h3>💡 Conclusión</h3>';
+    if(maxDropIdx > 0){
+      var antes = PASOS[maxDropIdx-1].label, ahora = PASOS[maxDropIdx].label;
+      html += '<p>El mayor punto de fuga está entre <b>“'+antes+'”</b> y <b>“'+ahora+'”</b>: '
+            + 'ahí se va el <b>'+Math.round(maxDrop)+'%</b>. Es donde más conviene mejorar.</p>';
+    }
+    html += '<p>De cada 100 visitas, <b>'+pct(d.pagado||0, top)+'</b> terminan comprando.</p>';
+    html += '</div>';
+
+    document.getElementById('cuerpo').innerHTML = html;
+  }
+
+  function box(n, l){ return '<div class="box"><div class="n">'+n+'</div><div class="l">'+l+'</div></div>'; }
+</script>
+</body>
+</html>

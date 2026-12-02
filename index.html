@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GOCE</title>
+<!-- Icono de la pestaña (favicon) -->
+<link rel="icon" type="image/png" href="favicon.png" />
+<link rel="apple-touch-icon" href="favicon.png" />
+<!-- Google tag (gtag.js) — GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-30T3SZ4RLB"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-30T3SZ4RLB');
+</script>
+<style>
+  :root{
+    --accent:#e8b04b;         /* color del botón / detalles */
+    --accent-dark:#c8933a;
+    --text:#ffffff;
+    --overlay:rgba(0,0,0,.45); /* oscurece el video para leer mejor */
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;font-family:'Helvetica Neue',Arial,sans-serif;color:var(--text)}
+  /* Sin destello gris al tocar botones en móvil, y sin zoom por doble-tap */
+  button,a,.step-btn,.qty button,.buy,.cta,.pack-add,.cart-fab{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+
+  /* ---------- VIDEO DE FONDO ---------- */
+  .bg-video{
+    position:fixed;inset:0;width:100%;height:100%;
+    object-fit:cover;z-index:-2;pointer-events:none;
+    background:#1c0e07;
+  }
+  /* Si iOS bloquea el autoplay, NO mostramos su botón de play fantasma (queda el poster) */
+  .bg-video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none}
+  .bg-video::-webkit-media-controls{display:none!important}
+  .bg-video::-webkit-media-controls-overlay-play-button{display:none!important}
+  /* Fallback si el video no carga */
+  body{background:linear-gradient(135deg,#1a1a1a 0%,#2b2118 60%,#3a2c15 100%)}
+  .overlay{position:fixed;inset:0;background:var(--overlay);z-index:-1}
+
+  /* ---------- CONTENIDO CENTRAL ---------- */
+  .hero{
+    position:relative;
+    min-height:100vh;min-height:100svh;display:flex;flex-direction:column;
+    align-items:center;justify-content:flex-end;text-align:center;
+    padding:24px 24px clamp(40px,9vh,90px);gap:24px;
+  }
+  .logo{
+    font-size:clamp(48px,12vw,120px);
+    font-weight:800;letter-spacing:.15em;
+    text-shadow:0 4px 30px rgba(0,0,0,.6);
+  }
+  .logo-img{
+    position:absolute;top:clamp(24px,7vh,80px);left:50%;transform:translateX(-50%);
+    width:clamp(240px,60vw,440px);height:auto;
+    filter:drop-shadow(0 6px 24px rgba(0,0,0,.55));
+  }
+  .tagline{
+    font-size:clamp(14px,3.5vw,20px);
+    opacity:.9;font-weight:300;letter-spacing:.05em;max-width:600px;
+  }
+
+  /* ---------- PERSONAJE QUE SE ASOMA (posiciones aleatorias, izq/der) ---------- */
+  .peek{
+    position:fixed;left:0;top:50%;
+    z-index:5;pointer-events:auto;cursor:pointer;
+    transform:translateX(-140%);             /* escondido por defecto (hasta que el JS lo mueve) */
+    /* Deslizamiento suave que FRENA justo en el borde, sin rebote ni pasarse
+       (así nunca se despega del borde ni se ve el corte del dibujo). */
+    transition:transform .55s cubic-bezier(0.16,1,0.3,1);
+    will-change:transform;
+  }
+  .peek-img{
+    display:block;height:clamp(200px,40vh,380px);width:auto;
+    filter:drop-shadow(0 10px 22px rgba(0,0,0,.35));
+    transform-origin:bottom center;
+  }
+  /* Saltito al hacer click (se anima la imagen, no el wrapper, así no rompe el deslizamiento) */
+  .peek.react .peek-img{ animation:peekJump .6s ease; }
+  @keyframes peekJump{
+    0%{transform:translateY(0) rotate(0)}
+    25%{transform:translateY(-24px) rotate(-7deg)}
+    50%{transform:translateY(0) rotate(5deg)}
+    72%{transform:translateY(-10px) rotate(-3deg)}
+    100%{transform:translateY(0) rotate(0)}
+  }
+  /* Mensajito flotante al hacer click */
+  .peek-msg{
+    position:fixed;z-index:6;pointer-events:none;
+    background:#fff;color:#3a1e12;font-weight:800;font-size:15px;white-space:nowrap;
+    padding:8px 14px;border-radius:16px;box-shadow:0 8px 20px rgba(0,0,0,.28);
+    animation:msgFloat 1.3s ease forwards;
+  }
+  .peek-msg::after{content:"";position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);
+    border:7px solid transparent;border-top-color:#fff;border-bottom:0}
+  @keyframes msgFloat{
+    0%{opacity:0;transform:translate(-50%,12px) scale(.5)}
+    20%{opacity:1;transform:translate(-50%,-2px) scale(1)}
+    75%{opacity:1;transform:translate(-50%,-30px) scale(1)}
+    100%{opacity:0;transform:translate(-50%,-52px) scale(.95)}
+  }
+  /* Asomándose desde la IZQUIERDA */
+  .peek.left       { left:0; right:auto; transform:translateX(-140%); }
+  .peek.left.show  { transform:translateX(0); }
+  /* Asomándose desde la DERECHA (espejado horizontalmente) */
+  .peek.right      { right:0; left:auto; transform:translateX(140%) scaleX(-1); }
+  .peek.right.show { transform:translateX(0) scaleX(-1); }
+  @media (prefers-reduced-motion:reduce){ .peek{display:none} }
+
+  /* ---------- LIQUID GLASS (capas compartidas) ---------- */
+  .glass-distort,.glass-tint,.glass-edge{
+    position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  }
+  .glass-distort{
+    z-index:0;
+    -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+    filter:url(#glass-distortion);isolation:isolate;
+  }
+  .glass-tint{z-index:1;background:rgba(255,255,255,.25)}
+  .glass-edge{
+    z-index:2;
+    box-shadow:inset 2px 2px 1px 0 rgba(255,255,255,.5),inset -1px -1px 1px 1px rgba(255,255,255,.5);
+  }
+
+  .cta{
+    position:relative;isolation:isolate;overflow:hidden;
+    margin-top:8px;border:none;background:transparent;cursor:pointer;
+    color:#fff;font-size:clamp(16px,4vw,22px);font-weight:700;letter-spacing:.03em;
+    padding:18px 46px;border-radius:999px;
+    text-shadow:0 2px 10px rgba(0,0,0,.35);
+    box-shadow:0 6px 6px rgba(0,0,0,.2),0 0 20px rgba(0,0,0,.12);
+    transition:all .6s cubic-bezier(.175,.885,.32,2.2);
+  }
+  .cta:hover{padding:20px 52px;transform:scale(1.02)}
+  .cta:active{transform:scale(.96)}
+  .cta .glass-label{position:relative;z-index:3;display:inline-block;transition:transform .6s cubic-bezier(.175,.885,.32,2.2)}
+  .cta:hover .glass-label{transform:scale(.96)}
+
+  /* Botones secundarios del hero (recetas / newsletter) — píldoras */
+  .hero-news{
+    font-size:14.5px;font-weight:800;cursor:pointer;text-decoration:none;
+    padding:12px 24px;border-radius:999px;letter-spacing:.01em;
+    transition:background .2s,border-color .2s,color .2s,transform .1s;
+    box-shadow:0 6px 18px rgba(0,0,0,.28);display:inline-flex;align-items:center;gap:7px;
+  }
+  /* Destacado: relleno durazno (llama la atención) */
+  .hero-news.destacado{background:#F2AA8A;color:#3a1e12;border:1.5px solid #F2AA8A}
+  .hero-news.destacado:hover{background:#e8926e;border-color:#e8926e}
+  /* Suave: contorno de vidrio */
+  .hero-news.suave{background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(242,170,138,.7);
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .hero-news.suave:hover{background:rgba(242,170,138,.92);color:#3a1e12;border-color:#F2AA8A}
+  .hero-news:active{transform:scale(.97)}
+  .hero-links{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;margin-top:4px}
+
+  /* ---------- SECCIÓN DE PRODUCTOS / VENTA ---------- */
+  .productos{
+    position:relative;z-index:2;
+    background:linear-gradient(180deg, rgba(28,14,7,.72) 0%, rgba(58,26,12,.95) 38%, #3a1c0d 100%);
+    padding:72px 20px 96px;text-align:center;color:#fff;
+  }
+  .productos h2{font-size:clamp(26px,6vw,40px);margin-bottom:8px;letter-spacing:.01em}
+  .promo-linea{
+    display:inline-block;margin:0 auto 34px;color:#fff;font-size:14.5px;font-weight:600;
+    background:rgba(242,170,138,.16);border:1px solid rgba(242,170,138,.5);border-radius:999px;
+    padding:9px 18px;line-height:1.5;
+  }
+  .promo-linea b{color:#ffcf9e}
+  .promo-linea span{color:rgba(255,255,255,.7);font-weight:400}
+  /* Mientras carga el stock: se desactivan los botones de agregar y se avisa,
+     para no mostrar como "disponible" algo que puede estar agotado. */
+  .stock-cargando{display:none;color:rgba(255,255,255,.72);font-size:13px;margin:0 auto 20px;font-weight:600}
+  .productos.cargando-stock .stock-cargando{display:block}
+  .productos.cargando-stock .pack-add,
+  .productos.cargando-stock .buy,
+  .productos.cargando-stock .stepper{opacity:.4;pointer-events:none}
+  .productos .lead{
+    color:rgba(255,255,255,.82);font-size:clamp(15px,3.6vw,18px);
+    max-width:560px;margin:0 auto 14px;line-height:1.5;font-weight:300;
+  }
+  .cards{display:flex;gap:24px;justify-content:center;flex-wrap:wrap;max-width:760px;margin:0 auto}
+  .card{
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+    border-radius:24px;padding:28px 24px;width:320px;max-width:100%;
+    box-shadow:0 12px 40px rgba(0,0,0,.32);
+    display:flex;flex-direction:column;align-items:center;gap:9px;
+    transition:transform .2s ease,box-shadow .2s ease;
+  }
+  .card:hover{transform:translateY(-5px);box-shadow:0 20px 54px rgba(0,0,0,.42)}
+  .card .foto{
+    width:100%;height:240px;object-fit:contain;border-radius:16px;margin-bottom:2px;
+    background:radial-gradient(circle at 50% 42%, rgba(232,150,74,.30), rgba(16,8,4,.6) 72%);
+  }
+  .card h3{font-size:23px;margin-top:4px}
+  .card .spice{font-size:19px;letter-spacing:3px;min-height:44px;display:flex;align-items:center;justify-content:center}
+  .card .spice img{height:44px;width:auto}
+  .card .grams{font-size:13px;color:rgba(255,255,255,.7);letter-spacing:.05em}
+  .card .card-desc{font-size:13px;line-height:1.5;color:rgba(255,255,255,.8);margin:4px 0 2px;max-width:270px}
+  .card .price{font-size:30px;font-weight:800;margin-top:auto;padding-top:8px}
+  .card .ship{font-size:13px;color:rgba(255,255,255,.75);margin-top:-2px}
+  .card .buy{
+    margin-top:16px;width:100%;background:#F2AA8A;color:#3a1e12;border:none;cursor:pointer;
+    padding:14px;border-radius:13px;font-size:16px;font-weight:800;letter-spacing:.02em;
+    transition:background .2s ease,transform .1s ease;
+  }
+  .card .buy:hover{background:#e8926e}
+  .card .buy:active{transform:scale(.98)}
+  .productos .pay{margin-top:34px;font-size:13.5px;color:rgba(255,255,255,.75)}
+  /* Precio de lanzamiento: original tachado + tag */
+  .price s{color:rgba(255,255,255,.5);font-weight:600;font-size:19px;margin-right:8px}
+  .price-tag{
+    display:inline-block;margin-top:6px;
+    background:rgba(242,170,138,.2);border:1px solid rgba(242,170,138,.55);color:#ffcf9e;
+    font-size:12px;font-weight:800;letter-spacing:.03em;padding:4px 12px;border-radius:999px;
+  }
+  /* Sello "Agotado" (reemplaza la barra de stock) */
+  .sold-tag{
+    display:none;margin-top:8px;
+    background:rgba(255,120,90,.16);border:1px solid rgba(255,120,90,.5);color:#ff9a7a;
+    font-size:13px;font-weight:800;letter-spacing:.04em;padding:5px 14px;border-radius:999px;
+  }
+  .card.agotado .sold-tag,.pack-card.agotado .sold-tag{display:inline-block}
+  .card.agotado{opacity:.7}
+  /* Lista de espera: botón "Avísame" en tarjetas agotadas + banner global */
+  .avisame{
+    display:none;width:100%;margin-top:12px;background:#F2AA8A;color:#3a1e12;border:none;cursor:pointer;
+    padding:13px;border-radius:12px;font-size:15px;font-weight:800;letter-spacing:.01em;transition:background .2s,transform .1s;
+  }
+  .avisame:hover{background:#e8926e}
+  .avisame:active{transform:scale(.98)}
+  .card.agotado .avisame,.pack-card.agotado .avisame{display:block}
+  .card.agotado{opacity:.9}
+  .agotado-banner{
+    max-width:620px;margin:0 auto 30px;background:linear-gradient(135deg,rgba(242,170,138,.2),rgba(255,255,255,.06));
+    border:1.5px solid rgba(242,170,138,.55);border-radius:18px;padding:20px 22px;text-align:center;box-shadow:0 12px 36px rgba(0,0,0,.3);
+  }
+  .agotado-banner b{display:block;font-size:20px;margin-bottom:6px}
+  .agotado-banner span{display:block;color:rgba(255,255,255,.85);font-size:14.5px;line-height:1.5;margin-bottom:16px}
+  .agotado-banner button{
+    background:#F2AA8A;color:#3a1e12;border:none;cursor:pointer;padding:14px 26px;border-radius:13px;font-size:16px;font-weight:800;transition:background .2s,transform .1s;
+  }
+  .agotado-banner button:hover{background:#e8926e}
+  .agotado-banner button:active{transform:scale(.98)}
+  .agotado-banner[hidden]{display:none}
+  .buy.agotado,.buy:disabled{background:#7a5c50;color:#e8d9d2;cursor:not-allowed}
+  /* Checkout: selector de cantidad + total */
+  .qty{display:flex;align-items:center;gap:14px;margin-top:2px}
+  .qty button{width:40px;height:40px;border-radius:10px;border:none;background:rgba(255,255,255,.92);color:#3a1e12;font-size:22px;font-weight:800;cursor:pointer;line-height:1;transition:background .15s}
+  .qty button:hover{background:#fff}
+  .qty .n{font-size:20px;font-weight:800;min-width:26px;text-align:center}
+  .total-box{margin:14px 0 18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.18);font-size:16px;color:#fff;text-align:left;display:flex;justify-content:space-between;align-items:baseline}
+  .total-box b{font-size:26px}
+  .total-box small{display:block;font-size:12px;color:rgba(255,255,255,.72);margin-top:3px}
+
+  /* Stepper en las tarjetas */
+  .stepper{display:flex;align-items:center;gap:14px;margin-top:8px}
+  .step-btn{width:38px;height:38px;border-radius:10px;border:none;background:rgba(255,255,255,.92);color:#3a1e12;font-size:22px;font-weight:800;cursor:pointer;line-height:1;transition:background .15s}
+  .step-btn:hover{background:#fff}
+  .step-n{font-size:20px;font-weight:800;min-width:26px;text-align:center;color:#fff}
+  .card.agotado .stepper{display:none}
+
+  /* Pack Gozador (oferta destacada) */
+  .pack-card{
+    position:relative;max-width:760px;margin:8px auto 26px;
+    display:flex;gap:20px;align-items:center;flex-wrap:wrap;justify-content:center;
+    background:linear-gradient(135deg, rgba(242,170,138,.16), rgba(255,255,255,.06));
+    border:1.5px solid rgba(242,170,138,.5);border-radius:22px;padding:24px;
+    box-shadow:0 14px 44px rgba(0,0,0,.34);
+  }
+  .pack-badge{
+    position:absolute;top:-13px;left:50%;transform:translateX(-50%);
+    background:#F2AA8A;color:#3a1e12;font-weight:800;font-size:13px;letter-spacing:.05em;
+    padding:5px 16px;border-radius:999px;white-space:nowrap;
+  }
+  .pack-photos{display:flex;gap:6px;flex:0 0 auto}
+  .pack-photos img{height:130px;width:auto;border-radius:12px;
+    background:radial-gradient(circle at 50% 42%, rgba(232,150,74,.30), rgba(16,8,4,.6) 72%);}
+  .pack-body{color:#fff;text-align:center;flex:1 1 220px;min-width:200px}
+  .pack-body h3{font-size:24px;margin-bottom:8px}
+  .pack-desc{font-size:14.5px;color:rgba(255,255,255,.82);margin-bottom:16px}
+  .pack-price{font-size:16px;margin-bottom:14px}
+  .pack-price s{color:rgba(255,255,255,.55);margin-right:8px}
+  .pack-price b{font-size:26px;color:#fff}
+  /* Envío gratis como protagonista del pack */
+  .pack-free{
+    display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
+    background:#F2AA8A;color:#3a1e12;font-weight:800;font-size:15px;letter-spacing:.01em;
+    padding:10px 18px;border-radius:999px;margin-bottom:6px;
+    box-shadow:0 4px 14px rgba(242,170,138,.35);
+  }
+  .pack-free .save{font-weight:800;background:#3a1e12;color:#ffd9a8;font-size:12.5px;padding:3px 10px;border-radius:999px}
+  .pack-free-sub{font-size:12.5px;color:rgba(255,255,255,.7);margin-bottom:16px}
+  .pack-body .stepper{justify-content:center}
+  .pack-card.agotado{opacity:.7}
+  .pack-card.agotado .stepper{opacity:.35;pointer-events:none}
+  .pack-add{
+    margin-top:12px;
+    background:#F2AA8A;color:#3a1e12;border:none;cursor:pointer;
+    padding:12px 26px;border-radius:12px;font-size:15px;font-weight:800;
+    transition:background .2s,transform .1s;
+  }
+  .pack-add:hover{background:#e8926e}
+  .pack-add:active{transform:scale(.98)}
+  .pack-card.agotado .pack-add{display:none}
+
+  /* Carrito flotante (FAB) abajo al centro */
+  .cart-fab{
+    position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+    z-index:90;
+    display:flex;align-items:center;gap:12px;
+    background:#F2AA8A;color:#3a1e12;border:none;cursor:pointer;
+    padding:15px 26px;border-radius:999px;
+    font-size:16px;font-weight:800;font-family:inherit;
+    box-shadow:0 10px 28px rgba(0,0,0,.38), 0 2px 6px rgba(0,0,0,.25);
+    transition:background .2s, transform .12s, box-shadow .2s;
+    animation:cartPop .28s cubic-bezier(.2,1.3,.5,1);
+    max-width:calc(100vw - 28px);
+  }
+  .cart-fab:hover{background:#e8926e;box-shadow:0 14px 32px rgba(0,0,0,.45)}
+  .cart-fab:active{transform:translateX(-50%) scale(.97)}
+  .cart-fab[hidden]{display:none}
+  /* Ocultar el carrito flotante cuando hay un modal abierto (checkout / newsletter)
+     para que no quede flotando encima del contenido del modal. */
+  body:has(.modal-backdrop.open) .cart-fab{display:none}
+  .cart-fab .cart-info{font-weight:800;color:#3a1e12;white-space:nowrap}
+  .cart-fab .cart-go{
+    background:#3a1e12;color:#fff;border-radius:999px;padding:8px 16px;
+    font-size:14px;font-weight:800;white-space:nowrap;
+  }
+  @keyframes cartPop{from{opacity:0;transform:translateX(-50%) translateY(14px) scale(.9)}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
+
+  /* Checkout: resumen + entrega */
+  .resumen{margin-bottom:16px;border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:12px}
+  .res-line{display:flex;justify-content:space-between;color:#fff;font-size:15px;margin-bottom:6px}
+  .res-line.res-desc{color:#8fe3a8;font-weight:800}
+  .entrega{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}
+  .entrega .opt{display:flex;align-items:center;gap:10px;cursor:pointer;color:#fff;font-size:14.5px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:12px 14px}
+  .entrega .opt input{width:17px;height:17px;accent-color:#F2AA8A}
+  .entrega .opt b{color:#ffcf9e}
+  .retiro-info{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:14px;color:rgba(255,255,255,.92);font-size:14px;line-height:1.55;margin-bottom:16px}
+
+  /* ---------- SECCIÓN HISTORIA ---------- */
+  .historia{
+    position:relative;z-index:2;color:#fff;text-align:center;
+    background:linear-gradient(180deg,#3a1c0d 0%,#2a1006 100%);
+    padding:82px 22px 100px;
+  }
+  .historia h2{
+    font-size:clamp(23px,5vw,36px);max-width:760px;margin:0 auto 34px;
+    line-height:1.28;color:#fff;font-weight:800;
+  }
+  .historia-body{max-width:640px;margin:0 auto;text-align:left}
+  .historia-body p{
+    font-size:clamp(15px,3.6vw,18px);line-height:1.7;
+    color:rgba(255,255,255,.86);font-weight:300;margin-bottom:20px;
+  }
+  .historia-cierre{
+    margin-top:40px;font-size:clamp(22px,5.2vw,32px);font-weight:800;
+    letter-spacing:.02em;color:#fff;
+  }
+  .historia-cierre b{color:#F2AA8A}
+
+  /* ---------- MODAL ---------- */
+  /* Siempre renderizado (para que el vidrio ya esté "calentito"), pero
+     invisible y sin capturar clics hasta que se abre. Así el efecto liquid
+     glass se ve al instante al abrir el modal. */
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(0,0,0,.4);
+    display:flex;align-items:center;justify-content:center;
+    z-index:10;padding:20px;
+    opacity:0;pointer-events:none;
+    transition:opacity .28s ease;
+  }
+  .modal-backdrop.open{opacity:1;pointer-events:auto}
+  .modal{
+    position:relative;isolation:isolate;overflow:hidden;
+    width:100%;max-width:420px;border-radius:26px;color:#fff;
+    box-shadow:0 6px 6px rgba(0,0,0,.2),0 0 40px rgba(0,0,0,.3);
+    max-height:90vh;
+  }
+  /* El panel de vidrio ya está renderizado; solo el CONTENIDO se desliza al
+     abrir. El vidrio no se transforma, así se ve al instante. */
+  .modal .glass-content{
+    position:relative;z-index:3;padding:30px 26px;
+    max-height:90vh;overflow-y:auto;
+    opacity:0;transform:translateY(14px);
+    transition:opacity .35s ease,transform .35s cubic-bezier(.175,.885,.32,2.2);
+  }
+  .modal-backdrop.open .glass-content{opacity:1;transform:none}
+  /* El modal usa vidrio esmerilado (blur) en vez del filtro SVG de distorsión:
+     es INSTANTÁNEO (lo calcula la GPU) y evita el retraso de ~1s del modal grande.
+     El brillo de bordes y el tinte se mantienen, así conserva el look de vidrio. */
+  .modal .glass-distort{
+    filter:none;
+    -webkit-backdrop-filter:blur(18px) saturate(1.4);
+    backdrop-filter:blur(18px) saturate(1.4);
+  }
+  .modal .glass-tint{background:rgba(255,255,255,.18)}
+  .modal h2{font-size:24px;margin-bottom:4px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.3)}
+  .modal p.sub{font-size:14px;color:rgba(255,255,255,.8);margin-bottom:20px}
+  .close{
+    position:absolute;top:16px;right:18px;z-index:4;background:none;border:none;
+    font-size:26px;line-height:1;color:rgba(255,255,255,.85);cursor:pointer
+  }
+  .close:hover{color:#fff}
+
+  .field{margin-bottom:14px;text-align:left}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#fff}
+  .field label .opcional{font-weight:400;color:rgba(255,255,255,.6)}
+  .field input,.field select{
+    width:100%;padding:12px 14px;border:1.5px solid rgba(255,255,255,.55);border-radius:10px;
+    font-size:16px;transition:border .2s;background:rgba(255,255,255,.92);color:#222;
+    font-family:inherit;-webkit-appearance:none;appearance:none;
+  }
+  .field select{
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='3'><path d='M6 9l6 6 6-6'/></svg>");
+    background-repeat:no-repeat;background-position:right 14px center;padding-right:38px;
+  }
+  .field input::placeholder{color:#888}
+  .field input:focus,.field select:focus{outline:none;border-color:#fff;background-color:#fff}
+  .field input.error,.field select.error{border-color:#ff7a45;background-color:#fff}
+  .field-error{
+    display:none;margin-top:7px;font-size:12.5px;font-weight:700;text-align:left;
+    color:#ffd0b8;
+  }
+  .field-error.show{display:block}
+
+  /* Autocompletado de direcciones */
+  .autocomplete{position:relative}
+  .suggestions{
+    list-style:none;margin:0;padding:0;
+    /* Se abre HACIA ARRIBA para que el borde inferior del modal no lo corte */
+    position:absolute;left:0;right:0;bottom:calc(100% + 6px);
+    background:#fff;border-radius:12px;box-shadow:0 -8px 30px rgba(0,0,0,.28);
+    overflow:hidden auto;max-height:200px;z-index:50;display:none;
+  }
+  .suggestions.open{display:block}
+  .suggestions li{
+    padding:11px 14px;font-size:14px;color:#333;cursor:pointer;text-align:left;
+    border-bottom:1px solid #f1f1f1;line-height:1.35;
+  }
+  .suggestions li:last-child{border-bottom:none}
+  .suggestions li:hover{background:#f6ebd4}
+
+  .terms{display:flex;align-items:flex-start;gap:9px;font-size:13px;margin:6px 0 18px;color:rgba(255,255,255,.9)}
+  .terms input{margin-top:2px;width:16px;height:16px;accent-color:var(--accent)}
+  .terms a{color:#ffe0a3;font-weight:700;cursor:pointer;text-decoration:underline}
+
+  .submit{
+    width:100%;background:#F2AA8A;color:#3a1e12;border:none;
+    padding:15px;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;
+    transition:background .2s,opacity .2s;
+  }
+  .submit:hover{background:#e8926e}
+  .submit:disabled{opacity:.5;cursor:not-allowed}
+
+  /* Mensaje de éxito */
+  .success{text-align:center;padding:10px 0}
+  .success .check{font-size:56px}
+  .success h2{margin:12px 0 6px}
+  .success p{color:rgba(255,255,255,.85);font-size:15px}
+
+  /* Contenido de términos */
+  .legal{font-size:13.5px;line-height:1.6;color:rgba(255,255,255,.9);text-align:left}
+  .legal h3{margin:14px 0 4px;font-size:15px;color:#fff}
+  .back-btn{margin-top:18px}
+
+  /* ---------- OVERLAY DE CARGA ---------- */
+  .loading{
+    position:fixed;inset:0;z-index:100;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+    background:linear-gradient(160deg,#e8934a 0%,#d8622f 55%,#b83d1c 100%);
+    color:#fff;text-align:center;padding:30px;
+  }
+  .loading[hidden]{display:none}
+  .loading-face{width:clamp(90px,26vw,120px);height:auto;filter:drop-shadow(0 8px 20px rgba(0,0,0,.3));animation:loadBounce 1s ease-in-out infinite}
+  @keyframes loadBounce{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-15px) scale(1.05)}}
+  .loading-text{font-size:clamp(19px,5.2vw,26px);font-weight:800}
+  .loading-text .ldots span{animation:loadBlink 1.4s infinite both;font-weight:900}
+  .loading-text .ldots span:nth-child(2){animation-delay:.2s}
+  .loading-text .ldots span:nth-child(3){animation-delay:.4s}
+  @keyframes loadBlink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+  .loading-sub{font-size:15px;opacity:.92;font-weight:300}
+
+  /* ============ OPTIMIZACIÓN MÓVIL ============ */
+  @media (max-width:640px){
+    .hero{padding:20px 20px clamp(30px,7vh,70px);gap:20px}
+    .logo-img{width:min(72vw,320px)}
+    .tagline{font-size:15px;max-width:90%;line-height:1.45}
+    .cta{padding:16px 32px;font-size:18px}
+
+    /* Personaje más chico para que no tape el contenido en pantallas pequeñas */
+    .peek-img{height:clamp(140px,26vh,230px)}
+
+    /* Productos: menos padding lateral y espacio extra abajo para el FAB */
+    .productos{padding:56px 16px 130px}
+    /* Tarjetas a ancho completo: fotos más grandes y más aire para tocar */
+    .cards{gap:18px}
+    .card{width:100%;padding:26px 20px}
+    .card .foto{height:min(56vw,260px)}
+
+    /* Botones táctiles cómodos (mínimo 44px) */
+    .step-btn{width:46px;height:46px;font-size:24px}
+    .qty button{width:46px;height:46px}
+    .pack-add{padding:14px 26px}
+
+    /* Pack: apilado y centrado en móvil */
+    .pack-card{padding:22px 18px}
+    .pack-photos img{height:120px}
+
+    /* Modal ocupa casi todo el ancho, con márgenes cómodos */
+    .modal{max-width:100%;border-radius:22px}
+    .modal .glass-content{padding:26px 20px}
+    .modal h2{font-size:22px}
+
+    /* Sugerencias de dirección: un poco más altas para tocar fácil */
+    .suggestions li{padding:14px}
+
+    /* FAB un poco más compacto para que quepa cómodo en pantallas angostas */
+    .cart-fab{padding:14px 20px;gap:10px;font-size:15px}
+    .cart-fab .cart-go{padding:8px 14px}
+  }
+
+  /* En pantallas muy bajas (celular horizontal), centra sin cortar */
+  @media (max-height:520px){
+    .hero{justify-content:flex-start;padding-top:40px}
+    .logo-img{width:min(40vw,220px)}
+  }
+</style>
+</head>
+<body>
+
+  <!-- ====== VIDEO DE FONDO ======
+       Reemplaza el src por tu propio video (mismo archivo en la carpeta o una URL).
+       Debe tener autoplay + muted + loop + playsinline para reproducirse solo. -->
+  <video class="bg-video" autoplay muted loop playsinline preload="auto" poster="fondo-poster.jpg" tabindex="-1" aria-hidden="true">
+    <source src="fondo.mp4" type="video/mp4" />
+  </video>
+  <div class="overlay"></div>
+  <script>
+    /* Si el navegador bloquea el autoplay (ej. iPhone en Modo bajo consumo),
+       se queda el poster de fondo y reintentamos al primer gesto del usuario. */
+    (function(){
+      var v = document.querySelector('.bg-video'); if(!v) return;
+      var go = function(){ try{ var p = v.play(); if(p && p.catch) p.catch(function(){}); }catch(e){} };
+      go();
+      ['touchstart','click','scroll','keydown'].forEach(function(ev){
+        window.addEventListener(ev, function once(){ go(); window.removeEventListener(ev, once); }, {passive:true});
+      });
+      document.addEventListener('visibilitychange', function(){ if(!document.hidden) go(); });
+    })();
+  </script>
+
+  <!-- ====== PERSONAJE QUE SE ASOMA (interactivo: click = saltito + mensaje) ====== -->
+  <div class="peek" role="button" aria-label="Personaje GOCE">
+    <img class="peek-img" src="personaje.png" alt="" />
+  </div>
+
+  <!-- ====== FILTRO DE VIDRIO LÍQUIDO (invisible, solo define el efecto) ====== -->
+  <svg style="position:absolute;width:0;height:0" aria-hidden="true">
+    <filter id="glass-distortion" x="0%" y="0%" width="100%" height="100%" filterUnits="objectBoundingBox">
+      <feTurbulence type="fractalNoise" baseFrequency="0.001 0.005" numOctaves="1" seed="17" result="turbulence" />
+      <feComponentTransfer in="turbulence" result="mapped">
+        <feFuncR type="gamma" amplitude="1" exponent="10" offset="0.5" />
+        <feFuncG type="gamma" amplitude="0" exponent="1" offset="0" />
+        <feFuncB type="gamma" amplitude="0" exponent="1" offset="0.5" />
+      </feComponentTransfer>
+      <feGaussianBlur in="turbulence" stdDeviation="3" result="softMap" />
+      <feSpecularLighting in="softMap" surfaceScale="5" specularConstant="1" specularExponent="100" lighting-color="white" result="specLight">
+        <fePointLight x="-200" y="-200" z="300" />
+      </feSpecularLighting>
+      <feComposite in="specLight" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="litImage" />
+      <feDisplacementMap in="SourceGraphic" in2="softMap" scale="200" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+
+  <!-- ====== HERO ====== -->
+  <main class="hero">
+    <img class="logo-img" src="logo-goce.png" alt="GOCE" />
+    <p class="tagline">El picante es puro goce, no una prueba de valentía.</p>
+    <button class="cta" onclick="document.getElementById('productos').scrollIntoView({behavior:'smooth'})">
+      <span class="glass-distort"></span>
+      <span class="glass-tint"></span>
+      <span class="glass-edge"></span>
+      <span class="glass-label">Comprar 🛒</span>
+    </button>
+    <div class="hero-links">
+      <a class="hero-news destacado" href="/recetas">🍯 Ver recetas</a>
+      <a class="hero-news suave" onclick="openModal()">✉️ Newsletter</a>
+    </div>
+  </main>
+
+  <!-- ====== SECCIÓN DE VENTA ====== -->
+  <section class="productos cargando-stock" id="productos">
+    <h2>Nuestras salsas</h2>
+    <p class="lead">Miel picante infusionada, hecha en Chile. Elige tu nivel de goce</p>
+    <p class="promo-linea">🎉 Lleva <b>2 o más</b> y ahorra <b>10%</b> · 🚚 Envío a todo Chile según tu región <span>(desde $4.200)</span></p>
+    <p class="stock-cargando">⏳ Verificando disponibilidad…</p>
+
+    <div class="agotado-banner" id="agotadoBanner" hidden>
+      <b>🔥 ¡Nos quedamos sin stock!</b>
+      <span>Se agotó por ahora, pero se viene más 🌶️ Anótate y te avisamos apenas vuelva.</span>
+      <button type="button" onclick="abrirEspera('')">🔔 Avísame cuando vuelva</button>
+    </div>
+
+    <div class="pack-card" data-prod="pack">
+      <div class="pack-badge">🔥 OFERTA</div>
+      <div class="pack-photos">
+        <img src="suave.png" alt="Original" /><img src="extrahot.png" alt="Hot Honey Extra Hot" />
+      </div>
+      <div class="pack-body">
+        <h3>Pack Gozador</h3>
+        <p class="pack-desc">Llévate las 2 salsas: 1 Original + 1 Extra Hot</p>
+        <p class="pack-price"><s>$19.980</s> <b>$17.982</b></p>
+        <div class="pack-free">🎉 10% de descuento <span class="save">ahorras $1.998</span></div>
+        <div class="pack-free-sub">+ envío según tu región (desde $4.200)</div>
+        <div class="sold-tag">Agotado</div>
+        <button type="button" class="pack-add" onclick="addPack()">Agregar al carrito 🛒</button>
+        <button class="avisame" type="button" onclick="abrirEspera('')">🔔 Avísame cuando vuelva</button>
+      </div>
+    </div>
+
+    <div class="pack-card" data-prod="packsuave">
+      <div class="pack-badge">🔥 OFERTA</div>
+      <div class="pack-photos">
+        <img src="suave.png" alt="Original" /><img src="suave.png" alt="Original" />
+      </div>
+      <div class="pack-body">
+        <h3>Pack Doble Original</h3>
+        <p class="pack-desc">Llévate 2 Hot Honey Original</p>
+        <p class="pack-price"><s>$19.980</s> <b>$17.982</b></p>
+        <div class="pack-free">🎉 10% de descuento <span class="save">ahorras $1.998</span></div>
+        <div class="pack-free-sub">+ envío según tu región (desde $4.200)</div>
+        <div class="sold-tag">Agotado</div>
+        <button type="button" class="pack-add" onclick="addPackSuave()">Agregar al carrito 🛒</button>
+        <button class="avisame" type="button" onclick="abrirEspera('suave')">🔔 Avísame cuando vuelva</button>
+      </div>
+    </div>
+
+    <div class="cards">
+
+      <div class="card" data-prod="suave">
+        <img class="foto" src="suave.png" alt="Hot Honey Original" />
+        <h3>Hot Honey Original</h3>
+        <div class="spice"><img src="fosforo1.png" alt="Picor bajo" /></div>
+        <div class="grams">355 g de miel</div>
+        <p class="card-desc">Miel infusionada con habanero, cacho de cabra, ajo y vinagre de manzana. Perfecta para los que están descubriendo el picante y quieren probar cosas nuevas.</p>
+        <div class="price"><s>$11.990</s> $9.990</div>
+        <div class="price-tag">🚀 Precio de lanzamiento</div>
+        <div class="sold-tag">Agotado</div>
+        <div class="stepper">
+          <button type="button" class="step-btn" onclick="setCart('suave',-1)">–</button>
+          <span class="step-n" data-qty>0</span>
+          <button type="button" class="step-btn" onclick="setCart('suave',1)">+</button>
+        </div>
+        <button class="avisame" type="button" onclick="abrirEspera('suave')">🔔 Avísame cuando vuelva</button>
+      </div>
+
+      <div class="card" data-prod="extrahot">
+        <img class="foto" src="extrahot.png" alt="Hot Honey Extra Hot" />
+        <h3>Hot Honey Extra Hot</h3>
+        <div class="spice"><img src="fosforo4.png" alt="Picor fuerte" /></div>
+        <div class="grams">355 g de miel</div>
+        <p class="card-desc">Mismos ingredientes que la Original, pero con más fuego. Para los que les gusta el picante, saben lo que quieren y le echan a todo.</p>
+        <div class="price"><s>$11.990</s> $9.990</div>
+        <div class="price-tag">🚀 Precio de lanzamiento</div>
+        <div class="sold-tag">Agotado</div>
+        <div class="stepper">
+          <button type="button" class="step-btn" onclick="setCart('extrahot',-1)">–</button>
+          <span class="step-n" data-qty>0</span>
+          <button type="button" class="step-btn" onclick="setCart('extrahot',1)">+</button>
+        </div>
+        <button class="avisame" type="button" onclick="abrirEspera('extrahot')">🔔 Avísame cuando vuelva</button>
+      </div>
+
+    </div>
+
+    <p class="pay">Pago seguro con Mercado Pago 💳</p>
+  </section>
+
+  <!-- ====== HISTORIA ====== -->
+  <section class="historia" id="historia">
+    <h2>De una idea entre amigos a una salsa hecha para probar con todo</h2>
+    <div class="historia-body">
+      <p>GOCE nació en Chile de una idea simple: crear algo distinto, rico y entretenido que pudiera transformar cualquier comida.</p>
+      <p>Después de decenas de pruebas mezclando miel, habanero y otros ingredientes, llegamos a nuestra propia versión de Hot Honey: una salsa dulce, picante y adictiva, pensada para acompañar mucho más que una pizza.</p>
+      <p>Lo que comenzó como un experimento entre Enrique y Gonzalo rápidamente se convirtió en GOCE. Repartimos nuestras primeras botellas, escuchamos opiniones, ajustamos la receta una y otra vez y construimos el producto junto a quienes se atrevieron a probarlo desde el comienzo.</p>
+      <p>Hoy seguimos experimentando, creando y buscando nuevas formas de hacer que la comida sea un poco más entretenida.</p>
+    </div>
+    <p class="historia-cierre"><b>GOCE.</b> Pruébalo con todo.</p>
+  </section>
+
+  <!-- ====== MODAL REGISTRO ====== -->
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <span class="glass-distort"></span>
+      <span class="glass-tint"></span>
+      <span class="glass-edge"></span>
+      <button class="close" onclick="closeModal()" aria-label="Cerrar">&times;</button>
+      <div class="glass-content">
+
+      <!-- Formulario -->
+      <div id="formView">
+        <h2>Newsletter GOCE 🍯</h2>
+        <p class="sub">Suscríbete y entérate de novedades, sorteos y promos 🌶️</p>
+        <form id="joinForm" onsubmit="return handleSubmit(event)">
+          <div class="field">
+            <label for="nombre">Nombre completo</label>
+            <input id="nombre" type="text" required placeholder="Tu nombre" />
+          </div>
+          <div class="field">
+            <label for="correo">Correo electrónico</label>
+            <input id="correo" type="email" required placeholder="tucorreo@ejemplo.com" />
+          </div>
+          <div class="field">
+            <label for="telefono">Teléfono</label>
+            <input id="telefono" type="tel" required placeholder="+56 9 1234 5678" />
+          </div>
+          <div class="field">
+            <label for="direccion">Perfil de Instagram / TikTok</label>
+            <input id="direccion" type="text" required autocomplete="off" placeholder="@tu_usuario" />
+          </div>
+
+          <label class="terms">
+            <input type="checkbox" id="acepto" required />
+            <span>Acepto los <a onclick="showTerms()">Términos y Condiciones</a></span>
+          </label>
+
+          <button class="submit" type="submit">Suscribirme</button>
+        </form>
+      </div>
+
+      <!-- Lista de espera (cuando está agotado) -->
+      <div id="esperaView" style="display:none">
+        <h2>🔔 Lista de espera</h2>
+        <p class="sub">Se nos agotó el stock 😢 Déjanos tu correo y te avisamos apenas vuelva.</p>
+        <form id="esperaForm" onsubmit="return handleEspera(event)">
+          <div class="field">
+            <label for="e-nombre">Nombre</label>
+            <input id="e-nombre" type="text" required placeholder="Tu nombre" />
+          </div>
+          <div class="field">
+            <label for="e-correo">Correo electrónico</label>
+            <input id="e-correo" type="email" required placeholder="tucorreo@ejemplo.com" />
+          </div>
+          <div class="field">
+            <label for="e-salsa">¿Qué te interesa?</label>
+            <select id="e-salsa">
+              <option>Hot Honey Original</option>
+              <option>Hot Honey Extra Hot</option>
+              <option>Las dos</option>
+              <option selected>Cualquiera / no sé aún</option>
+            </select>
+          </div>
+          <button class="submit" type="submit">🔔 Avísame cuando vuelva</button>
+        </form>
+      </div>
+
+      <!-- Términos y condiciones -->
+      <div id="termsView" style="display:none">
+        <h2>Términos y Condiciones</h2>
+        <div class="legal">
+          <p>Al registrarte en GOCE aceptas las siguientes condiciones:</p>
+          <h3>1. Datos personales</h3>
+          <p>Los datos que entregas (nombre, correo, teléfono y dirección) se usan únicamente para contactarte y hacer el envío de tus productos. No serán compartidos con terceros ajenos al servicio.</p>
+          <h3>2. Comunicaciones</h3>
+          <p>Podremos escribirte por correo, teléfono o WhatsApp para coordinar tu registro y entregas.</p>
+          <h3>3. Envíos</h3>
+          <p>La dirección entregada debe ser correcta y completa. GOCE no se responsabiliza por entregas fallidas por datos erróneos.</p>
+          <h3>4. Derechos</h3>
+          <p>Puedes solicitar la eliminación de tus datos en cualquier momento escribiéndonos.</p>
+          <p style="margin-top:12px;color:rgba(255,255,255,.6)">Última actualización: 2026.</p>
+        </div>
+        <button class="submit back-btn" onclick="showForm()">Volver</button>
+      </div>
+
+      <!-- Éxito -->
+      <div id="successView" style="display:none">
+        <div class="success">
+          <div class="check">🍯</div>
+          <h2 id="successTitle">¡Estás dentro!</h2>
+          <p id="successMsg">Gracias por sumarte. Te avisaremos de todas las novedades, sorteos y promos de GOCE. 🌶️</p>
+          <button class="submit" style="margin-top:20px" onclick="closeModal()">Cerrar</button>
+        </div>
+      </div>
+
+      </div><!-- /.glass-content -->
+    </div>
+  </div>
+
+  <!-- ====== MODAL CHECKOUT (compra) ====== -->
+  <div class="modal-backdrop" id="checkout">
+    <div class="modal">
+      <span class="glass-distort"></span>
+      <span class="glass-tint"></span>
+      <span class="glass-edge"></span>
+      <button class="close" onclick="closeCheckout()" aria-label="Cerrar">&times;</button>
+      <div class="glass-content">
+        <h2>Tu pedido</h2>
+        <div id="co-resumen" class="resumen"></div>
+
+        <form id="checkoutForm" onsubmit="return pagar(event)">
+          <div class="entrega">
+            <label class="opt"><input type="radio" name="envio" value="despacho" checked onchange="setEnvio('despacho')" /><span>🚚 Despacho a domicilio <b id="co-desp-precio">+$5.600</b></span></label>
+            <label class="opt"><input type="radio" name="envio" value="retiro" onchange="setEnvio('retiro')" /><span>🏬 Retiro en tienda <b>Gratis</b></span></label>
+          </div>
+
+          <div class="total-box">Total: <b id="co-total">$0</b></div>
+
+          <div class="field"><label for="co-nombre">Nombre completo</label><input id="co-nombre" name="nombre" required placeholder="Tu nombre" /></div>
+          <div class="field"><label for="co-rut">RUT</label><input id="co-rut" name="rut" required placeholder="12.345.678-9" /></div>
+          <div class="field"><label for="co-tel">Teléfono</label><input id="co-tel" name="telefono" type="tel" required placeholder="+56 9 1234 5678" /></div>
+          <div class="field"><label for="co-email">Email</label><input id="co-email" name="email" type="email" required placeholder="tucorreo@ejemplo.com" /></div>
+
+          <div id="co-direccion">
+            <div class="field"><label for="co-dir">Dirección</label><input id="co-dir" name="direccion" required placeholder="Calle y número" /></div>
+            <div class="field"><label for="co-depto">Depto / Casa / Oficina <span class="opcional">(opcional)</span></label><input id="co-depto" name="depto" placeholder="Ej: Depto 402, Torre B · déjalo vacío si es casa" /></div>
+            <div class="field"><label for="co-comuna">Comuna</label><input id="co-comuna" name="comuna" required placeholder="Tu comuna" /></div>
+            <div class="field"><label for="co-region">Región</label>
+              <select id="co-region" name="region" required onchange="updateTotal()">
+                <option value="" disabled selected>Elige tu región</option>
+                <option>Región de Arica y Parinacota</option>
+                <option>Región de Tarapacá</option>
+                <option>Región de Antofagasta</option>
+                <option>Región de Atacama</option>
+                <option>Región de Coquimbo</option>
+                <option>Región de Valparaíso</option>
+                <option>Región Metropolitana de Santiago</option>
+                <option>Región del Libertador General Bernardo O'Higgins</option>
+                <option>Región del Maule</option>
+                <option>Región de Ñuble</option>
+                <option>Región del Biobío</option>
+                <option>Región de la Araucanía</option>
+                <option>Región de Los Ríos</option>
+                <option>Región de Los Lagos</option>
+                <option>Región de Aysén del General Carlos Ibáñez del Campo</option>
+                <option>Región de Magallanes y de la Antártica Chilena</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="co-retiro-info" class="retiro-info" hidden></div>
+
+          <button class="submit" type="submit">Pagar con Mercado Pago 💳</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== OVERLAY DE CARGA (al pagar) ====== -->
+  <div class="loading" id="loading" hidden>
+    <img class="loading-face" src="favicon.png" alt="" />
+    <p class="loading-text">Estamos armando tu pedido<span class="ldots"><span>.</span><span>.</span><span>.</span></span></p>
+    <p class="loading-sub">Te llevamos a Mercado Pago 💳</p>
+  </div>
+
+  <button class="cart-fab" id="cartBar" type="button" onclick="openCheckout()" hidden aria-label="Ver carrito e ir a pagar">
+    <span class="cart-info" id="cartInfo">🛒 0 · $0</span>
+    <span class="cart-go">Ir a pagar</span>
+  </button>
+
+<script>
+  /* ====== CONFIGURACIÓN ======
+     Pega aquí la URL del Web App de Google Apps Script (ver instrucciones).
+     Debe verse como: https://script.google.com/macros/s/XXXXXXXX/exec */
+  const SHEET_ENDPOINT = "https://script.google.com/macros/s/AKfycbxQz5wfz2-JWfYI_Q34oBdFxXWbQkhIiO_wOJUvchmTrOMswMd5Ax4Pks4yM69bEpleUQ/exec";
+
+  /* ====== TIENDA (stock + checkout + Mercado Pago) ====== */
+  const TIENDA_ENDPOINT = "https://script.google.com/macros/s/AKfycbx5ZiSJmMtZFFO2Tii167dicuyL_rt3rOWh0b0W-uKUvrEavqbu0Ajo7EmaKBndVioo/exec";
+  const PRECIO      = 9990;
+  const DESCUENTO_PCT = 0.10;         // 10% al llevar 2 o más unidades
+  const NOMBRES = { suave: 'Hot Honey Original', extrahot: 'Hot Honey Extra Hot' };
+  // Envío real por región (tarifa terrestre S 0,5-3kg + $100 caja/tiempo). Retiro = gratis.
+  // Tarifas Blue Express Talla S (origen Santiago), actualizadas 2026-10-15.
+  const ENVIOS = {
+    "Región de Arica y Parinacota": 9500,
+    "Región de Tarapacá": 9500,
+    "Región de Antofagasta": 9500,
+    "Región de Atacama": 5600,
+    "Región de Coquimbo": 5600,
+    "Región de Valparaíso": 5600,
+    "Región Metropolitana de Santiago": 4200,
+    "Región del Libertador General Bernardo O'Higgins": 5600,
+    "Región del Maule": 5600,
+    "Región de Ñuble": 5600,
+    "Región del Biobío": 5600,
+    "Región de la Araucanía": 5600,
+    "Región de Los Ríos": 5600,
+    "Región de Los Lagos": 5600,
+    "Región de Aysén del General Carlos Ibáñez del Campo": 9500,
+    "Región de Magallanes y de la Antártica Chilena": 9500
+  };
+  const ENVIO_MIN = 4200;             // el más barato (RM), para mostrar "desde $4.200"
+  // 📍 Datos de retiro en tienda (se muestran al elegir "Retiro"). EDITA con tu dirección y horario reales.
+  const RETIRO_INFO = "🏬 <b>Retiro en Bicka Café</b><br>📍 Av. Luis Pasteur 6156, Vitacura<br>🕐 Lun a Vie: 7:30 a 19:30 · Sáb y Dom: 9:30 a 19:30<br>Te contactaremos para coordinar el retiro.";
+  const STOCK   = {};                 // se llena con el backend
+  const cart    = { suave:0, extrahot:0 };
+  let envioSel  = 'despacho';
+  const clp = n => '$' + Number(n).toLocaleString('es-CL');
+
+  // Disponibilidad del Pack Gozador = mínimo entre Suave y Extra Hot
+  function packAvail(){ const s=STOCK.suave, e=STOCK.extrahot; if(!s||!e) return 999; return Math.min(s.stock, e.stock); }
+  // Disponibilidad del Pack Doble Suave = pares de Suave disponibles
+  function packSuaveAvail(){ const s=STOCK.suave; if(!s) return 999; return Math.floor(s.stock/2); }
+  // Referencia de "lote" para la barra de stock (100% = este número). Ajústalo si cambias el batch.
+  const LOTE = { suave: 99, extrahot: 50 };
+  function loteDe(id){ return LOTE[id] || 1; }
+  function maxFor(id){ const info = STOCK[id]; return info ? Math.min(6, info.stock) : 6; }
+  // Descuento del 10% cuando el pedido lleva 2 o más unidades (cualquier combinación)
+  function descuento(){ return cartCount() >= 2 ? Math.round(cartCount()*PRECIO*DESCUENTO_PCT) : 0; }
+  // Productos ya con el descuento aplicado (sin envío)
+  function productosConDescuento(){ return cartCount()*PRECIO - descuento(); }
+  // Envío según la región elegida (retiro = gratis; 0 hasta que elija región)
+  function envioCosto(){
+    if(envioSel==='retiro') return 0;
+    const el = document.getElementById('co-region');
+    const r = el ? (el.value||'') : '';
+    return ENVIOS[r] || 0;
+  }
+  // Botón "Agregar al carrito" del Pack Gozador = 1 de cada una
+  function addPack(){
+    cart.suave    = Math.min((cart.suave||0)+1,    maxFor('suave'));
+    cart.extrahot = Math.min((cart.extrahot||0)+1, maxFor('extrahot'));
+    trackOnce('add_to_cart', 'combo-gozador');
+    renderCart();
+  }
+  // Botón del Pack Doble Suave = 2 Suave
+  function addPackSuave(){
+    cart.suave = Math.min((cart.suave||0)+2, maxFor('suave'));
+    trackOnce('add_to_cart', 'combo-original');
+    renderCart();
+  }
+
+  // --- Carga el stock (vía /api/stock, mismo dominio) y pinta badges ---
+  function aplicarStock(data){
+    if(!data || !data.ok || !data.stock) return;
+    Object.assign(STOCK, data.stock);
+    document.querySelectorAll('[data-prod]').forEach(card=>{
+      const id = card.getAttribute('data-prod');
+      const stk = (id==='pack') ? packAvail() : (id==='packsuave') ? packSuaveAvail() : (STOCK[id] ? STOCK[id].stock : null);
+      if(stk === null) return;
+      // Solo marcamos "agotado" cuando ya no queda stock (sin barra ni contador)
+      card.classList.remove('agotado');
+      if(stk <= 0){ card.classList.add('agotado'); cart[id] = 0; }
+    });
+    // Banner global de lista de espera cuando NO queda ninguna salsa
+    const sStk = STOCK.suave ? STOCK.suave.stock : null;
+    const eStk = STOCK.extrahot ? STOCK.extrahot.stock : null;
+    const todoAgotado = (sStk!==null && sStk<=0) && (eStk!==null && eStk<=0);
+    const banner = document.getElementById('agotadoBanner');
+    if(banner) banner.hidden = !todoAgotado;
+    renderCart();
+  }
+  (async function(){
+    try{ const r = await fetch('/api/stock'); aplicarStock(await r.json()); }
+    catch(e){}
+    finally{ const p = document.getElementById('productos'); if(p) p.classList.remove('cargando-stock'); }
+    // Si venimos desde "Comprar" en Recetas (?avisar=...) y la tienda está agotada,
+    // abrimos DIRECTO el popup de dejar el correo (un paso menos). Si hay stock, bajamos
+    // a los productos para que compre.
+    try{
+      const av = new URLSearchParams(location.search).get('avisar');
+      if(av){
+        const sStk = STOCK.suave ? STOCK.suave.stock : null;
+        const eStk = STOCK.extrahot ? STOCK.extrahot.stock : null;
+        let abrir = false, prod = 'cualquiera';
+        if(av==='suave'){ abrir = (sStk!==null && sStk<=0); prod='suave'; }
+        else if(av==='extrahot'){ abrir = (eStk!==null && eStk<=0); prod='extrahot'; }
+        else { abrir = (sStk!==null && sStk<=0) && (eStk!==null && eStk<=0); prod='cualquiera'; }
+        if(abrir){ abrirEspera(prod); }
+        else { const p2=document.getElementById('productos'); if(p2) p2.scrollIntoView(); }
+      }
+    }catch(e){}
+  })();
+
+  // Tarifas de envío EN VIVO (editables en la planilla "Envíos" → Supabase). Si falla,
+  // se quedan las tarifas de respaldo del mapa ENVIOS de arriba.
+  (function(){
+    fetch('/api/envios').then(function(r){ return r.json(); }).then(function(d){
+      if(d && d.ok && d.envios && Object.keys(d.envios).length){
+        Object.assign(ENVIOS, d.envios);
+        var vals = Object.keys(ENVIOS).map(function(k){ return ENVIOS[k]; }).filter(function(v){ return v>0; });
+        var min = vals.length ? Math.min.apply(null, vals) : 0;
+        if(min>0){
+          document.querySelectorAll('.promo-linea span, .pack-free-sub').forEach(function(el){
+            el.textContent = el.textContent.replace(/desde \$[\d.]+/, 'desde ' + clp(min));
+          });
+        }
+        try{ updateTotal(); }catch(e){}
+      }
+    }).catch(function(){});
+  })();
+
+  // --- Analítica del embudo (registro de movimientos clave) ---
+  function goceSid(){
+    try{ let s=sessionStorage.getItem('goce_sid'); if(!s){ s=Date.now().toString(36)+Math.random().toString(36).slice(2,8); sessionStorage.setItem('goce_sid',s);} return s; }
+    catch(e){ return 'nosession'; }
+  }
+  function track(evento, detalle){
+    // Google Analytics (GA4) — cuenta el evento. page_view lo registra GA solo,
+    // así que no lo reenviamos para no duplicarlo.
+    try{ if(window.gtag && evento !== 'page_view'){ gtag('event', evento, detalle ? { detalle: detalle } : {}); } }catch(e){}
+    // (Reenvío a la planilla PAUSADO: /api/track responde 204 sin guardar.)
+    try{
+      const body = JSON.stringify({ sid: goceSid(), evento: evento, detalle: detalle||'' });
+      if(navigator.sendBeacon){ navigator.sendBeacon('/api/track', body); }
+      else { fetch('/api/track', { method:'POST', body: body, keepalive:true }); }
+    }catch(e){}
+  }
+  // Cada paso se registra 1 sola vez por sesión (embudo limpio, planilla liviana).
+  // Respaldo en memoria (_once) por si sessionStorage no está disponible.
+  const _once = {};
+  function trackOnce(evento, detalle){
+    if(_once[evento]) return;
+    _once[evento] = 1;
+    try{ const k='goce_ev_'+evento; if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
+    track(evento, detalle);
+  }
+  trackOnce('page_view');
+  (function(){
+    const el = document.getElementById('productos'); if(!el || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(function(ents){ ents.forEach(function(en){ if(en.isIntersecting){ trackOnce('view_products'); io.disconnect(); } }); }, { threshold:0.2 });
+    io.observe(el);
+  })();
+
+  // --- Carrito ---
+  function setCart(id, delta){
+    // El backend revalida el stock al pagar. maxFor limita según lo cargado.
+    cart[id] = Math.max(0, Math.min((cart[id]||0) + delta, maxFor(id)));
+    if(delta > 0) trackOnce('add_to_cart', id);
+    renderCart();
+  }
+  function cartCount(){ return (cart.suave||0) + (cart.extrahot||0); }
+  function cartSubtotal(){ return cartCount()*PRECIO; }   // productos sin descuento
+  function renderCart(){
+    document.querySelectorAll('[data-prod]').forEach(card=>{
+      const id = card.getAttribute('data-prod');
+      const n = card.querySelector('[data-qty]');
+      if(n) n.textContent = cart[id] || 0;
+    });
+    const bar = document.getElementById('cartBar');
+    const info = document.getElementById('cartInfo');
+    const c = cartCount();
+    if(c > 0){
+      bar.hidden = false;
+      info.textContent = '🛒 ' + c + ' · ' + clp(productosConDescuento());
+    } else { bar.hidden = true; }
+  }
+
+  // --- Checkout (carrito completo) ---
+  const checkoutEl = document.getElementById('checkout');
+  function openCheckout(){
+    if(cartCount() <= 0) return;
+    trackOnce('begin_checkout');
+    const line = (label,val,cls)=> '<div class="res-line'+(cls?' '+cls:'')+'"><span>'+label+'</span><span>'+val+'</span></div>';
+    let html = '';
+    if((cart.suave||0)>0)    html += line('Hot Honey Original x'+cart.suave, clp(cart.suave*PRECIO));
+    if((cart.extrahot||0)>0) html += line('Hot Honey Extra Hot x'+cart.extrahot, clp(cart.extrahot*PRECIO));
+    if(descuento()>0)        html += line('🎉 Descuento 10% (2+)', '−'+clp(descuento()), 'res-desc');
+    document.getElementById('co-resumen').innerHTML = html;
+    envioSel = 'despacho';
+    const rd = document.querySelector('input[name="envio"][value="despacho"]'); if(rd) rd.checked = true;
+    setEnvio('despacho');
+    checkoutEl.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeCheckout(){ checkoutEl.classList.remove('open'); document.body.style.overflow=''; }
+
+  function setEnvio(metodo){
+    envioSel = metodo;
+    const dir = document.getElementById('co-direccion');
+    const retiro = document.getElementById('co-retiro-info');
+    const campos = ['co-dir','co-comuna','co-region'];
+    if(metodo === 'retiro'){
+      dir.hidden = true;
+      campos.forEach(cid=>{ document.getElementById(cid).required = false; });
+      retiro.hidden = false; retiro.innerHTML = RETIRO_INFO;
+    } else {
+      dir.hidden = false;
+      campos.forEach(cid=>{ document.getElementById(cid).required = true; });
+      retiro.hidden = true;
+    }
+    updateTotal();
+  }
+  function updateTotal(){
+    const envio = envioCosto();
+    // Etiqueta del despacho: según la región elegida
+    const desp = document.getElementById('co-desp-precio');
+    if(desp){
+      const el = document.getElementById('co-region');
+      const costoDesp = el && ENVIOS[el.value] != null ? ENVIOS[el.value] : null;
+      desp.textContent = (costoDesp != null) ? ('+' + clp(costoDesp)) : 'según tu región';
+    }
+    document.getElementById('co-total').textContent = clp(productosConDescuento() + envio);
+  }
+
+  checkoutEl.addEventListener('click', e=>{ if(e.target===checkoutEl) closeCheckout(); });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape' && checkoutEl.classList.contains('open')) closeCheckout(); });
+
+  // --- Pagar: guarda pedido (POST) → link MP (JSONP) → redirige directo a Mercado Pago ---
+  function itemsStr(){
+    const parts = [];
+    if((cart.suave||0)>0)    parts.push('suave:'+cart.suave);
+    if((cart.extrahot||0)>0) parts.push('extrahot:'+cart.extrahot);
+    return parts.join(',');
+  }
+  async function pagar(e){
+    e.preventDefault();
+    if(cartCount() <= 0) return false;
+    const f = document.getElementById('checkoutForm');
+    const btn = f.querySelector('.submit');
+    const orderId = 'GOCE-' + Date.now() + '-' + Math.floor(Math.random()*100000);
+    const items = itemsStr();
+    track('pagar_click', items);
+    // Une el depto/oficina a la dirección para que llegue completa a la planilla
+    const depto = f.depto.value.trim();
+    const dirCompleta = f.direccion.value.trim() + (depto ? ', ' + depto : '');
+    const datos = {
+      orderId, items, envio: envioSel,
+      nombre: f.nombre.value.trim(), rut: f.rut.value.trim(), telefono: f.telefono.value.trim(), email: f.email.value.trim(),
+      direccion: envioSel==='despacho' ? dirCompleta : '',
+      comuna:    envioSel==='despacho' ? f.comuna.value.trim()    : '',
+      region:    envioSel==='despacho' ? f.region.value.trim()    : ''
+    };
+    const loading = document.getElementById('loading');
+    const orig = btn.textContent; btn.disabled = true; btn.textContent = 'Redirigiendo…';
+    loading.hidden = false;                        // muestra "Estamos armando tu pedido…"
+    try{
+      const r = await fetch('/api/checkout', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(datos) });
+      const res = await r.json();
+      if(res && res.ok && res.initPoint){ window.location.href = res.initPoint; return false; }  // el overlay queda hasta redirigir
+      loading.hidden = true;
+      if(res && res.error === 'sold_out'){ alert('😢 ¡Se agotó parte de tu pedido! Recarga la página y revisa el stock.'); }
+      else { alert('No pudimos iniciar el pago. Inténtalo de nuevo en un momento.'); }
+    }catch(err){
+      loading.hidden = true;
+      alert('Hubo un problema. Revisa tu conexión e inténtalo de nuevo.');
+    }
+    btn.disabled = false; btn.textContent = orig;
+    return false;
+  }
+
+  const modal = document.getElementById('modal');
+
+  function openModal(){ showForm(); modal.classList.add('open'); document.body.style.overflow='hidden'; }
+  function closeModal(){ modal.classList.remove('open'); document.body.style.overflow=''; }
+  function showForm(){ toggle('formView'); }
+  function showTerms(){ toggle('termsView'); }
+  function showSuccess(){ toggle('successView'); }
+  function showEspera(){ toggle('esperaView'); }
+  function toggle(id){
+    ['formView','esperaView','termsView','successView'].forEach(v=>{
+      const el = document.getElementById(v); if(el) el.style.display = (v===id)?'block':'none';
+    });
+  }
+
+  // --- Lista de espera (cuando el stock está agotado) ---
+  function abrirEspera(producto){
+    const sel = document.getElementById('e-salsa');
+    if(sel){ sel.value = producto==='suave' ? 'Hot Honey Original' : producto==='extrahot' ? 'Hot Honey Extra Hot' : 'Cualquiera / no sé aún'; }
+    showEspera(); modal.classList.add('open'); document.body.style.overflow='hidden';
+  }
+  async function handleEspera(e){
+    e.preventDefault();
+    const btn = document.querySelector('#esperaForm .submit');
+    const salsa = document.getElementById('e-salsa').value;
+    const data = {
+      nombre:    document.getElementById('e-nombre').value.trim(),
+      correo:    document.getElementById('e-correo').value.trim(),
+      telefono:  '',
+      direccion: 'LISTA DE ESPERA · ' + salsa,   // marca en la planilla para distinguir del newsletter
+      fecha:     new Date().toLocaleString('es-CL')
+    };
+    const original = btn.textContent; btn.disabled = true; btn.textContent = 'Enviando...';
+    try{
+      await fetch(SHEET_ENDPOINT, { method:'POST', mode:'no-cors', body: new URLSearchParams(data) });
+      document.getElementById('esperaForm').reset();
+      document.getElementById('successTitle').textContent = '¡Estás en la lista! 🔔';
+      document.getElementById('successMsg').textContent = 'Te avisamos apenas vuelva el stock. Prepárate para puro goce 🌶️🔥';
+      showSuccess();
+      try{ gtag('event','lista_espera',{ salsa: salsa }); }catch(ev){}
+    }catch(err){
+      alert('Hubo un problema. Revisa tu conexión e inténtalo de nuevo.');
+    }finally{ btn.disabled = false; btn.textContent = original; }
+    return false;
+  }
+
+  // Cerrar al hacer clic fuera del recuadro
+  modal.addEventListener('click', e=>{ if(e.target===modal) closeModal(); });
+  // Cerrar con Escape
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape' && modal.classList.contains('open')) closeModal(); });
+
+  async function handleSubmit(e){
+    e.preventDefault();
+    const btn = document.querySelector('#joinForm .submit');
+    const data = {
+      nombre:    document.getElementById('nombre').value.trim(),
+      correo:    document.getElementById('correo').value.trim(),
+      telefono:  document.getElementById('telefono').value.trim(),
+      direccion: document.getElementById('direccion').value.trim(),
+      fecha:     new Date().toLocaleString('es-CL')
+    };
+
+    const original = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Enviando...';
+
+    try{
+      // Guarda el registro en la Google Sheet (vía Apps Script).
+      // Usamos URLSearchParams + no-cors: es una petición "simple" que Apps Script acepta sin problemas de CORS.
+      await fetch(SHEET_ENDPOINT, {
+        method: 'POST',
+        mode: 'no-cors',
+        body: new URLSearchParams(data)
+      });
+      document.getElementById('joinForm').reset();
+      document.getElementById('successTitle').textContent = '¡Estás dentro!';
+      document.getElementById('successMsg').textContent = 'Gracias por sumarte. Te avisaremos de todas las novedades, sorteos y promos de GOCE. 🌶️';
+      showSuccess();
+    }catch(err){
+      alert('Hubo un problema al enviar tu registro. Revisa tu conexión e inténtalo de nuevo.');
+    }finally{
+      btn.disabled = false; btn.textContent = original;
+    }
+    return false;
+  }
+
+  /* ====== PERSONAJE QUE SE ASOMA EN POSICIONES ALEATORIAS (izq/der) ====== */
+  (function(){
+    const peek = document.querySelector('.peek');
+    if(!peek) return;
+
+    // ---- Reacción divertida al hacer click ----
+    const FRASES = ["¡Únete MIELDA! 🍯"];
+    peek.addEventListener('click', ()=>{
+      // saltito (reinicia la animación)
+      peek.classList.remove('react'); void peek.offsetWidth; peek.classList.add('react');
+      setTimeout(()=> peek.classList.remove('react'), 650);
+      // mensajito flotante
+      const r = peek.getBoundingClientRect();
+      const msg = document.createElement('div');
+      msg.className = 'peek-msg';
+      msg.textContent = FRASES[Math.floor(Math.random()*FRASES.length)];
+      const cx = Math.max(70, Math.min(r.left + r.width/2, window.innerWidth - 70));
+      msg.style.left = cx + 'px';
+      msg.style.top  = (r.top + Math.min(r.height*0.12, 40)) + 'px';
+      document.body.appendChild(msg);
+      setTimeout(()=> msg.remove(), 1400);
+    });
+
+    if(window.matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+
+    function scheduleNext(delay){ setTimeout(showOnce, delay); }
+
+    function showOnce(){
+      // No molestar mientras el modal está abierto: reintenta más tarde.
+      if(document.getElementById('modal').classList.contains('open')){
+        return scheduleNext(3000);
+      }
+
+      const side = Math.random() < 0.5 ? 'left' : 'right';
+
+      // Reposiciona en estado oculto SIN animar (para que no cruce la pantalla)
+      peek.style.transition = 'none';
+      peek.classList.remove('show','left','right');
+      peek.classList.add(side);
+
+      // Altura vertical aleatoria, siempre dentro de la pantalla
+      const h = peek.offsetHeight || 200;
+      const maxTop = Math.max(20, window.innerHeight - h - 20);
+      peek.style.top = (20 + Math.floor(Math.random() * (maxTop - 20))) + 'px';
+
+      // Fuerza reflow y reactiva la transición para el asomo
+      void peek.offsetWidth;
+      peek.style.transition = '';
+
+      peek.classList.add('show');                 // se asoma
+      setTimeout(()=> peek.classList.remove('show'), 2200); // se esconde ~2.2s después
+
+      // Próximo asomo: entre 5 y 11 segundos después de esconderse
+      scheduleNext(2200 + 600 + 5000 + Math.random() * 6000);
+    }
+
+    scheduleNext(2500); // primer asomo a los 2.5s
+  })();
+</script>
+</body>
+</html>

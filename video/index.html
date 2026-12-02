@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GOCE</title>
+<link rel="icon" type="image/png" href="/favicon.png" />
+<script>
+  /* =====================================================================
+     CONFIGURACIÓN DEL QR  ·  goce.cl/qr
+     El QR impreso apunta AQUÍ. Cambia estos valores cuando tengas los videos
+     y vuelve a publicar — el QR físico NUNCA cambia.
+     ===================================================================== */
+
+  // Video del PRIMER mes (déjalo vacío "" mientras no lo tengas)
+  var VIDEO_1 = "https://youtube.com/shorts/lNYnfh4KfL0";
+
+  // Video que aparece DESPUÉS del cambio (segundo video)
+  var VIDEO_2 = "";
+
+  // Fecha/hora en que el QR pasa del video 1 al video 2.
+  // Formato ISO con zona horaria de Chile, ej: "2026-10-01T00:00:00-03:00"
+  // Déjala vacía "" y el QR se queda siempre en el VIDEO_1.
+  var FECHA_CAMBIO = "";
+
+  /* ------- Lógica (no necesitas tocar esto) ------- */
+  (function(){
+    var ahora  = new Date();
+    var cambio = FECHA_CAMBIO ? new Date(FECHA_CAMBIO) : null;
+    var destino = "";
+
+    if (cambio && !isNaN(cambio) && ahora >= cambio && VIDEO_2) {
+      destino = VIDEO_2;                 // ya pasó el mes → video 2
+    } else if (VIDEO_1) {
+      destino = VIDEO_1;                 // aún en el primer periodo → video 1
+    } else if (VIDEO_2) {
+      destino = VIDEO_2;                 // por si solo hay video 2 configurado
+    }
+
+    if (destino) { location.replace(destino); }
+    // Si no hay ningún video configurado, se muestra el mensaje de "pronto".
+  })();
+</script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Helvetica Neue',Arial,sans-serif;color:#fff;text-align:center;
+    background:linear-gradient(160deg,#e8934a 0%,#d8622f 55%,#b83d1c 100%);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:22px;padding:28px;min-height:100svh;
+  }
+  img.face{width:clamp(110px,34vw,170px);height:auto;filter:drop-shadow(0 8px 20px rgba(0,0,0,.3))}
+  h1{font-size:clamp(24px,7vw,38px);letter-spacing:.02em}
+  p{font-size:clamp(15px,4vw,19px);opacity:.95;max-width:420px;line-height:1.5;font-weight:300}
+  .dots{display:inline-block}
+  .dots span{animation:blink 1.4s infinite both;font-weight:800}
+  .dots span:nth-child(2){animation-delay:.2s}
+  .dots span:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+  a.home{margin-top:8px;color:#fff;font-weight:700;text-decoration:underline;font-size:15px;opacity:.9}
+</style>
+</head>
+<body>
+  <img class="face" src="/favicon.png" alt="GOCE" />
+  <h1>¡Muy pronto! 🍯</h1>
+  <p>El video de GOCE está en camino<span class="dots"><span>.</span><span>.</span><span>.</span></span><br />Vuelve a escanear en unos días 🌶️</p>
+  <a class="home" href="https://goce.cl">Ir a goce.cl</a>
+</body>
+</html>

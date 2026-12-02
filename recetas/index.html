@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Recetas · GOCE</title>
+<link rel="icon" type="image/png" href="/favicon.png" />
+<link rel="apple-touch-icon" href="/favicon.png" />
+<meta name="description" content="Recetas para gozar con tu Hot Honey GOCE — miel picante hecha en Chile." />
+<!-- Google tag (gtag.js) — GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-30T3SZ4RLB"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-30T3SZ4RLB');
+</script>
+<style>
+  :root{ --accent:#F2AA8A; --accent-dark:#e8926e; --ink:#3a1e12; --gold:#ffcf9e; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Helvetica Neue',Arial,sans-serif;color:#fff;
+    background:linear-gradient(180deg,#3a1c0d 0%,#2a1408 55%,#1c0e07 100%);
+    min-height:100vh;-webkit-tap-highlight-color:transparent;
+  }
+  button,a{ -webkit-tap-highlight-color:transparent;touch-action:manipulation }
+  img{max-width:100%;display:block}
+
+  .top{max-width:1040px;margin:0 auto;padding:18px 20px 0}
+  .back{
+    color:#fff;font-size:14px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:7px;
+    padding:10px 20px;border-radius:999px;
+    background:rgba(255,255,255,.12);border:1.5px solid rgba(242,170,138,.7);
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    box-shadow:0 6px 18px rgba(0,0,0,.28);
+    transition:background .2s,color .2s,border-color .2s,transform .1s;
+  }
+  .back:hover{background:rgba(242,170,138,.92);color:#3a1e12;border-color:#F2AA8A}
+  .back:active{transform:scale(.97)}
+  .hero{max-width:1040px;margin:0 auto;padding:22px 20px 8px;text-align:center}
+  .hero img.logo{width:min(56vw,200px);margin:0 auto 18px;filter:drop-shadow(0 6px 18px rgba(0,0,0,.4))}
+  .hero h1{font-size:clamp(30px,7vw,50px);letter-spacing:.01em;margin-bottom:8px}
+  .hero p{color:rgba(255,255,255,.82);font-size:clamp(15px,3.6vw,18px);max-width:560px;margin:0 auto;font-weight:300;line-height:1.5}
+
+  .grid{
+    max-width:1040px;margin:34px auto 0;padding:0 20px 70px;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:22px;
+  }
+  .card{
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:20px;
+    overflow:hidden;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;
+    display:flex;flex-direction:column;
+  }
+  .card:hover{transform:translateY(-5px);box-shadow:0 18px 44px rgba(0,0,0,.4);border-color:rgba(242,170,138,.5)}
+  .card .foto{
+    position:relative;aspect-ratio:4/3;width:100%;object-fit:cover;
+    display:flex;align-items:center;justify-content:center;font-size:64px;
+    background:radial-gradient(circle at 50% 40%, rgba(242,170,138,.35), rgba(20,10,4,.85) 75%);
+  }
+  .play-badge{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:800;
+    padding:5px 12px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;z-index:2;pointer-events:none}
+  .foto-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#1c0e07}
+  .card .body{padding:16px 18px 20px}
+  .card h3{font-size:19px;margin-bottom:10px;line-height:1.25}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{font-size:12px;font-weight:700;padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:rgba(255,255,255,.9)}
+  .chip.salsa{background:rgba(242,170,138,.18);border-color:rgba(242,170,138,.5);color:var(--gold)}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20;opacity:0;pointer-events:none;transition:opacity .25s}
+  .modal-bg.open{opacity:1;pointer-events:auto}
+  .modal{
+    background:linear-gradient(180deg,#3a1c0d,#241206);border:1px solid rgba(255,255,255,.16);
+    border-radius:22px;max-width:600px;width:100%;max-height:94vh;position:relative;overflow:hidden;
+    box-shadow:0 24px 70px rgba(0,0,0,.6);display:flex;flex-direction:column;
+  }
+  .modal .cerrar{position:absolute;top:12px;right:14px;z-index:5;background:rgba(0,0,0,.5);border:none;color:#fff;font-size:24px;line-height:1;width:38px;height:38px;border-radius:50%;cursor:pointer}
+  .modal .cerrar:hover{background:rgba(0,0,0,.75)}
+  .modal-scroll{overflow-y:auto;flex:1}
+  .m-media{width:100%}
+  .m-video-wrap{background:#000;display:flex;justify-content:center;align-items:center;max-height:64vh}
+  .m-video{max-height:64vh;max-width:100%;width:auto;display:block}
+  .m-foto{aspect-ratio:16/9;width:100%;display:flex;align-items:center;justify-content:center;font-size:90px;background:radial-gradient(circle at 50% 40%, rgba(242,170,138,.4), rgba(20,10,4,.9) 75%)}
+  .m-body{padding:22px 24px 24px}
+  .modal h2{font-size:25px;margin-bottom:12px;line-height:1.25}
+  .m-chips{margin-bottom:6px}
+  .copiar-link{margin-top:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .2s}
+  .copiar-link:hover{background:rgba(255,255,255,.18)}
+  .modal h4{font-size:15px;color:var(--gold);margin:22px 0 9px;letter-spacing:.03em;text-transform:uppercase}
+  .modal ul,.modal ol{padding-left:20px;line-height:1.7;color:rgba(255,255,255,.92);font-size:15px}
+  .modal ol li{margin-bottom:8px}
+  .modal .tip{margin-top:20px;background:rgba(242,170,138,.13);border:1px solid rgba(242,170,138,.4);border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.55}
+  .modal .tip b{color:var(--gold)}
+  .modal-footer{padding:14px 20px;border-top:1px solid rgba(255,255,255,.14);background:rgba(20,10,4,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .comprar{
+    display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+    background:var(--accent);color:var(--ink);text-decoration:none;
+    padding:15px;border-radius:14px;font-size:17px;font-weight:800;transition:background .2s,transform .1s;
+  }
+  .comprar:hover{background:var(--accent-dark)}
+  .comprar:active{transform:scale(.99)}
+
+  @media (max-width:560px){
+    .grid{gap:16px;grid-template-columns:1fr}
+    .m-body{padding:20px 18px 22px}
+    .modal{max-height:96vh}
+  }
+</style>
+</head>
+<body>
+
+  <div class="top"><a class="back" href="/">← Volver a la tienda</a></div>
+
+  <header class="hero">
+    <img class="logo" src="/logo-goce.png" alt="GOCE" />
+    <h1>Recetas para gozar 🍯🔥</h1>
+    <p>Ideas simples y ricas para sacarle todo el jugo a tu Hot Honey. Dale play, cocina y goza.</p>
+  </header>
+
+  <main class="grid" id="grid"></main>
+
+  <div class="modal-bg" id="modalBg" onclick="if(event.target===this)cerrarReceta()">
+    <div class="modal" id="modal">
+      <button class="cerrar" onclick="cerrarReceta()" aria-label="Cerrar">&times;</button>
+      <div class="modal-scroll">
+        <div class="m-media" id="mMedia"></div>
+        <div class="m-body" id="mBody"></div>
+      </div>
+      <div class="modal-footer">
+        <a class="comprar" id="mComprar" href="/#productos">🛒 Comprar la salsa</a>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ====== RECETAS ======
+  // Para agregar una receta: añade un objeto aquí.
+  //  slug: identificador para el link directo (goce.cl/recetas?r=SLUG)
+  //  video: ruta del archivo .mp4 ("" = sin video → muestra emoji)
+  //  salsa: "Original" | "Extra Hot" | "Ambas"
+  const RECETAS = [
+    {
+      slug: "cabritas-goce",
+      titulo: "Cabritas con GOCE Hot Honey",
+      emoji: "🍿",
+      video: "/recetas/cabritas.mp4",
+      poster: "/recetas/cabritas-poster.jpg",
+      salsa: "Ambas",
+      tiempo: "10 min",
+      dificultad: "Fácil",
+      ingredientes: [
+        "1 bolsa de cabritas",
+        "¼ taza de GOCE Hot Honey Original o Extra Hot",
+        "2 cucharadas de mantequilla",
+        "Sal, a gusto"
+      ],
+      pasos: [
+        "Prepara las cabritas según las instrucciones de la bolsa y déjalas listas en un bowl grande.",
+        "En un sartén a fuego bajo, derrite las 2 cucharadas de mantequilla.",
+        "Agrega ¼ de taza de GOCE Hot Honey y mezcla hasta que la mantequilla y la miel estén bien integradas. Elige la Original para un picante más suave o la Extra Hot si quieres llevarlas a otro nivel.",
+        "Vierte la mezcla caliente sobre las cabritas.",
+        "Agrega un poco de sal y mezcla bien hasta que todas las cabritas queden cubiertas.",
+        "Sirve de inmediato y prepárate para no poder parar."
+      ],
+      tip: "Échalas en un recipiente con tapa y agítalo con ganas. Así la mantequilla y la GOCE Hot Honey llegan a todas las cabritas."
+    },
+    {
+      slug: "camembert-pan-ajo",
+      titulo: "Camembert al horno con pan de ajo y GOCE Hot Honey",
+      emoji: "🧀",
+      video: "/recetas/camembert.mp4",
+      poster: "/recetas/camembert-poster.jpg",
+      salsa: "Ambas",
+      tiempo: "20 min",
+      dificultad: "Fácil",
+      ingredientes: [
+        "1 queso camembert",
+        "1 pan baguette",
+        "2 cucharadas de mantequilla sin sal",
+        "3 dientes de ajo picados chiquititos",
+        "1 cucharada de perejil fresco picado",
+        "GOCE Hot Honey Original o Extra Hot, a gusto"
+      ],
+      pasos: [
+        "Calienta el horno a 180°C.",
+        "Corta el pan en diagonal, en trozos de unos 2 cm de ancho. Resérvalos. Mezcla la mantequilla blanda con el ajo y el perejil hasta tener una mezcla homogénea.",
+        "Pon el camembert al centro de una fuente para horno. Con un cuchillo, marca una grilla en la parte superior del queso y haz un corte suave por todo el borde del círculo.",
+        "Ubica los trozos de pan alrededor del queso y pincélalos por ambos lados con la mezcla de mantequilla.",
+        "Cubre el queso con GOCE Hot Honey en abundancia. Elige la Original si te gusta un picante más amable, o la Extra Hot si buscas más intensidad.",
+        "Hornea 5 minutos, da vuelta los panes y hornea 5 minutos más. El pan debe quedar crujiente y levemente dorado, y el queso cremoso por dentro. Sirve de inmediato."
+      ],
+      tip: "Para más goce, agrega un último chorrito de GOCE Hot Honey justo antes de servir."
+    },
+    {
+      slug: "pan-palta-huevo",
+      titulo: "Pan, palta, huevo y GOCE Hot Honey",
+      emoji: "🥑",
+      video: "/recetas/palta-huevo.mp4",
+      poster: "/recetas/palta-huevo-poster.jpg",
+      salsa: "Ambas",
+      tiempo: "15 min",
+      dificultad: "Fácil",
+      ingredientes: [
+        "Pan a tu elección",
+        "½ palta",
+        "2 huevos",
+        "Mantequilla, para tostar el pan",
+        "Cilantro",
+        "GOCE Hot Honey Original o Extra Hot, a gusto"
+      ],
+      pasos: [
+        "Corta el pan que elegiste y tuéstalo bien con mantequilla en un sartén, por ambos lados.",
+        "Muele la palta y espárcela de forma pareja sobre todo el pan.",
+        "Cocina los huevos 6 minutos y 30 segundos para que queden blandos. Pélalos, ponlos en un bowl y muélelos hasta formar una pasta. Agrega GOCE Hot Honey a gusto (nosotros te recomendamos harto) y mezcla. Elige la Original si te gusta un picante más amable, o la Extra Hot si buscas más intensidad.",
+        "Pon la mezcla de huevo sobre la palta.",
+        "Termina con el cilantro. Sirve de inmediato."
+      ],
+      tip: "Si quieres más, dale más. Un último chorrito de GOCE Hot Honey justo antes de servir y queda 10/10."
+    },
+    {
+      slug: "malaya-goce",
+      titulo: "Malaya a la GOCE",
+      emoji: "🥩",
+      video: "/recetas/malaya.mp4",
+      poster: "/recetas/malaya-poster.jpg",
+      salsa: "Ambas",
+      tiempo: "25 min",
+      dificultad: "Media",
+      ingredientes: [
+        "1 pieza de malaya de cerdo (aprox. 800 g a 1 kg)",
+        "Sal parrillera o sal fina, a gusto",
+        "Pimienta, a gusto",
+        "GOCE Hot Honey Original o Extra Hot, a gusto"
+      ],
+      pasos: [
+        "Limpia el exceso de grasa si hace falta. Haz cortes suaves en forma de grilla sobre la capa de grasa para que la carne no se encoja con el calor.",
+        "Pon la malaya en un bol o tabla y úntala bien con abundante GOCE Hot Honey y la pimienta. Elige la Original si te gusta un picante más amable, o la Extra Hot si buscas más intensidad. Si quieres más sabor, déjala reposar en el refrigerador entre 30 minutos y 2 horas.",
+        "Prepara la parrilla a fuego medio. Debes poder dejar la mano sobre la parrilla unos 6 a 7 segundos sin quemarte.",
+        "Saca la malaya del marinado y ponle la sal parrillera. Ponla en la parrilla primero por el lado de la grasa.",
+        "Cocínala entre 7 y 10 minutos, hasta que esté dorada y crujiente. Dale vuelta y píntala con otra capa de GOCE Hot Honey sobre la parrilla. Cocínala entre 7 y 10 minutos más.",
+        "Sácala de la parrilla, déjala reposar un par de minutos y córtala en tiras o cuadros contra la fibra. Sirve de inmediato."
+      ],
+      tip: "Para más goce, agrega un chorrito de GOCE Hot Honey sobre las tiras recién cortadas."
+    },
+    {
+      slug: "tacos-salame",
+      titulo: "Tacos de salame con GOCE Hot Honey",
+      emoji: "🌮",
+      video: "/recetas/tacos.mp4",
+      poster: "/recetas/tacos-poster.jpg",
+      salsa: "Ambas",
+      tiempo: "10 min",
+      dificultad: "Fácil",
+      ingredientes: [
+        "Láminas de salame",
+        "Queso crema",
+        "Pepinillos (pickles)",
+        "GOCE Hot Honey Original y Extra Hot, a gusto"
+      ],
+      pasos: [
+        "Toma una lámina de salame y unta una capa de queso crema al centro.",
+        "Pon un trozo de pepinillo encima del queso crema.",
+        "Enrolla el salame con firmeza para formar tacos pequeños.",
+        "Sirve GOCE Hot Honey en pocillos pequeños. Te recomendamos poner dos: uno con la Original para un picante más amable y otro con la Extra Hot para quienes buscan más intensidad.",
+        "Sirve los taquitos en una tabla y usa el GOCE Hot Honey como dip. ¡A disfrutar!"
+      ],
+      tip: "Para más goce, antes de servir agrega un chorrito de GOCE Hot Honey directo sobre los rollitos."
+    }
+  ];
+
+  function salsaLabel(s){ return s === "Ambas" ? "Original o Extra Hot" : s; }
+  function comprarTexto(s){
+    if(s === "Ambas") return "🛒 Comprar GOCE Hot Honey";
+    return "🛒 Comprar Hot Honey " + (s === "Extra Hot" ? "Extra Hot" : "Original");
+  }
+
+  // Si la tienda está agotada (las DOS salsas en 0), el botón "Comprar" lleva DIRECTO
+  // al popup de dejar el correo (un paso menos). Si hay stock, lleva a la tienda normal.
+  var STK = { suave: null, extrahot: null };  // stock actual (null = aún no sabemos)
+  var currentSalsa = null;
+  // ¿Falta el stock que ESTA receta necesita?
+  //  - "Original"  → falta si no hay Original
+  //  - "Extra Hot" → falta si no hay Extra Hot
+  //  - "Ambas"     → falta solo si NO hay NINGUNA (con una que quede, sirve)
+  function faltaStock(salsa){
+    var s = STK.suave, e = STK.extrahot;
+    if(s === null || e === null) return false;  // sin datos aún → no bloquear
+    if(salsa === 'Original')  return s <= 0;
+    if(salsa === 'Extra Hot') return e <= 0;
+    return s <= 0 && e <= 0;
+  }
+  function setComprar(salsa){
+    var btn = document.getElementById('mComprar');
+    if(!btn) return;
+    // El botón SIEMPRE se ve normal ("🛒 Comprar..."). Solo cambia a dónde lleva:
+    // si hay stock de lo que pide la receta → a la tienda; si no → al popup de aviso.
+    btn.innerHTML = comprarTexto(salsa);
+    if(faltaStock(salsa)){
+      var q = (salsa === 'Extra Hot') ? 'extrahot' : (salsa === 'Original') ? 'suave' : '1';
+      btn.setAttribute('href', '/?avisar=' + q);
+    } else {
+      btn.setAttribute('href', '/#productos');
+    }
+  }
+
+  const grid = document.getElementById('grid');
+  const modalBg = document.getElementById('modalBg');
+
+  RECETAS.forEach(function(r, i){
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.onclick = function(){ abrirReceta(i); };
+    const portada = r.video
+      ? '<div class="foto"><video class="foto-video" src="'+r.video+'"'+(r.poster?' poster="'+r.poster+'"':'')+' muted loop playsinline preload="none"></video><span class="play-badge">🔊 Ver receta</span></div>'
+      : '<div class="foto">'+r.emoji+'</div>';
+    card.innerHTML = portada +
+      '<div class="body"><h3>'+r.titulo+'</h3>'+
+      '<div class="chips"><span class="chip salsa">🌶️ '+salsaLabel(r.salsa)+'</span>'+
+      '<span class="chip">⏱️ '+r.tiempo+'</span>'+
+      '<span class="chip">'+r.dificultad+'</span></div></div>';
+    grid.appendChild(card);
+  });
+
+  // Autoplay PEREZOSO: cada video de tarjeta se carga y reproduce solo cuando está
+  // a la vista (ahorra datos del cliente cuando hay muchas recetas).
+  (function(){
+    const vids = document.querySelectorAll('.foto-video');
+    if(!('IntersectionObserver' in window)){
+      vids.forEach(function(v){ v.preload='auto'; var p=v.play(); if(p&&p.catch)p.catch(function(){}); });
+      return;
+    }
+    const io = new IntersectionObserver(function(ents){
+      ents.forEach(function(en){
+        const v = en.target;
+        if(en.isIntersecting){ if(v.preload==='none') v.preload='auto'; var p=v.play(); if(p&&p.catch)p.catch(function(){}); }
+        else { try{ v.pause(); }catch(e){} }
+      });
+    }, { threshold:0.4 });
+    vids.forEach(function(v){ io.observe(v); });
+  })();
+
+  function abrirReceta(i){
+    const r = RECETAS[i];
+    const media = document.getElementById('mMedia');
+    media.innerHTML = r.video
+      ? '<div class="m-video-wrap"><video class="m-video" controls playsinline preload="metadata"'+(r.poster?' poster="'+r.poster+'"':'')+'><source src="'+r.video+'" type="video/mp4"></video></div>'
+      : '<div class="m-foto">'+r.emoji+'</div>';
+    const ing = r.ingredientes.map(function(x){ return '<li>'+x+'</li>'; }).join('');
+    const pas = r.pasos.map(function(x){ return '<li>'+x+'</li>'; }).join('');
+    document.getElementById('mBody').innerHTML =
+      '<h2>'+r.titulo+'</h2>'+
+      '<div class="chips m-chips"><span class="chip salsa">🌶️ '+salsaLabel(r.salsa)+'</span>'+
+      '<span class="chip">⏱️ '+r.tiempo+'</span><span class="chip">'+r.dificultad+'</span></div>'+
+      '<button class="copiar-link" onclick="copiarLink(\''+r.slug+'\')">🔗 Copiar link de esta receta</button>'+
+      '<h4>Ingredientes</h4><ul>'+ing+'</ul>'+
+      '<h4>Preparación</h4><ol>'+pas+'</ol>'+
+      (r.tip ? '<div class="tip">🔥 <b>Tip del Gozador:</b> '+r.tip+'</div>' : '');
+    currentSalsa = r.salsa;
+    setComprar(r.salsa);
+    modalBg.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    document.querySelector('.modal-scroll').scrollTop = 0;
+    try{ history.replaceState(null, '', '?r='+r.slug); }catch(e){}
+    try{ gtag('event','ver_receta',{ receta: r.titulo }); }catch(e){}
+  }
+  function cerrarReceta(){
+    modalBg.classList.remove('open'); document.body.style.overflow='';
+    const v = document.querySelector('.m-video'); if(v){ try{ v.pause(); }catch(e){} }
+    try{ history.replaceState(null, '', location.pathname); }catch(e){}
+  }
+  function copiarLink(slug){
+    const url = location.origin + location.pathname + '?r=' + slug;
+    const btn = event.target;
+    const done = function(){ btn.textContent = '✅ ¡Link copiado!'; setTimeout(function(){ btn.textContent = '🔗 Copiar link de esta receta'; }, 1800); };
+    if(navigator.clipboard){ navigator.clipboard.writeText(url).then(done, done); }
+    else { const t=document.createElement('textarea'); t.value=url; document.body.appendChild(t); t.select(); try{document.execCommand('copy');}catch(e){} t.remove(); done(); }
+  }
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape') cerrarReceta(); });
+
+  // Abrir receta directa si el link trae ?r=slug (para mandar por DM)
+  (function(){
+    const r = new URLSearchParams(location.search).get('r');
+    if(r){ const i = RECETAS.findIndex(function(x){ return x.slug === r; }); if(i>=0) abrirReceta(i); }
+  })();
+
+  // Consultar stock: si NO hay de ninguna salsa, los botones "Comprar" van directo al popup.
+  (function(){
+    fetch('/api/stock').then(function(r){ return r.json(); }).then(function(d){
+      if(d && d.ok && d.stock){
+        STK.suave = d.stock.suave ? d.stock.suave.stock : null;
+        STK.extrahot = d.stock.extrahot ? d.stock.extrahot.stock : null;
+        // Si ya hay una receta abierta (deep-link), refrescar su botón.
+        if(currentSalsa !== null) setComprar(currentSalsa);
+      }
+    }).catch(function(){});
+  })();
+</script>
+</body>
+</html>
