@@ -8,46 +8,79 @@
 <link rel="icon" type="image/png" href="/favicon.png" />
 <style>
   :root{
-    --bg:#1f1209; --bg2:#2a1810; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.14);
-    --accent:#F2AA8A; --accent2:#ff8a3d; --txt:#fff; --dim:rgba(255,255,255,.60); --err:#ff7b7b;
+    --bg:#1f1209; --card:rgba(255,255,255,.055); --line:rgba(255,255,255,.13);
+    --accent:#F2AA8A; --accent2:#ff8a3d; --txt:#fff; --dim:rgba(255,255,255,.60);
+    --err:#ff7b7b; --ok:#8fe3a8; --ml:#7fd1e3;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:'Helvetica Neue',Arial,sans-serif;color:var(--txt);min-height:100vh;
-    background:radial-gradient(1200px 600px at 50% -10%, #3a2214, var(--bg));
-    display:flex;align-items:center;justify-content:center;padding:24px}
-  .wrap{width:100%;max-width:380px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px 24px;
-    backdrop-filter:blur(8px)}
-  .brand{text-align:center;margin-bottom:18px}
-  .brand img{height:52px;width:auto;opacity:.95}
-  .brand .sub{color:var(--dim);font-size:13px;margin-top:6px;letter-spacing:.5px}
+    background:radial-gradient(1100px 560px at 50% -10%, #3a2214, var(--bg)) fixed;}
+
+  /* ---------- LOGIN ---------- */
+  .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .login-card{width:100%;max-width:370px;background:var(--card);border:1px solid var(--line);
+    border-radius:18px;padding:28px 24px;backdrop-filter:blur(8px)}
+  .brand{text-align:center;margin-bottom:16px}
+  .brand img{height:48px;width:auto;opacity:.95}
+  .brand .sub{color:var(--dim);font-size:12px;margin-top:6px;letter-spacing:1px}
   h1{font-size:19px;font-weight:800;text-align:center;margin-bottom:4px}
   .lead{color:var(--dim);font-size:13px;text-align:center;margin-bottom:18px}
-  label{display:block;font-size:12px;color:var(--dim);margin:0 0 6px}
+  label.l{display:block;font-size:12px;color:var(--dim);margin:0 0 6px}
   input[type=password]{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
     background:rgba(0,0,0,.25);color:#fff;font-size:16px;outline:none}
   input[type=password]:focus{border-color:var(--accent)}
-  button{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;cursor:pointer;
-    font-size:15px;font-weight:800;color:#2a1810;
-    background:linear-gradient(180deg,var(--accent),var(--accent2))}
-  button:disabled{opacity:.6;cursor:default}
+  .btn{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;cursor:pointer;
+    font-size:15px;font-weight:800;color:#2a1810;background:linear-gradient(180deg,var(--accent),var(--accent2))}
+  .btn:disabled{opacity:.6;cursor:default}
   .msg{min-height:18px;margin-top:12px;font-size:13px;text-align:center}
   .msg.error{color:var(--err)}
-  .panel{display:none}
-  .panel.show{display:block}
-  .login.hide{display:none}
-  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
-  .topbar h2{font-size:18px;font-weight:800}
-  .logout{width:auto;margin:0;padding:8px 14px;font-size:13px;background:rgba(255,255,255,.1);color:#fff;border:1px solid var(--line)}
-  .soon{background:rgba(0,0,0,.2);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--dim)}
-  .soon b{color:#fff;display:block;margin-bottom:6px;font-size:15px}
+
+  /* ---------- PANEL ---------- */
+  #panel{display:none}
+  #panel.show{display:block}
+  .login-wrap.hide{display:none}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:16px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .topbar .lt{display:flex;align-items:center;gap:12px}
+  .topbar img{height:30px}
+  .topbar h2{font-size:17px;font-weight:800}
+  .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  select.sel,.ghost{padding:8px 12px;border-radius:10px;border:1px solid var(--line);
+    background:rgba(0,0,0,.25);color:#fff;font-size:13px;cursor:pointer;outline:none}
+  .ghost:hover{border-color:var(--accent)}
+  .content{padding:20px;max-width:1040px;margin:0 auto}
+  .tag{font-size:12px;color:var(--dim);margin-bottom:14px}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi .k{font-size:12px;color:var(--dim);margin-bottom:6px}
+  .kpi .v{font-size:22px;font-weight:800;letter-spacing:-.5px}
+  .kpi.good .v{color:var(--ok)} .kpi.ml .v{color:var(--ml)}
+  .kpi.cost .v{color:var(--accent)} .kpi.bad .v{color:var(--err)}
+
+  .tablewrap{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .thead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .thead h3{font-size:15px;font-weight:800}
+  .scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:620px}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.07);white-space:nowrap}
+  th{color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  td.r,th.r{text-align:right}
+  tr.off td{opacity:.42}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700}
+  .desc{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .state{display:flex;align-items:center;justify-content:center;padding:40px;color:var(--dim)}
+  .mini{color:var(--dim);font-size:11px}
+  .note{margin-top:16px;font-size:12px;color:var(--dim);line-height:1.5;
+    background:rgba(0,0,0,.18);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  @media(max-width:520px){ .content{padding:14px} .kpi .v{font-size:19px} }
 </style>
 </head>
 <body>
-<div class="wrap">
 
-  <!-- LOGIN -->
-  <div class="card login" id="login">
+<!-- ======== LOGIN ======== -->
+<div class="login-wrap" id="loginWrap">
+  <div class="login-card">
     <div class="brand">
       <img src="/logo-goce.png" alt="GOCE" />
       <div class="sub">PANEL DE ADMINISTRACIÓN</div>
@@ -55,76 +88,181 @@
     <h1>Acceso privado</h1>
     <p class="lead">Ingresa la clave para continuar.</p>
     <form id="form" autocomplete="off">
-      <label for="pass">Clave</label>
+      <label class="l" for="pass">Clave</label>
       <input type="password" id="pass" autocomplete="current-password" required />
-      <button type="submit" id="btn">Entrar</button>
+      <button type="submit" class="btn" id="btn">Entrar</button>
     </form>
     <div class="msg" id="msg"></div>
   </div>
+</div>
 
-  <!-- PANEL (tras login) -->
-  <div class="card panel" id="panel">
-    <div class="topbar">
-      <h2>Panel GOCE</h2>
-      <button class="logout" id="logout">Salir</button>
+<!-- ======== PANEL ======== -->
+<div id="panel">
+  <div class="topbar">
+    <div class="lt">
+      <img src="/logo-goce.png" alt="GOCE" />
+      <h2>Finanzas</h2>
     </div>
-    <div class="soon">
-      <b>Finanzas 💰</b>
-      Flujo de caja y movimientos de Mercado Pago.<br/>En construcción (Fase 2).
+    <div class="controls">
+      <select class="sel" id="periodo">
+        <option value="30">Últimos 30 días</option>
+        <option value="90" selected>Últimos 90 días</option>
+        <option value="180">Últimos 180 días</option>
+        <option value="365">Último año</option>
+      </select>
+      <button class="ghost" id="refresh">↻ Actualizar</button>
+      <button class="ghost" id="logout">Salir</button>
     </div>
   </div>
 
+  <div class="content">
+    <div class="tag" id="tag">—</div>
+    <div class="cards" id="cards"></div>
+
+    <div class="tablewrap">
+      <div class="thead">
+        <h3>Movimientos de Mercado Pago</h3>
+        <span class="mini" id="count"></span>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th><th>Canal</th><th>Descripción</th>
+              <th class="r">Bruto</th><th class="r">Comisión</th><th class="r">Neto</th><th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="rows">
+            <tr><td colspan="7"><div class="state" id="loading">Cargando movimientos…</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="note">
+      💡 <b>Entradas en vivo desde Mercado Pago</b> (ventas tienda + Mercado Libre + comisiones).
+      Faltan por sumar: los <b>retiros al banco</b> y otras salidas — eso lo agregamos en la próxima fase
+      (carga de reporte / movimiento manual) para tener el flujo de caja 100% completo.
+    </div>
+  </div>
 </div>
 
 <script>
   var API = "/api/admin";
   var KEY = "goce_admin_token";
   var $ = function(id){ return document.getElementById(id); };
-
   function getToken(){ try{ return sessionStorage.getItem(KEY) || ""; }catch(e){ return ""; } }
-  function setToken(t){ try{ if(t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY); }catch(e){} }
+  function setToken(t){ try{ if(t) sessionStorage.setItem(KEY,t); else sessionStorage.removeItem(KEY); }catch(e){} }
 
-  function showPanel(){ $("login").classList.add("hide"); $("panel").classList.add("show"); }
-  function showLogin(){ $("panel").classList.remove("show"); $("login").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); }, 50); }
+  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); cargar(); }
+  function showLogin(){ $("panel").classList.remove("show"); $("loginWrap").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); },50); }
 
-  // Al cargar: si hay token, valídalo en el servidor
+  // ----- Plan de cuentas (clasificación automática) -----
+  var CUENTAS = {
+    tienda:   { label:"Venta tienda (goce.cl)", cls:"good" },
+    ml:       { label:"Venta Mercado Libre",    cls:"ml" },
+    envios_ml:{ label:"Envío Mercado Libre",    cls:"ml" },
+    devol:    { label:"Devolución / contracargo",cls:"bad" }
+  };
+  function cuentaDe(m){
+    if(m.estado==="refunded" || m.estado==="charged_back") return "devol";
+    var ref=(m.referencia||""), desc=(m.descripcion||"");
+    if(/^GOCE-/i.test(ref) || /^GOCE:/i.test(desc)) return "tienda";
+    if(/marketplace_shipment/i.test(desc)) return "envios_ml";
+    return "ml";
+  }
+  function clp(n){ n=Math.round(n||0); return (n<0?"-$":"$") + Math.abs(n).toLocaleString("es-CL"); }
+  function fecha(s){ try{ var d=new Date(s); return ("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear(); }catch(e){ return s||""; } }
+  var ESTADO = { approved:{t:"Aprobado",c:"#8fe3a8"}, refunded:{t:"Devuelto",c:"#ff7b7b"}, charged_back:{t:"Contracargo",c:"#ff7b7b"}, rejected:{t:"Rechazado",c:"#9aa0a6"}, pending:{t:"Pendiente",c:"#F2AA8A"}, in_process:{t:"En proceso",c:"#F2AA8A"} };
+
+  function render(data){
+    var movs = data.movimientos || [];
+    var sum = { tienda:0, ml:0, comision:0, devol:0, netoTotal:0 };
+    movs.forEach(function(m){
+      var cta = cuentaDe(m);
+      if(m.estado==="approved"){
+        if(cta==="tienda") sum.tienda += m.neto;
+        else sum.ml += m.neto; // ml + envios_ml
+        sum.comision += m.comision;
+        sum.netoTotal += m.neto;
+      } else if(cta==="devol"){
+        sum.devol += m.bruto;
+        sum.netoTotal -= m.bruto;
+      }
+    });
+
+    // KPIs
+    var cards = [
+      { k:"Venta tienda (goce.cl)", v:clp(sum.tienda), cls:"good" },
+      { k:"Venta Mercado Libre",    v:clp(sum.ml),     cls:"ml" },
+      { k:"Comisiones Mercado Pago",v:clp(sum.comision),cls:"cost" },
+      { k:"Neto recibido",          v:clp(sum.netoTotal), cls:"" }
+    ];
+    if(sum.devol>0) cards.push({ k:"Devoluciones", v:clp(sum.devol), cls:"bad" });
+    $("cards").innerHTML = cards.map(function(c){
+      return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div></div>';
+    }).join("");
+
+    // Tabla
+    if(!movs.length){
+      $("rows").innerHTML = '<tr><td colspan="7"><div class="state">No hay movimientos en este período.</div></td></tr>';
+    } else {
+      $("rows").innerHTML = movs.map(function(m){
+        var cta = CUENTAS[cuentaDe(m)] || {label:"Otro",cls:""};
+        var es = ESTADO[m.estado] || {t:m.estado,c:"#9aa0a6"};
+        var off = (m.estado!=="approved") ? " off" : "";
+        return '<tr class="'+off.trim()+'">'
+          + '<td>'+fecha(m.fecha)+'</td>'
+          + '<td><span class="pill" style="background:rgba(255,255,255,.08);color:'+( {good:"#8fe3a8",ml:"#7fd1e3",bad:"#ff7b7b"}[cta.cls]||"#fff")+'">'+cta.label+'</span></td>'
+          + '<td class="desc" title="'+(m.descripcion||"").replace(/"/g,"&quot;")+'">'+(m.descripcion||"")+'</td>'
+          + '<td class="r">'+clp(m.bruto)+'</td>'
+          + '<td class="r mini">'+(m.comision?("-"+clp(m.comision).replace("$","$")):"—")+'</td>'
+          + '<td class="r"><b>'+clp(m.neto)+'</b></td>'
+          + '<td><span style="color:'+es.c+'">'+es.t+'</span></td>'
+          + '</tr>';
+      }).join("");
+    }
+    $("count").textContent = movs.length + " movimientos";
+    $("tag").textContent = "Período: últimos " + (data.dias||"?") + " días · " + (data.total||movs.length) + " pagos en Mercado Pago";
+  }
+
+  function cargar(){
+    var t = getToken(); if(!t){ showLogin(); return; }
+    var dias = $("periodo").value;
+    $("rows").innerHTML = '<tr><td colspan="7"><div class="state">Cargando movimientos…</div></td></tr>';
+    $("count").textContent = "";
+    fetch(API + "?action=movimientos&dias=" + dias, { headers:{ "Authorization":"Bearer "+t } })
+      .then(function(r){ if(r.status===401){ setToken(""); showLogin(); throw new Error("401"); } return r.json(); })
+      .then(function(j){ if(j && j.ok){ render(j); } else { $("rows").innerHTML = '<tr><td colspan="7"><div class="state">No se pudo leer Mercado Pago. Intenta de nuevo.</div></td></tr>'; } })
+      .catch(function(e){ if(String(e.message)!=="401"){ $("rows").innerHTML = '<tr><td colspan="7"><div class="state">Error de conexión.</div></td></tr>'; } });
+  }
+
+  // ----- arranque / login -----
   (function(){
     var t = getToken();
     if(!t){ showLogin(); return; }
-    fetch(API + "?action=check", { headers: { "Authorization": "Bearer " + t } })
+    fetch(API + "?action=check", { headers:{ "Authorization":"Bearer "+t } })
       .then(function(r){ if(r.ok){ showPanel(); } else { setToken(""); showLogin(); } })
       .catch(function(){ showLogin(); });
   })();
 
   $("form").addEventListener("submit", function(e){
     e.preventDefault();
-    var pass = $("pass").value;
-    var btn = $("btn"), msg = $("msg");
-    msg.className = "msg"; msg.textContent = "";
-    btn.disabled = true; btn.textContent = "Entrando…";
-    fetch(API + "?action=login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: pass })
-    })
-    .then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
-    .then(function(res){
-      btn.disabled = false; btn.textContent = "Entrar";
-      if(res.ok && res.j && res.j.token){
-        setToken(res.j.token);
-        $("pass").value = "";
-        showPanel();
-      } else {
-        msg.className = "msg error";
-        msg.textContent = "Clave incorrecta.";
-      }
-    })
-    .catch(function(){
-      btn.disabled = false; btn.textContent = "Entrar";
-      msg.className = "msg error"; msg.textContent = "Error de conexión. Intenta de nuevo.";
-    });
+    var pass = $("pass").value, btn=$("btn"), msg=$("msg");
+    msg.className="msg"; msg.textContent="";
+    btn.disabled=true; btn.textContent="Entrando…";
+    fetch(API + "?action=login", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ password:pass }) })
+      .then(function(r){ return r.json().then(function(j){ return { ok:r.ok, j:j }; }); })
+      .then(function(res){
+        btn.disabled=false; btn.textContent="Entrar";
+        if(res.ok && res.j && res.j.token){ setToken(res.j.token); $("pass").value=""; showPanel(); }
+        else { msg.className="msg error"; msg.textContent="Clave incorrecta."; }
+      })
+      .catch(function(){ btn.disabled=false; btn.textContent="Entrar"; msg.className="msg error"; msg.textContent="Error de conexión."; });
   });
 
+  $("refresh").addEventListener("click", cargar);
+  $("periodo").addEventListener("change", cargar);
   $("logout").addEventListener("click", function(){ setToken(""); showLogin(); });
 </script>
 </body>
