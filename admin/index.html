@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>GOCE · Admin</title>
+<link rel="icon" type="image/png" href="/favicon.png" />
+<style>
+  :root{
+    --bg:#1f1209; --bg2:#2a1810; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.14);
+    --accent:#F2AA8A; --accent2:#ff8a3d; --txt:#fff; --dim:rgba(255,255,255,.60); --err:#ff7b7b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Helvetica Neue',Arial,sans-serif;color:var(--txt);min-height:100vh;
+    background:radial-gradient(1200px 600px at 50% -10%, #3a2214, var(--bg));
+    display:flex;align-items:center;justify-content:center;padding:24px}
+  .wrap{width:100%;max-width:380px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px 24px;
+    backdrop-filter:blur(8px)}
+  .brand{text-align:center;margin-bottom:18px}
+  .brand img{height:52px;width:auto;opacity:.95}
+  .brand .sub{color:var(--dim);font-size:13px;margin-top:6px;letter-spacing:.5px}
+  h1{font-size:19px;font-weight:800;text-align:center;margin-bottom:4px}
+  .lead{color:var(--dim);font-size:13px;text-align:center;margin-bottom:18px}
+  label{display:block;font-size:12px;color:var(--dim);margin:0 0 6px}
+  input[type=password]{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(0,0,0,.25);color:#fff;font-size:16px;outline:none}
+  input[type=password]:focus{border-color:var(--accent)}
+  button{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;cursor:pointer;
+    font-size:15px;font-weight:800;color:#2a1810;
+    background:linear-gradient(180deg,var(--accent),var(--accent2))}
+  button:disabled{opacity:.6;cursor:default}
+  .msg{min-height:18px;margin-top:12px;font-size:13px;text-align:center}
+  .msg.error{color:var(--err)}
+  .panel{display:none}
+  .panel.show{display:block}
+  .login.hide{display:none}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .topbar h2{font-size:18px;font-weight:800}
+  .logout{width:auto;margin:0;padding:8px 14px;font-size:13px;background:rgba(255,255,255,.1);color:#fff;border:1px solid var(--line)}
+  .soon{background:rgba(0,0,0,.2);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--dim)}
+  .soon b{color:#fff;display:block;margin-bottom:6px;font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- LOGIN -->
+  <div class="card login" id="login">
+    <div class="brand">
+      <img src="/logo-goce.png" alt="GOCE" />
+      <div class="sub">PANEL DE ADMINISTRACIÓN</div>
+    </div>
+    <h1>Acceso privado</h1>
+    <p class="lead">Ingresa la clave para continuar.</p>
+    <form id="form" autocomplete="off">
+      <label for="pass">Clave</label>
+      <input type="password" id="pass" autocomplete="current-password" required />
+      <button type="submit" id="btn">Entrar</button>
+    </form>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <!-- PANEL (tras login) -->
+  <div class="card panel" id="panel">
+    <div class="topbar">
+      <h2>Panel GOCE</h2>
+      <button class="logout" id="logout">Salir</button>
+    </div>
+    <div class="soon">
+      <b>Finanzas 💰</b>
+      Flujo de caja y movimientos de Mercado Pago.<br/>En construcción (Fase 2).
+    </div>
+  </div>
+
+</div>
+
+<script>
+  var API = "/api/admin";
+  var KEY = "goce_admin_token";
+  var $ = function(id){ return document.getElementById(id); };
+
+  function getToken(){ try{ return sessionStorage.getItem(KEY) || ""; }catch(e){ return ""; } }
+  function setToken(t){ try{ if(t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY); }catch(e){} }
+
+  function showPanel(){ $("login").classList.add("hide"); $("panel").classList.add("show"); }
+  function showLogin(){ $("panel").classList.remove("show"); $("login").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); }, 50); }
+
+  // Al cargar: si hay token, valídalo en el servidor
+  (function(){
+    var t = getToken();
+    if(!t){ showLogin(); return; }
+    fetch(API + "?action=check", { headers: { "Authorization": "Bearer " + t } })
+      .then(function(r){ if(r.ok){ showPanel(); } else { setToken(""); showLogin(); } })
+      .catch(function(){ showLogin(); });
+  })();
+
+  $("form").addEventListener("submit", function(e){
+    e.preventDefault();
+    var pass = $("pass").value;
+    var btn = $("btn"), msg = $("msg");
+    msg.className = "msg"; msg.textContent = "";
+    btn.disabled = true; btn.textContent = "Entrando…";
+    fetch(API + "?action=login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: pass })
+    })
+    .then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
+    .then(function(res){
+      btn.disabled = false; btn.textContent = "Entrar";
+      if(res.ok && res.j && res.j.token){
+        setToken(res.j.token);
+        $("pass").value = "";
+        showPanel();
+      } else {
+        msg.className = "msg error";
+        msg.textContent = "Clave incorrecta.";
+      }
+    })
+    .catch(function(){
+      btn.disabled = false; btn.textContent = "Entrar";
+      msg.className = "msg error"; msg.textContent = "Error de conexión. Intenta de nuevo.";
+    });
+  });
+
+  $("logout").addEventListener("click", function(){ setToken(""); showLogin(); });
+</script>
+</body>
+</html>
