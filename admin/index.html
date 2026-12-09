@@ -1399,30 +1399,30 @@
     var tGasto=0, tImpr=0, tClics=0, tAlc=0;
     cs.forEach(function(c){ tGasto+=c.gasto||0; tImpr+=c.impresiones||0; tClics+=c.linkClicks||c.clics||0; tAlc+=c.alcance||0; });
     var h = '<div class="adtot">'
-      + '<div class="prodkpi"><div class="k">💸 Total gastado</div><div class="v">'+clp(tGasto)+'</div><div class="s">'+cs.length+' campaña'+(cs.length>1?'s':'')+'</div></div>'
-      + '<div class="prodkpi"><div class="k">👁️ Impresiones</div><div class="v">'+tImpr.toLocaleString("es-CL")+'</div><div class="s">'+tAlc.toLocaleString("es-CL")+' personas alcanzadas</div></div>'
-      + '<div class="prodkpi"><div class="k">🖱️ Clics al link</div><div class="v">'+tClics.toLocaleString("es-CL")+'</div><div class="s">'+(tClics?clp(Math.round(tGasto/tClics)):"$0")+' por clic</div></div>'
+      + '<div class="prodkpi"><div class="k">Gasto total</div><div class="v">'+clp(tGasto)+'</div><div class="s">'+cs.length+' campaña'+(cs.length>1?'s':'')+'</div></div>'
+      + '<div class="prodkpi"><div class="k">Impresiones</div><div class="v">'+tImpr.toLocaleString("es-CL")+'</div><div class="s">Alcance '+tAlc.toLocaleString("es-CL")+'</div></div>'
+      + '<div class="prodkpi"><div class="k">Clics en el enlace</div><div class="v">'+tClics.toLocaleString("es-CL")+'</div><div class="s">CPC '+(tClics?clp(Math.round(tGasto/tClics)):"$0")+'</div></div>'
       + '</div>';
     cs.forEach(function(c){
       var on = c.estado === "ACTIVE";
       var stCls = on ? "on" : "off";
       var stTxt = on ? "Activa" : (c.estado==="PAUSED"?"Pausada":(c.estado||"").replace(/_/g," ").toLowerCase());
       var mets = [
-        ["👁️ Impresiones", (c.impresiones||0).toLocaleString("es-CL")],
-        ["🙋 Alcance", (c.alcance||0).toLocaleString("es-CL")],
-        ["🖱️ Clics al link", (c.linkClicks||0).toLocaleString("es-CL")],
-        ["📊 CTR", pct(c.ctr)],
-        ["💰 Costo x clic", clp(c.cpc||c.costoLinkClick||0)],
-        ["📣 Costo x 1.000 vistas", clp(c.cpm||0)],
-        ["🔁 Frecuencia", (Math.round((c.frecuencia||0)*10)/10).toLocaleString("es-CL")],
-        [ c.compras>0 ? "🛒 Compras" : "📅 Presupuesto/día", c.compras>0 ? (c.compras).toLocaleString("es-CL") : clp(c.presupuestoDia||0) ]
+        ["Impresiones", (c.impresiones||0).toLocaleString("es-CL")],
+        ["Alcance", (c.alcance||0).toLocaleString("es-CL")],
+        ["Clics en el enlace", (c.linkClicks||0).toLocaleString("es-CL")],
+        ["CTR", pct(c.ctr)],
+        ["CPC", clp(c.cpc||c.costoLinkClick||0)],
+        ["CPM", clp(c.cpm||0)],
+        ["Frecuencia", (Math.round((c.frecuencia||0)*10)/10).toLocaleString("es-CL")],
+        [ c.compras>0 ? "Compras" : "Presupuesto diario", c.compras>0 ? (c.compras).toLocaleString("es-CL") : clp(c.presupuestoDia||0) ]
       ];
       h += '<div class="adcard"><div class="top"><div>'
         + '<div class="nm">'+esc(c.nombre)+'</div>'
-        + '<div class="ob">🎯 '+esc(objLabel(c.objetivo))+'</div>'
+        + '<div class="ob">Objetivo: '+esc(objLabel(c.objetivo))+'</div>'
         + '</div><div style="text-align:right">'
         + '<div class="adstate '+stCls+'">'+esc(stTxt)+'</div>'
-        + '<div class="adspend" style="margin-top:8px">'+clp(c.gasto||0)+' <small>gastado</small></div>'
+        + '<div class="adspend" style="margin-top:8px">'+clp(c.gasto||0)+' <small>de gasto</small></div>'
         + '</div></div>'
         + '<div class="admet">'
         + mets.map(function(m){ return '<div class="m"><div class="k">'+m[0]+'</div><div class="v">'+m[1]+'</div></div>'; }).join("")
@@ -1461,12 +1461,12 @@
         + '<div class="kh"><span class="knm">'+esc(a.nombre)+'</span>'
         + '<span class="adstate '+(on?"on":"off")+'">'+esc(st)+'</span></div>'
         + '<div class="kmet">'
-        + '<span>💸 <b>'+clp(a.gasto||0)+'</b></span>'
-        + '<span>👁️ '+(a.impresiones||0).toLocaleString("es-CL")+'</span>'
-        + '<span>🙋 '+(a.alcance||0).toLocaleString("es-CL")+'</span>'
-        + '<span>🖱️ '+(a.linkClicks||0).toLocaleString("es-CL")+' clics</span>'
-        + '<span>📊 CTR '+pct(a.ctr)+'</span>'
-        + '<span>💰 '+clp(a.cpc||0)+'/clic</span>'
+        + '<span>Gasto <b>'+clp(a.gasto||0)+'</b></span>'
+        + '<span>Impresiones '+(a.impresiones||0).toLocaleString("es-CL")+'</span>'
+        + '<span>Alcance '+(a.alcance||0).toLocaleString("es-CL")+'</span>'
+        + '<span>Clics en el enlace '+(a.linkClicks||0).toLocaleString("es-CL")+'</span>'
+        + '<span>CTR '+pct(a.ctr)+'</span>'
+        + '<span>CPC '+clp(a.cpc||0)+'</span>'
         + '</div></div>';
     }).join("");
   }
