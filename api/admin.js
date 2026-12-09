@@ -284,21 +284,31 @@ module.exports = async (req, res) => {
     return;
   }
 
-  // --- cf_lookup: SONDEO temporal, ver si MP da el detalle (comercio) de un movimiento saliente ---
+  // --- cf_lookup: SONDEO temporal, ver qué campo distingue gasto vs venta/devolución ---
   if (action === "cf_lookup") {
     const MP = process.env.MP_ACCESS_TOKEN || "";
     if (!MP) { res.status(500).json({ ok: false, error: "sin-token-mp" }); return; }
     const id = String((req.query && req.query.id) || "").replace(/[^0-9A-Za-z]/g, "");
     const H = { Authorization: "Bearer " + MP };
-    const tryGet = async function (path) {
-      try { const r = await fetch("https://api.mercadopago.com" + path, { headers: H, signal: AbortSignal.timeout(8000) }); const t = await r.text(); return { status: r.status, body: t.slice(0, 600) }; }
-      catch (e) { return { error: String(e.message || e) }; }
-    };
-    const out = {};
-    out.a_payment = await tryGet("/v1/payments/" + id);
-    out.b_merchantorder = await tryGet("/merchant_orders/" + id);
-    out.c_v1payment_search = await tryGet("/v1/payments/search?external_reference=" + id);
-    res.status(200).json({ ok: true, id: id, out: out });
+    try {
+      const r = await fetch("https://api.mercadopago.com/v1/payments/" + id, { headers: H, signal: AbortSignal.timeout(8000) });
+      const p = await r.json();
+      const resumen = {
+        status: r.status,
+        operation_type: p.operation_type,
+        description: p.description,
+        statement: p.statement_descriptor,
+        money_release: p.money_release_status,
+        transaction_amount: p.transaction_amount,
+        collector_id: p.collector_id,
+        payer_id: p.payer && p.payer.id,
+        payer_email: p.payer && p.payer.email,
+        pay_status: p.status,
+        soy_collector: String(p.collector_id) === "3676522769",
+        pointofinteraction: p.point_of_interaction && p.point_of_interaction.type
+      };
+      res.status(200).json({ ok: true, id: id, resumen: resumen });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }
 
