@@ -102,6 +102,7 @@
   .pnl .row:last-child{border-bottom:0}
   .pnl .row .lab{font-size:14px} .pnl .row .val{font-size:15px;font-weight:700}
   .pnl .sub .lab{font-size:12px;color:var(--dim);padding-left:12px} .pnl .sub .val{font-size:13px;color:var(--dim);font-weight:600}
+  .pnl .sub2 .lab{padding-left:26px;font-size:11px} .pnl .sub2 .val{font-size:12px}
   .pnl .big{padding-top:15px;margin-top:6px;border-top:2px solid var(--line)}
   .pnl .big .lab{font-size:15px;font-weight:800} .pnl .big .val{font-size:25px;font-weight:800}
   .pos{color:var(--ok)} .neg{color:var(--err)}
@@ -133,6 +134,15 @@
   .dg-top .val{color:var(--dim)}
   .dg-bar{height:8px;border-radius:999px;background:#eef0f2;overflow:hidden}
   .dg-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+
+  /* controles por fila: canal / mayorista / categoría de gasto */
+  .rowctl{margin-top:5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .canaltag{font-size:10px;font-weight:700;color:var(--dim)}
+  .canaltag.ml{color:#b07d0a}
+  .mayotog{font-size:10px;font-weight:700;color:#aeb4bd;cursor:pointer;border:1px dashed #d0d5db;border-radius:999px;padding:2px 9px}
+  .mayotog:hover{color:#7b5bb8;border-color:#7b5bb8}
+  .mayotog.on{color:#fff;background:#7b5bb8;border:1px solid #7b5bb8}
+  .catsel{font-size:11px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--txt);cursor:pointer}
 
   /* notas por movimiento */
   td .nota{color:#8a94a1;font-style:italic;margin-top:2px}
@@ -289,13 +299,15 @@
   var saldoEdit = false;
   var NOTAS = {};          // notas por movimiento { clave: texto }
   var notaEdit = null;     // clave del movimiento que se está editando
-  var CATS = ["Insumos (miel, ají)","Envases / frascos","Etiquetas / packaging","Publicidad","Despachos / courier","Sueldos / honorarios","Software / servicios","Arriendo","Otros"];
+  var MAYORISTA = {};      // ventas marcadas como mayorista { clave: 1 }
+  var GASTOCAT = {};       // categoría de gastos pagados con MP { clave: categoria }
+  var CATS = ["Miel","Ingredientes","Botellas y tapas","Etiquetas y packaging","Publicidad","Envíos y logística","Artefactos","Otros"];
   var PERSONAS = ["Enrique","Gonzalo"];
   var filtro = "todos", busqueda = "";
   var FILTROS = [{k:"todos",label:"Todos"},{k:"ventas",label:"Ventas"},{k:"gasto_mp",label:"Gastos"},{k:"envios",label:"Envíos"},{k:"devol",label:"Devoluciones"},{k:"retiro",label:"Retiros"}];
   function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
-  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarUltimo(); }
+  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarMayorista(); cargarGastocat(); cargarUltimo(); }
   function showLogin(){ $("panel").classList.remove("show"); $("loginWrap").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); },50); }
 
   // ----- Plan de cuentas (solo movimientos reales; se excluyen los reserve_for_*) -----
@@ -372,15 +384,37 @@
         } else {
           notaHtml = '<span class="notaopen addnota" data-key="'+esc(key)+'">+ nota</span>';
         }
+        var cuenta = cuentaDe(x), extraHtml = "";
+        if(cuenta === "ventas"){
+          var esML = (x.unidad === "Mercado Libre");
+          if(esML){
+            extraHtml = '<div class="rowctl"><span class="canaltag ml">🟡 Mercado Libre</span></div>';
+          } else {
+            var canal = (x.unidad === "Mercado Pago") ? "🛒 Web" : "💸 Otros";
+            var may = MAYORISTA[key];
+            extraHtml = '<div class="rowctl"><span class="canaltag">'+canal+'</span>'
+              + '<span class="mayotog'+(may?" on":"")+'" data-may="'+esc(key)+'">'+(may?"★ Mayorista":"marcar mayorista")+'</span></div>';
+          }
+        } else if(cuenta === "gasto_mp"){
+          var gc = GASTOCAT[key] || "";
+          var opts = '<option value="">categoría…</option>' + CATS.map(function(c){ return '<option'+(gc===c?" selected":"")+'>'+c+'</option>'; }).join("");
+          extraHtml = '<div class="rowctl"><select class="catsel" data-gc="'+esc(key)+'">'+opts+'</select></div>';
+        }
         return '<tr><td>'+fecha(x.fecha)+'</td>'
           + '<td><span class="pill" style="color:'+b.color+'">'+b.label+'</span></td>'
-          + '<td class="mini"><div>'+esc(detalle)+'</div>'+notaHtml+'</td>'
+          + '<td class="mini"><div>'+esc(detalle)+'</div>'+notaHtml+extraHtml+'</td>'
           + '<td class="r '+(x.credito?"amt":"z")+'" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
           + '<td class="r '+(x.debito?"amt":"z")+'" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td></tr>';
       }).join("") : '<tr><td colspan="5" class="mini" style="padding:18px;text-align:center">Sin resultados para este filtro o búsqueda.</td></tr>';
       $("count").textContent = (filtro==="todos" && !q) ? (counted.length + " movimientos") : (vista.length + " de " + counted.length);
       Array.prototype.forEach.call(document.querySelectorAll(".notaopen"), function(el){
         el.addEventListener("click", function(){ notaEdit = el.getAttribute("data-key"); renderFlujo(); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".mayotog"), function(el){
+        el.addEventListener("click", function(){ toggleMayorista(el.getAttribute("data-may")); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".catsel"), function(el){
+        el.addEventListener("change", function(){ setGastocat(el.getAttribute("data-gc"), el.value); });
       });
       if(notaEdit){
         var inp = $("nota-input");
@@ -413,6 +447,34 @@
     guardarNotas().then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar la nota.", false); });
   }
 
+  // ----- mayoristas (marcar venta a mano) -----
+  function cargarMayorista(){
+    fetch(API + "?action=mayorista_get", { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ MAYORISTA = (j && j.ok && j.mayorista) ? j.mayorista : {}; renderFlujo(); renderResultado(); })
+      .catch(function(){});
+  }
+  function toggleMayorista(key){
+    if(MAYORISTA[key]) delete MAYORISTA[key]; else MAYORISTA[key] = 1;
+    renderFlujo(); renderResultado();
+    fetch(API + "?action=mayorista_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ mayorista: MAYORISTA }) })
+      .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
+  }
+
+  // ----- categoría de gastos pagados con MP -----
+  function cargarGastocat(){
+    fetch(API + "?action=gastocat_get", { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ GASTOCAT = (j && j.ok && j.gastocat) ? j.gastocat : {}; renderFlujo(); renderResultado(); })
+      .catch(function(){});
+  }
+  function setGastocat(key, val){
+    if(val) GASTOCAT[key] = val; else delete GASTOCAT[key];
+    renderFlujo(); renderResultado();
+    fetch(API + "?action=gastocat_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ gastocat: GASTOCAT }) })
+      .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
+  }
+
   // ----- RESULTADO (¿cuánto gané?) -----
   function gastosDelPeriodo(){
     if(!REPORTE || !REPORTE.begin) return GASTOS.slice();
@@ -427,6 +489,16 @@
       g[k] += (x.credito - x.debito);
       if(k==="ventas"||k==="envios") com += Math.abs(x.comision||0);
     });
+    // ventas por canal: web / Mercado Libre / mayorista (marcada a mano) / otros (transferencias)
+    var vWeb=0, vML=0, vMay=0, vOtro=0;
+    (REPORTE.movimientos).forEach(function(x){
+      if(cuentaDe(x)!=="ventas") return;
+      var net = x.credito - x.debito;
+      if(MAYORISTA[movKey(x)]) vMay += net;
+      else if(x.unidad==="Mercado Libre") vML += net;
+      else if(x.unidad==="Mercado Pago") vWeb += net;
+      else vOtro += net;
+    });
     var retiros = -g.retiro; // retiro neto sale negativo; lo mostramos como salida (no entra al resultado)
     var ajustes = g.devol + g.disputa;
     var resMP = g.ventas + g.envios + ajustes;
@@ -436,9 +508,14 @@
     var resFinal = resMP - gastosMP - totalGastos;
 
     function row(lab,val,cls,sub){ return '<div class="row'+(sub?" sub":"")+'"><span class="lab">'+lab+'</span><span class="val '+(cls||"")+'">'+val+'</span></div>'; }
+    function row2(lab,val){ return '<div class="row sub sub2"><span class="lab">'+lab+'</span><span class="val">'+val+'</span></div>'; }
     var html = '<div class="pnl">';
     html += row("Resultado por Mercado Pago", clp(resMP), resMP>=0?"pos":"neg");
     html += row("Ventas (neto)", clp(g.ventas), "", true);
+    if(Math.round(vWeb)!==0) html += row2("🛒 Web", clp(vWeb));
+    if(Math.round(vML)!==0) html += row2("🟡 Mercado Libre", clp(vML));
+    if(Math.round(vMay)!==0) html += row2("🤝 Mayorista", clp(vMay));
+    if(Math.round(vOtro)!==0) html += row2("💸 Otros (transferencias)", clp(vOtro));
     if(Math.round(g.envios)!==0) html += row("Envíos", clp(g.envios), "", true);
     if(Math.round(ajustes)!==0) html += row("Devoluciones y disputas", clp(ajustes), "", true);
     html += row("− Gastos pagados con MP", (gastosMP?("-"+clp(gastosMP)):"$0"), gastosMP?"neg":"");
@@ -450,9 +527,14 @@
           + 'Las comisiones de Mercado Pago ('+clp(com)+') ya están descontadas de las ventas.</div>';
     $("pnlBox").innerHTML = html;
 
-    // desglose de gastos por categoría (MP + manuales)
+    // desglose de gastos por categoría (MP clasificados a mano + manuales)
     var cats = {};
-    if(gastosMP>0) cats["Pagado con Mercado Pago"] = gastosMP;
+    (REPORTE.movimientos).forEach(function(x){
+      if(cuentaDe(x)!=="gasto_mp") return;
+      var monto = x.debito - x.credito; if(monto<=0) return;
+      var c = GASTOCAT[movKey(x)] || "Sin clasificar (MP)";
+      cats[c] = (cats[c]||0) + monto;
+    });
     gastosP.forEach(function(gx){ var c=(gx.categoria||"Otros"); cats[c]=(cats[c]||0)+(Number(gx.monto)||0); });
     var arr = Object.keys(cats).map(function(k){ return { k:k, v:cats[k] }; }).filter(function(x){ return x.v>0; }).sort(function(a,b){ return b.v-a.v; });
     var totCat = arr.reduce(function(s,x){ return s+x.v; }, 0);

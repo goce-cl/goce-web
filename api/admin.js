@@ -340,5 +340,80 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- mayoristas: set de claves de movimiento marcadas como venta mayorista (config admin_mayorista) ---
+  if (action === "mayorista_get") {
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: true, mayorista: {} }); return; }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?clave=eq.admin_mayorista&select=valor", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(8000) });
+      const rows = await r.json();
+      let may = {};
+      if (Array.isArray(rows) && rows[0] && rows[0].valor) { try { may = JSON.parse(rows[0].valor) || {}; } catch (e) {} }
+      res.status(200).json({ ok: true, mayorista: (may && typeof may === "object") ? may : {} });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+  if (action === "mayorista_save") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(500).json({ ok: false, error: "sin-supabase" }); return; }
+    const src = (body && body.mayorista && typeof body.mayorista === "object") ? body.mayorista : {};
+    const limpio = {};
+    let n = 0;
+    for (const k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      if (n++ >= 3000) break;
+      if (src[k]) limpio[String(k).slice(0, 80)] = 1;
+    }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?on_conflict=clave", {
+        method: "POST",
+        headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify([{ clave: "admin_mayorista", valor: JSON.stringify(limpio) }]),
+        signal: AbortSignal.timeout(8000)
+      });
+      res.status(200).json({ ok: r.status < 300, status: r.status });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
+  // --- categoría de gastos pagados con MP: mapa { clave_movimiento: categoria } (config admin_gastocat) ---
+  if (action === "gastocat_get") {
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: true, gastocat: {} }); return; }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?clave=eq.admin_gastocat&select=valor", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(8000) });
+      const rows = await r.json();
+      let gc = {};
+      if (Array.isArray(rows) && rows[0] && rows[0].valor) { try { gc = JSON.parse(rows[0].valor) || {}; } catch (e) {} }
+      res.status(200).json({ ok: true, gastocat: (gc && typeof gc === "object") ? gc : {} });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+  if (action === "gastocat_save") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(500).json({ ok: false, error: "sin-supabase" }); return; }
+    const src = (body && body.gastocat && typeof body.gastocat === "object") ? body.gastocat : {};
+    const limpio = {};
+    let n = 0;
+    for (const k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      if (n++ >= 3000) break;
+      const v = String(src[k] || "").slice(0, 40);
+      if (v) limpio[String(k).slice(0, 80)] = v;
+    }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?on_conflict=clave", {
+        method: "POST",
+        headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify([{ clave: "admin_gastocat", valor: JSON.stringify(limpio) }]),
+        signal: AbortSignal.timeout(8000)
+      });
+      res.status(200).json({ ok: r.status < 300, status: r.status });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   res.status(400).json({ ok: false, error: "accion-desconocida" });
 };
