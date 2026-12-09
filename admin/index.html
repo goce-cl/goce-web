@@ -241,6 +241,19 @@
   .tline{font-size:11px;background:#eef2f7;border-radius:999px;padding:3px 8px;font-weight:600}
   .tdel{color:#c0392b;cursor:pointer;margin-left:6px;font-weight:800}
   .tbot{font-size:11px;color:var(--dim);font-weight:700}
+  /* lista de transferencias estimadas (pestaña Productos) */
+  .estwrap{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}
+  .esthead{font-size:13px;font-weight:700;color:var(--txt)}
+  .estsub{font-size:12px;color:var(--dim);margin:4px 0 10px}
+  .estlist{display:flex;flex-direction:column;gap:8px;max-height:460px;overflow-y:auto}
+  .estrow{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fafbfc}
+  .estinfo{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .estfecha{font-size:12px;font-weight:700;color:var(--txt)}
+  .estmonto{font-size:12px;font-weight:800;color:#1f8f4e}
+  .estcanal{font-size:10px;font-weight:700;color:#7b5bb8;background:#f0ebfa;border-radius:999px;padding:2px 8px}
+  .estrow .rowctl{margin-top:2px}
+  .estrow.done{background:#f3faf5;border-color:#bfe6cc;opacity:.9}
+  .estok{color:#1f8f4e;font-weight:900}
   /* socios */
   .socios{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   .socio{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
@@ -1192,7 +1205,7 @@
     var btn=$("prod-calc"); btn.disabled=true;
     var ventas=REPORTE.movimientos.filter(function(x){ return cuentaDe(x)==="ventas" && x.source; });
     var ids=Array.from(new Set(ventas.map(function(x){ return x.source; })));
-    var montoDe={}; ventas.forEach(function(x){ montoDe[x.source]=(montoDe[x.source]||0)+(x.credito-x.debito); });
+    var montoDe={}, fechaDe={}, unidadDe={}; ventas.forEach(function(x){ montoDe[x.source]=(montoDe[x.source]||0)+(x.credito-x.debito); if(!fechaDe[x.source]) fechaDe[x.source]=x.fecha; if(!unidadDe[x.source]) unidadDe[x.source]=x.unidad||""; });
     var apiProd={}, apiHot=0, apiMild=0, apiBot=0, conItems=0, sinList=[], ingresoConItems=0, errores=0, hechos=0;
     function paint(){ $("prod-status").textContent="Mirando ventas… "+hechos+"/"+ids.length; }
     paint();
@@ -1202,7 +1215,7 @@
         var j=await r.json();
         if(!j.ok){ errores++; return; }
         var its=j.items||[];
-        if(!its.length){ sinList.push({ key:"s"+id, monto:(montoDe[id]||0) }); return; }
+        if(!its.length){ sinList.push({ key:"s"+id, monto:(montoDe[id]||0), fecha:(fechaDe[id]||""), unidad:(unidadDe[id]||"") }); return; }
         conItems++; ingresoConItems += (montoDe[id]||0);
         its.forEach(function(it){
           var title=(it.title||"?").trim();
@@ -1231,10 +1244,11 @@
     var prod={}; for(var k in R.apiProd){ prod[k]={veces:R.apiProd[k].veces, bot:R.apiProd[k].bot}; }
     var hot=R.apiHot, mild=R.apiMild, totBot=R.apiBot;
     // merge en vivo de las transferencias clasificadas
-    var estMonto=0, estBot=0, estCount=0, socMonto=0, socCount=0, ventaTfCount=0;
+    var estMonto=0, estBot=0, estCount=0, socMonto=0, socCount=0, ventaTfCount=0, estList=[];
     (R.sinList||[]).forEach(function(s){
       var e=TRANSFER[s.key], tipo=(e&&e.tipo)||"venta";
       if(tipo==="aporte" || tipo==="reembolso"){ socMonto+=s.monto; socCount++; return; } // van a Socios, no son venta
+      estList.push(s); // toda venta por transferencia queda en la lista clasificable
       if(tipo==="venta" && e && e.items && e.items.length){
         ventaTfCount++;
         e.items.forEach(function(it){
@@ -1242,10 +1256,13 @@
           prod[it.p]=prod[it.p]||{veces:0,bot:0}; prod[it.p].veces+=q; prod[it.p].bot+=bt;
           mild+=d.mild*q; hot+=d.hot*q; totBot+=bt;
         });
-      } else { // sin clasificar (o venta sin productos) → estimación
+      } else { // sin producto → se estima
         estMonto+=s.monto; estCount++;
       }
     });
+    // orden fijo por monto (de mayor a menor) para que las filas NO salten al clasificar
+    function estHecha(s){ var e=TRANSFER[s.key]; return !!(e && e.tipo==="venta" && e.items && e.items.length); }
+    estList.sort(function(a,b){ return b.monto-a.monto; });
     var botEst = R.avg>0 ? Math.round(estMonto/R.avg) : 0;
     estBot=botEst;
     var arr=Object.keys(prod).map(function(k){ return {t:k, veces:prod[k].veces, bot:prod[k].bot}; }).sort(function(a,b){ return b.bot-a.bot; });
@@ -1266,15 +1283,49 @@
       + '<div class="scroll"><table><thead><tr><th>Producto</th><th class="r">Veces</th><th class="r">Botellas</th></tr></thead><tbody>';
     arr.forEach(function(x){ h += '<tr><td class="mini">'+esc(x.t)+'</td><td class="r">'+x.veces+'</td><td class="r"><b>'+x.bot+'</b></td></tr>'; });
     h += '</tbody></table></div></div>';
-    if(estCount>0){
-      h += '<div class="note" style="margin-top:14px">💸 <b>'+estCount+' transferencias sin clasificar</b> ('+clp(estMonto)+') estimadas en <b>≈ '+estBot+' botellas</b> '
-        + '(≈ '+clp(Math.round(R.avg))+'/botella). Clasifícalas en <b>Flujo de caja</b> (Venta con producto, o Aporte/Reembolso de socio) para afinar el número.</div>';
+    if(estList.length>0){
+      var hechas = estList.length - estCount;
+      h += '<div class="estwrap"><div class="esthead">💸 Ventas por transferencia · <b>'+estCount+' sin producto</b>'
+        + (estCount>0 ? ' ('+clp(estMonto)+' → estimadas ≈ '+estBot+' botellas, '+clp(Math.round(R.avg))+'/botella)' : '')
+        + (hechas>0 ? ' · <b style="color:#1f8f4e">'+hechas+' ya listas ✓</b>' : '') + '</div>'
+        + '<div class="estsub">El banco no informa qué se vendió — por eso estas se estiman. Acá están TODAS (las que faltan primero). Asígnale el producto a cada una y deja de estimarse. Si alguna fue aporte/reembolso de socio, márcala así.</div>'
+        + '<div class="estlist">';
+      estList.forEach(function(s){
+        var done = estHecha(s);
+        h += '<div class="estrow'+(done?" done":"")+'"><div class="estinfo">'+(done?'<span class="estok">✓</span>':'')
+          + '<span class="estfecha">'+fecha(s.fecha)+'</span><span class="estmonto">'+clp(s.monto)+'</span>'
+          + (s.unidad && s.unidad!=="Mercado Pago" && s.unidad!=="" ? '<span class="estcanal">'+esc(s.unidad)+'</span>' : '')
+          + '</div>' + transferCtl(s.key, { credito:s.monto, debito:0 }) + '</div>';
+      });
+      h += '</div></div>';
     }
     if(socCount>0){
       h += '<div class="note" style="margin-top:8px">↔️ '+socCount+' transferencias ('+clp(socMonto)+') marcadas como <b>aporte/reembolso de socio</b> — no cuentan como venta, van a la pestaña <b>Socios</b>.</div>';
     }
     if(R.errores>0){ h += '<div class="note" style="margin-top:8px">⚠️ '+R.errores+' ventas no se pudieron leer.</div>'; }
+    var prevScroll = (function(){ var l=box.querySelector(".estlist"); return l?l.scrollTop:0; })();
     box.innerHTML=h;
+    (function(){ var l=box.querySelector(".estlist"); if(l && prevScroll) l.scrollTop=prevScroll; })(); // no perder el lugar al clasificar
+    bindTransferCtlsEn(box); // engancha los selectores de la lista de estimadas
+  }
+  // engancha los controles de transferencia (venta/aporte/producto/mayorista) dentro de un contenedor
+  function bindTransferCtlsEn(root){
+    if(!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll(".tsel"), function(el){
+      el.addEventListener("change", function(){ setTransferTipo(el.getAttribute("data-k"), el.value); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll(".qsel"), function(el){
+      el.addEventListener("change", function(){ setTransferQuien(el.getAttribute("data-k"), el.value); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll(".taddbtn"), function(el){
+      el.addEventListener("click", function(){ addTransferItem(el.getAttribute("data-k")); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll(".tdel"), function(el){
+      el.addEventListener("click", function(){ delTransferItem(el.getAttribute("data-k"), parseInt(el.getAttribute("data-i"),10)); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll(".mayotog"), function(el){
+      el.addEventListener("click", function(){ toggleMayorista(el.getAttribute("data-may")); });
+    });
   }
 
   // ----- carga de datos -----
