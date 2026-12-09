@@ -284,5 +284,23 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- cf_lookup: SONDEO temporal, ver si MP da el detalle (comercio) de un movimiento saliente ---
+  if (action === "cf_lookup") {
+    const MP = process.env.MP_ACCESS_TOKEN || "";
+    if (!MP) { res.status(500).json({ ok: false, error: "sin-token-mp" }); return; }
+    const id = String((req.query && req.query.id) || "").replace(/[^0-9A-Za-z]/g, "");
+    const H = { Authorization: "Bearer " + MP };
+    const tryGet = async function (path) {
+      try { const r = await fetch("https://api.mercadopago.com" + path, { headers: H, signal: AbortSignal.timeout(8000) }); const t = await r.text(); return { status: r.status, body: t.slice(0, 600) }; }
+      catch (e) { return { error: String(e.message || e) }; }
+    };
+    const out = {};
+    out.a_payment = await tryGet("/v1/payments/" + id);
+    out.b_merchantorder = await tryGet("/merchant_orders/" + id);
+    out.c_v1payment_search = await tryGet("/v1/payments/search?external_reference=" + id);
+    res.status(200).json({ ok: true, id: id, out: out });
+    return;
+  }
+
   res.status(400).json({ ok: false, error: "accion-desconocida" });
 };
