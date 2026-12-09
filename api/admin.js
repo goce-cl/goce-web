@@ -523,7 +523,45 @@ module.exports = async (req, res) => {
     const preset = String((req.query && req.query.preset) || "maximum").replace(/[^a-z0-9_]/gi, "") || "maximum";
     const base = "https://graph.facebook.com/" + VER + "/act_" + ACC;
     const tk = "access_token=" + encodeURIComponent(TOK);
+    const nivel = ((req.query && req.query.nivel) === "ad") ? "ad" : "campaign";
+    const campana = String((req.query && req.query.campana) || "").replace(/[^0-9]/g, "");
     function actVal(arr, type) { if (!Array.isArray(arr)) return 0; for (let i = 0; i < arr.length; i++) { if (arr[i] && arr[i].action_type === type) return Number(arr[i].value) || 0; } return 0; }
+
+    // --- desglose: anuncios de una campaña ---
+    if (nivel === "ad" && campana) {
+      const cb = "https://graph.facebook.com/" + VER + "/" + campana;
+      try {
+        const ar = await fetch(cb + "/ads?fields=name,effective_status&limit=200&" + tk, { signal: AbortSignal.timeout(12000) });
+        const aj = await ar.json();
+        if (aj && aj.error) { res.status(200).json({ ok: false, error: String(aj.error.message || "error-meta").slice(0, 200), code: aj.error.code || 0 }); return; }
+        const ads = Array.isArray(aj.data) ? aj.data : [];
+        const ir = await fetch(cb + "/insights?level=ad&fields=ad_id,spend,impressions,reach,clicks,ctr,cpc,cpm,frequency,actions,cost_per_action_type&date_preset=" + preset + "&limit=500&" + tk, { signal: AbortSignal.timeout(15000) });
+        const ij = await ir.json();
+        const ins = {};
+        if (ij && Array.isArray(ij.data)) ij.data.forEach(function (x) { if (x && x.ad_id) ins[x.ad_id] = x; });
+        const out = ads.map(function (a) {
+          const m = ins[a.id] || {};
+          return {
+            id: String(a.id),
+            nombre: String(a.name || "").slice(0, 120),
+            estado: String(a.effective_status || ""),
+            gasto: Math.round(Number(m.spend) || 0),
+            impresiones: Math.round(Number(m.impressions) || 0),
+            alcance: Math.round(Number(m.reach) || 0),
+            clics: Math.round(Number(m.clicks) || 0),
+            linkClicks: Math.round(actVal(m.actions, "link_click")),
+            ctr: Number(m.ctr) || 0,
+            cpc: Math.round(Number(m.cpc) || 0),
+            cpm: Math.round(Number(m.cpm) || 0),
+            frecuencia: Number(m.frequency) || 0,
+            costoLinkClick: Math.round(actVal(m.cost_per_action_type, "link_click"))
+          };
+        });
+        res.status(200).json({ ok: true, campana: campana, preset: preset, anuncios: out });
+      } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+      return;
+    }
+
     try {
       // 1) campañas: nombre, estado, objetivo, presupuesto (CLP = sin decimales, 1:1)
       const cr = await fetch(base + "/campaigns?fields=name,effective_status,objective,daily_budget,lifetime_budget&limit=200&" + tk, { signal: AbortSignal.timeout(12000) });

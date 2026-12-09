@@ -202,6 +202,14 @@
   .admet .m .v{font-size:18px;font-weight:800;margin-top:3px}
   .adspend{font-size:22px;font-weight:800}
   .adspend small{font-size:12px;color:var(--dim);font-weight:600}
+  .adtoggle{margin-top:14px;width:100%;padding:9px;border:1px dashed var(--line);border-radius:10px;background:#fbf8f3;color:var(--accent);font-weight:800;font-size:13px;cursor:pointer}
+  .adtoggle:hover{background:#f6efe4}
+  .adkids{display:none;margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+  .adkid{background:#faf7f2;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px}
+  .adkid .kh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .adkid .knm{font-weight:700;font-size:14px;line-height:1.25}
+  .adkid .kmet{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--txt)}
+  .adkid .kmet b{font-weight:800}
   @media (max-width:640px){ .adtot{grid-template-columns:1fr} .admet{grid-template-columns:1fr 1fr} }
 
   /* controles por fila: canal / mayorista / categoría de gasto */
@@ -1352,6 +1360,7 @@
   function cargarMetaAds(){
     if(metaLoading) return;
     metaLoading = true;
+    ADKIDS = {};   // datos nuevos: limpia el cache de anuncios
     var preset = $("ads-preset") ? $("ads-preset").value : "maximum";
     $("ads-status").textContent = "Cargando desde Meta…";
     $("ads-refresh").disabled = true;
@@ -1417,9 +1426,49 @@
         + '</div></div>'
         + '<div class="admet">'
         + mets.map(function(m){ return '<div class="m"><div class="k">'+m[0]+'</div><div class="v">'+m[1]+'</div></div>'; }).join("")
-        + '</div></div>';
+        + '</div>'
+        + '<button class="adtoggle" data-camp="'+esc(c.id)+'">Ver anuncios ▾</button>'
+        + '<div class="adkids" id="adkids-'+esc(c.id)+'"></div>'
+        + '</div>';
     });
     $("metaadsBox").innerHTML = h;
+  }
+
+  var ADKIDS = {};   // cache de anuncios por campaña { campId: [...] }
+  function toggleAnuncios(campId, btn){
+    var box = $("adkids-"+campId); if(!box) return;
+    if(box.getAttribute("data-open")==="1"){ box.style.display="none"; box.setAttribute("data-open","0"); btn.innerHTML="Ver anuncios ▾"; return; }
+    box.style.display="block"; box.setAttribute("data-open","1"); btn.innerHTML="Ocultar anuncios ▴";
+    if(ADKIDS[campId]){ renderAnuncios(campId); return; }
+    box.innerHTML = '<div class="mini" style="padding:6px 2px">Cargando anuncios…</div>';
+    var preset = $("ads-preset") ? $("ads-preset").value : "maximum";
+    fetch(API+"?action=metaads&nivel=ad&campana="+encodeURIComponent(campId)+"&preset="+encodeURIComponent(preset)+"&_="+Date.now(), { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(!j || !j.ok){ box.innerHTML='<div class="mini" style="padding:6px 2px">No se pudieron cargar los anuncios'+(j&&j.error?' ('+esc(j.error)+')':'')+'.</div>'; return; }
+        ADKIDS[campId] = j.anuncios||[]; renderAnuncios(campId);
+      })
+      .catch(function(){ box.innerHTML='<div class="mini" style="padding:6px 2px">Error al cargar.</div>'; });
+  }
+  function renderAnuncios(campId){
+    var box = $("adkids-"+campId); if(!box) return;
+    var ads = (ADKIDS[campId]||[]).slice().sort(function(a,b){ return (b.gasto||0)-(a.gasto||0); });
+    if(!ads.length){ box.innerHTML='<div class="mini" style="padding:6px 2px">Esta campaña no tiene anuncios con datos en este período.</div>'; return; }
+    box.innerHTML = ads.map(function(a){
+      var on = a.estado==="ACTIVE";
+      var st = on ? "Activa" : (a.estado==="PAUSED"?"Pausada":(a.estado||"").replace(/_/g," ").toLowerCase());
+      return '<div class="adkid">'
+        + '<div class="kh"><span class="knm">'+esc(a.nombre)+'</span>'
+        + '<span class="adstate '+(on?"on":"off")+'">'+esc(st)+'</span></div>'
+        + '<div class="kmet">'
+        + '<span>💸 <b>'+clp(a.gasto||0)+'</b></span>'
+        + '<span>👁️ '+(a.impresiones||0).toLocaleString("es-CL")+'</span>'
+        + '<span>🙋 '+(a.alcance||0).toLocaleString("es-CL")+'</span>'
+        + '<span>🖱️ '+(a.linkClicks||0).toLocaleString("es-CL")+' clics</span>'
+        + '<span>📊 CTR '+pct(a.ctr)+'</span>'
+        + '<span>💰 '+clp(a.cpc||0)+'/clic</span>'
+        + '</div></div>';
+    }).join("");
   }
 
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
@@ -1434,6 +1483,10 @@
   });
   $("ads-refresh").addEventListener("click", cargarMetaAds);
   $("ads-preset").addEventListener("change", cargarMetaAds);
+  $("metaadsBox").addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest(".adtoggle") : null;
+    if(b) toggleAnuncios(b.getAttribute("data-camp"), b);
+  });
   $("sync").addEventListener("click", sincronizar);
   $("buscar").addEventListener("input", function(){ busqueda = this.value; renderFlujo(); });
   $("g-add").addEventListener("click", agregarGasto);
