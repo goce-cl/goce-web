@@ -106,6 +106,7 @@ module.exports = async (req, res) => {
             comision: Math.round(fee),
             neto: bruto - Math.round(fee),
             metodo: p.payment_method_id || p.payment_type_id || "",
+            operacion: p.operation_type || "",
             referencia: p.external_reference || ""
           });
         });
