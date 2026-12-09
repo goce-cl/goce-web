@@ -200,6 +200,7 @@ module.exports = async (req, res) => {
       const rep = ready[0];
       const dr = await fetch("https://api.mercadopago.com/v1/account/release_report/" + encodeURIComponent(rep.file_name), { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(25000) });
       const csv = await dr.text();
+      if (req.query && req.query.raw) { res.status(200).json({ ok: true, muestra: csv.slice(0, 900) }); return; }
       const movimientos = parseReleaseCSV(csv);
       res.status(200).json({ ok: true, pending: false, file: rep.file_name, begin: rep.begin_date, end: rep.end_date, generado: rep.generation_date, total: movimientos.length, movimientos: movimientos });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
