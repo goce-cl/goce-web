@@ -53,27 +53,32 @@ function bearer(req) {
 function num(x) { const n = parseFloat(String(x == null ? "" : x).replace(",", ".")); return isNaN(n) ? 0 : n; }
 
 // Parsea el CSV del Reporte de Liberaciones de Mercado Pago (libro completo: ventas, comisiones,
-// reembolsos, contracargos, retiros/withdrawal, saldo inicial). Mapea por encabezado (robusto al orden).
+// reembolsos, contracargos, retiros/payout, saldo). Detecta el separador (CL usa ';') y mapea por
+// encabezado (robusto al orden y a columnas ausentes).
 function parseReleaseCSV(text) {
   const lines = String(text || "").split(/\r?\n/).filter(l => l.trim().length);
   if (lines.length < 2) return [];
-  const head = lines[0].split(",").map(h => h.trim().toUpperCase());
+  const sep = (lines[0].split(";").length > lines[0].split(",").length) ? ";" : ",";
+  const head = lines[0].split(sep).map(h => h.trim().toUpperCase());
   const ix = {}; head.forEach((h, i) => { ix[h] = i; });
-  const g = (c, k) => (ix[k] != null ? c[ix[k]] : "");
+  const g = (c, k) => (ix[k] != null ? (c[ix[k]] || "") : "");
   const out = [];
   for (let k = 1; k < lines.length; k++) {
-    const c = lines[k].split(",");
+    const c = lines[k].split(sep);
     out.push({
       fecha: (g(c, "DATE") || "").trim(),
-      referencia: (g(c, "EXTERNAL_REFERENCE") || "").trim(),
       source: (g(c, "SOURCE_ID") || "").trim(),
-      tipo: (g(c, "RECORD_TYPE") || "").trim(),         // initial_available_balance | release
-      desc: (g(c, "DESCRIPTION") || "").trim(),          // payment | withdrawal | refund | dispute...
-      credito: num(g(c, "NET_CREDIT_AMOUNT")),           // entra a la cuenta
-      debito: num(g(c, "NET_DEBIT_AMOUNT")),             // sale de la cuenta
+      desc: (g(c, "DESCRIPTION") || "").trim(),           // payment | payout | reserve_for_payout | refund | dispute...
+      credito: num(g(c, "NET_CREDIT_AMOUNT")),            // entra a la cuenta
+      debito: num(g(c, "NET_DEBIT_AMOUNT")),              // sale de la cuenta
       bruto: num(g(c, "GROSS_AMOUNT")),
       comision: num(g(c, "MP_FEE_AMOUNT")),
-      metodo: (g(c, "PAYMENT_METHOD") || "").trim()
+      impuesto: num(g(c, "TAXES_AMOUNT")),
+      metodo: (g(c, "PAYMENT_METHOD") || "").trim(),
+      unidad: (g(c, "BUSINESS_UNIT") || "").trim(),
+      subunidad: (g(c, "SUB_UNIT") || "").trim(),         // "Checkout Pro", etc. (pista de canal)
+      balance: num(g(c, "BALANCE_AMOUNT")),
+      compra: (g(c, "PURCHASE_ID") || "").trim()
     });
   }
   return out;
