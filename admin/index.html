@@ -76,6 +76,12 @@
   .kpi.in .v{color:var(--ok)} .kpi.out .v{color:var(--err)}
   .kpi.ret .v{color:var(--accent)} .kpi.net .v{color:var(--txt)}
   .kpi.net.pos .v{color:var(--ok)} .kpi.net.neg .v{color:var(--err)}
+  .kpi .kc{font-size:11px;margin-top:6px;font-weight:700}
+  .kpi .kc.up{color:var(--ok)} .kpi .kc.down{color:var(--err)} .kpi .kc.flat{color:var(--dim)}
+
+  /* mini-gráfico de evolución */
+  .grafico{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow);display:none}
+  .grafico h3{font-size:14px;font-weight:800}
 
   .tablewrap{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:10px;box-shadow:var(--shadow)}
   .thead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
@@ -204,6 +210,7 @@
     <div class="pane on" id="pane-flujo">
       <div class="saldo" id="saldoBox"></div>
       <div class="cards" id="cards"></div>
+      <div class="grafico" id="graficoBox"></div>
       <div class="movbar" id="movbar" style="display:none">
         <input class="in" id="buscar" placeholder="Buscar en movimientos…" />
         <div class="chips" id="chips"></div>
@@ -320,13 +327,25 @@
     var ent=0, sal=0, ret=0;
     counted.forEach(function(x){ ent+=x.credito; sal+=x.debito; if(cuentaDe(x)==="retiro") ret+=x.debito; });
     var neto = ent - sal;
+    // comparación: mitad reciente vs mitad anterior del período
+    var mid = REPORTE.begin ? (new Date(REPORTE.begin).getTime() + new Date(REPORTE.end).getTime())/2 : 0;
+    var R = {ent:0,sal:0,ret:0}, P = {ent:0,sal:0,ret:0};
+    if(mid){ counted.forEach(function(x){ var o = (new Date(x.fecha).getTime()>=mid)?R:P; o.ent+=x.credito; o.sal+=x.debito; if(cuentaDe(x)==="retiro") o.ret+=x.debito; }); }
+    R.net=R.ent-R.sal; P.net=P.ent-P.sal;
+    function cmp(now, prev, goodUp, neutral){
+      if(!mid || !prev) return "";
+      var p = Math.round((now-prev)/Math.abs(prev)*100);
+      var arrow = p>=0 ? "▲" : "▼";
+      var cls = neutral ? "flat" : ((goodUp ? (p>=0) : (p<0)) ? "up" : "down");
+      return '<div class="kc '+cls+'">'+arrow+' '+Math.abs(p)+'% vs. mitad anterior</div>';
+    }
     var cards = [
-      { k:"Entradas", v:clp(ent), cls:"in", d:"Todo lo que entró a tu cuenta de Mercado Pago." },
-      { k:"Salidas", v:clp(sal), cls:"out", d:"Todo lo que salió (incluye los retiros al banco)." },
-      { k:"Retiros al banco", v:clp(ret), cls:"ret", d:"Plata que pasaste de MP a tu banco. Es tuya, no es un gasto." },
-      { k:"Flujo neto", v:clp(neto), cls:"net "+(neto>=0?"pos":"neg"), d:"Entradas − salidas: lo que quedó moviéndose en la cuenta." }
+      { k:"Entradas", v:clp(ent), cls:"in", d:"Todo lo que entró a tu cuenta de Mercado Pago.", c:cmp(R.ent,P.ent,true,false) },
+      { k:"Salidas", v:clp(sal), cls:"out", d:"Todo lo que salió (incluye los retiros al banco).", c:cmp(R.sal,P.sal,false,false) },
+      { k:"Retiros al banco", v:clp(ret), cls:"ret", d:"Plata que pasaste de MP a tu banco. Es tuya, no es un gasto.", c:cmp(R.ret,P.ret,false,true) },
+      { k:"Flujo neto", v:clp(neto), cls:"net "+(neto>=0?"pos":"neg"), d:"Entradas − salidas: lo que quedó moviéndose en la cuenta.", c:cmp(R.net,P.net,true,false) }
     ];
-    $("cards").innerHTML = cards.map(function(c){ return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div><div class="kd">'+c.d+'</div></div>'; }).join("");
+    $("cards").innerHTML = cards.map(function(c){ return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div><div class="kd">'+c.d+'</div>'+(c.c||"")+'</div>'; }).join("");
     if(!counted.length){ $("tablewrap").style.display="none"; $("movbar").style.display="none"; }
     else {
       $("movbar").style.display="flex";
@@ -506,7 +525,34 @@
       .then(function(j){ if(!j || !j.ok) estado("⚠️ No se pudo guardar el saldo.", false); });
   }
 
-  function renderAll(){ renderSaldo(); renderFlujo(); renderResultado(); renderGastos(); }
+  // ----- MINI-GRÁFICO: ventas por semana -----
+  function renderGrafico(){
+    var box = $("graficoBox"); if(!box) return;
+    if(!REPORTE || !REPORTE.movimientos || !REPORTE.begin){ box.style.display="none"; return; }
+    var begin = new Date(REPORTE.begin).getTime(), end = new Date(REPORTE.end).getTime(), semana = 7*86400000;
+    var nB = Math.max(1, Math.ceil((end-begin)/semana)); if(nB>20) nB=20;
+    var buckets = []; for(var i=0;i<nB;i++) buckets.push(0);
+    (REPORTE.movimientos).forEach(function(x){
+      if(cuentaDe(x)!=="ventas") return;
+      var idx = Math.floor((new Date(x.fecha).getTime()-begin)/semana);
+      if(idx<0) idx=0; if(idx>=nB) idx=nB-1;
+      buckets[idx] += (x.credito - x.debito);
+    });
+    var max = Math.max.apply(null, buckets.concat([1]));
+    var W=620, H=130, pad=6, bw=(W-pad*2)/nB, bars="";
+    buckets.forEach(function(v,i){
+      var h = Math.max(0, Math.round((v>0?v:0)/max*(H-22)));
+      var x = pad + i*bw + 2, y = H-14-h, w = Math.max(2, bw-4);
+      bars += '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" fill="url(#gg)"><title>Semana '+(i+1)+': '+clp(v)+'</title></rect>';
+    });
+    var svg = '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="130" preserveAspectRatio="none" style="display:block">'
+      + '<defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9e3d"/><stop offset="1" stop-color="#e8740c"/></linearGradient></defs>'
+      + '<line x1="0" y1="'+(H-14)+'" x2="'+W+'" y2="'+(H-14)+'" stroke="#eef0f2" stroke-width="1"/>' + bars + '</svg>';
+    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h3>Ventas por semana</h3><span class="mini">'+nB+' semanas · pasa el mouse para ver cada una</span></div>' + svg;
+    box.style.display="block";
+  }
+
+  function renderAll(){ renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderGastos(); }
 
   // ----- carga de datos -----
   function cargarUltimo(){
