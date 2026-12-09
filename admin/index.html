@@ -56,7 +56,7 @@
   .kpi .k{font-size:12px;color:var(--dim);margin-bottom:6px}
   .kpi .v{font-size:22px;font-weight:800;letter-spacing:-.5px}
   .kpi.good .v{color:var(--ok)} .kpi.ml .v{color:var(--ml)}
-  .kpi.cost .v{color:var(--accent)} .kpi.bad .v{color:var(--err)}
+  .kpi.cost .v{color:var(--accent)} .kpi.bad .v{color:var(--err)} .kpi.dep .v{color:#c9b5e8}
 
   .tablewrap{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
   .thead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
@@ -162,10 +162,14 @@
     tienda:   { label:"Venta tienda (goce.cl)", cls:"good" },
     ml:       { label:"Venta Mercado Libre",    cls:"ml" },
     envios_ml:{ label:"Envío Mercado Libre",    cls:"ml" },
+    gasto_susc:{ label:"Gasto (suscripción)",   cls:"cost" },
+    deposito: { label:"Depósito / aporte",      cls:"dep" },
     devol:    { label:"Devolución / contracargo",cls:"bad" }
   };
   function cuentaDe(m){
     if(m.estado==="refunded" || m.estado==="charged_back") return "devol";
+    if(m.operacion==="account_fund") return "deposito";        // plata que se agrega a la cuenta
+    if(m.operacion==="recurring_payment") return "gasto_susc"; // suscripciones que pagas (Uber, etc.)
     var ref=(m.referencia||""), desc=(m.descripcion||"");
     if(/^GOCE-/i.test(ref) || /^GOCE:/i.test(desc)) return "tienda";
     if(/marketplace_shipment/i.test(desc)) return "envios_ml";
@@ -177,28 +181,28 @@
 
   function render(data){
     var movs = data.movimientos || [];
-    var sum = { tienda:0, ml:0, comision:0, devol:0, netoTotal:0 };
+    var sum = { tienda:0, ml:0, comision:0, devol:0, gasto:0, deposito:0 };
     movs.forEach(function(m){
       var cta = cuentaDe(m);
-      if(m.estado==="approved"){
-        if(cta==="tienda") sum.tienda += m.neto;
-        else sum.ml += m.neto; // ml + envios_ml
-        sum.comision += m.comision;
-        sum.netoTotal += m.neto;
-      } else if(cta==="devol"){
-        sum.devol += m.bruto;
-        sum.netoTotal -= m.bruto;
-      }
+      if(cta==="devol"){ sum.devol += m.bruto; return; }
+      if(m.estado!=="approved") return;
+      if(cta==="tienda"){ sum.tienda += m.neto; sum.comision += m.comision; }
+      else if(cta==="ml" || cta==="envios_ml"){ sum.ml += m.neto; sum.comision += m.comision; }
+      else if(cta==="gasto_susc"){ sum.gasto += m.bruto; }
+      else if(cta==="deposito"){ sum.deposito += m.bruto; }
     });
+    var netoVentas = sum.tienda + sum.ml - sum.devol;
 
     // KPIs
     var cards = [
       { k:"Venta tienda (goce.cl)", v:clp(sum.tienda), cls:"good" },
       { k:"Venta Mercado Libre",    v:clp(sum.ml),     cls:"ml" },
       { k:"Comisiones Mercado Pago",v:clp(sum.comision),cls:"cost" },
-      { k:"Neto recibido",          v:clp(sum.netoTotal), cls:"" }
+      { k:"Neto por ventas",        v:clp(netoVentas), cls:"" }
     ];
-    if(sum.devol>0) cards.push({ k:"Devoluciones", v:clp(sum.devol), cls:"bad" });
+    if(sum.gasto>0)    cards.push({ k:"Gastos (suscripciones)", v:clp(sum.gasto), cls:"cost" });
+    if(sum.deposito>0) cards.push({ k:"Depósitos / aportes",    v:clp(sum.deposito), cls:"dep" });
+    if(sum.devol>0)    cards.push({ k:"Devoluciones",           v:clp(sum.devol), cls:"bad" });
     $("cards").innerHTML = cards.map(function(c){
       return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div></div>';
     }).join("");
