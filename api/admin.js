@@ -253,5 +253,36 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- saldo en caja: ancla manual (monto + fecha) en Supabase privado (config, clave admin_saldo).
+  //     El saldo actual se calcula en el front: ancla + (entradas − salidas) de movimientos posteriores. ---
+  if (action === "saldo_get") {
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: true, saldo: null }); return; }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?clave=eq.admin_saldo&select=valor", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(8000) });
+      const rows = await r.json();
+      let saldo = null;
+      if (Array.isArray(rows) && rows[0] && rows[0].valor) { try { saldo = JSON.parse(rows[0].valor); } catch (e) {} }
+      res.status(200).json({ ok: true, saldo: saldo });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+  if (action === "saldo_set") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(500).json({ ok: false, error: "sin-supabase" }); return; }
+    const val = JSON.stringify({ monto: Math.round(Number(body.monto) || 0), fecha: String(body.fecha || new Date().toISOString()).slice(0, 30) });
+    try {
+      const r = await fetch(SB + "/rest/v1/config?on_conflict=clave", {
+        method: "POST",
+        headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify([{ clave: "admin_saldo", valor: val }]),
+        signal: AbortSignal.timeout(8000)
+      });
+      res.status(200).json({ ok: r.status < 300, status: r.status });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   res.status(400).json({ ok: false, error: "accion-desconocida" });
 };

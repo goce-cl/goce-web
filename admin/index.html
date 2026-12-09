@@ -103,6 +103,15 @@
   .gadd{padding:9px 16px;border:0;border-radius:10px;cursor:pointer;font-weight:800;color:#2a1810;
     background:linear-gradient(180deg,var(--accent),var(--accent2))}
   .gdel{cursor:pointer;color:var(--err);background:none;border:0;font-size:15px;padding:2px 6px}
+
+  .saldo{background:linear-gradient(135deg,rgba(242,170,138,.16),rgba(255,138,61,.07));
+    border:1px solid rgba(242,170,138,.35);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+  .saldo .k{font-size:12px;color:var(--dim);margin-bottom:4px}
+  .saldo .v{font-size:28px;font-weight:800;letter-spacing:-.5px;color:#fff}
+  .saldo .kd{font-size:11px;color:var(--dim);margin-top:7px;line-height:1.4}
+  .saldo .kd a{color:var(--accent);cursor:pointer;text-decoration:underline}
+  .saldo .setrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .saldo .setrow input{width:150px}
   @media(max-width:640px){ .gform{grid-template-columns:1fr 1fr} .gform .gadd{grid-column:1/-1} }
   @media(max-width:520px){ .content{padding:14px} .kpi .v{font-size:19px} }
 </style>
@@ -156,6 +165,7 @@
 
     <!-- ---- PANE FLUJO DE CAJA ---- -->
     <div class="pane on" id="pane-flujo">
+      <div class="saldo" id="saldoBox"></div>
       <div class="cards" id="cards"></div>
       <div class="tablewrap" id="tablewrap" style="display:none">
         <div class="thead"><h3>Movimientos</h3><span class="mini" id="count"></span></div>
@@ -213,9 +223,11 @@
 
   var REPORTE = null;      // último reporte (cf_fetch)
   var GASTOS = [];         // gastos externos
+  var SALDO = null;        // ancla de saldo { monto, fecha }
+  var saldoEdit = false;
   var CATS = ["Insumos (miel, ají)","Envases / frascos","Etiquetas / packaging","Publicidad","Despachos / courier","Sueldos / honorarios","Software / servicios","Arriendo","Otros"];
 
-  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarUltimo(); }
+  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarUltimo(); }
   function showLogin(){ $("panel").classList.remove("show"); $("loginWrap").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); },50); }
 
   // ----- Plan de cuentas (solo movimientos reales; se excluyen los reserve_for_*) -----
@@ -312,7 +324,49 @@
     });
   }
 
-  function renderAll(){ renderFlujo(); renderResultado(); renderGastos(); }
+  // ----- SALDO EN CAJA (ancla manual + movimientos posteriores) -----
+  function saldoActual(){
+    var base = Number(SALDO.monto)||0, t = new Date(SALDO.fecha).getTime(), delta = 0;
+    var movs = (REPORTE && REPORTE.movimientos) || [];
+    movs.filter(cuentaDe).forEach(function(x){ if(new Date(x.fecha).getTime() > t) delta += (x.credito - x.debito); });
+    return { saldo: base + delta, base: base, delta: delta };
+  }
+  function renderSaldo(){
+    var box = $("saldoBox");
+    if(saldoEdit || !SALDO || !SALDO.fecha){
+      var tiene = SALDO && SALDO.fecha;
+      box.innerHTML = '<div class="k">💰 Saldo en caja</div>'
+        + '<div class="kd">'+(tiene?'Actualiza con lo que diga tu app de Mercado Pago ahora:':'Ingresa cuánto tienes AHORA en Mercado Pago (míralo en tu app) para empezar a seguir tu caja:')+'</div>'
+        + '<div class="setrow"><input class="in" type="number" id="s-monto" placeholder="$ ahora" /> <button class="gadd" id="s-save">Guardar</button>'
+        + (tiene?' <a id="s-cancel" style="color:var(--dim);cursor:pointer;text-decoration:underline">cancelar</a>':'')+'</div>';
+      $("s-save").addEventListener("click", guardarSaldo);
+      if($("s-cancel")) $("s-cancel").addEventListener("click", function(){ saldoEdit=false; renderSaldo(); });
+      if($("s-monto")) $("s-monto").focus();
+    } else {
+      var s = saldoActual();
+      box.innerHTML = '<div class="k">💰 Saldo en caja (estimado)</div><div class="v">'+clp(s.saldo)+'</div>'
+        + '<div class="kd">Desde '+clp(s.base)+' del '+fecha(SALDO.fecha)+', '+(s.delta>=0?'+ ':'− ')+clp(Math.abs(s.delta))+' en movimientos. '
+        + 'Pulsa Sincronizar para ponerlo al día. <a id="s-edit">actualizar saldo</a></div>';
+      $("s-edit").addEventListener("click", function(){ saldoEdit=true; renderSaldo(); });
+    }
+  }
+  function cargarSaldo(){
+    fetch(API + "?action=saldo_get", { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ SALDO = (j && j.ok && j.saldo) ? j.saldo : null; renderSaldo(); })
+      .catch(function(){});
+  }
+  function guardarSaldo(){
+    var raw = $("s-monto").value;
+    if(raw==="" || isNaN(Number(raw))){ $("s-monto").focus(); return; }
+    SALDO = { monto: Math.round(Number(raw)), fecha: new Date().toISOString() };
+    saldoEdit = false; renderSaldo();
+    fetch(API + "?action=saldo_set", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify(SALDO) })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if(!j || !j.ok) estado("⚠️ No se pudo guardar el saldo.", false); });
+  }
+
+  function renderAll(){ renderSaldo(); renderFlujo(); renderResultado(); renderGastos(); }
 
   // ----- carga de datos -----
   function cargarUltimo(){
