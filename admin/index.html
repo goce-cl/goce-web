@@ -167,6 +167,23 @@
   .lg-dot{width:11px;height:11px;border-radius:3px;flex:0 0 auto}
   .lg-name{flex:1;color:var(--txt)}
   .lg-pct{font-weight:800;color:var(--txt)}
+  /* productos */
+  .prodhead{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+  .prodhead .gadd{width:auto;margin:0;padding:12px 18px}
+  .prodkpis{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  .prodkpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .prodkpi .k{font-size:12px;color:var(--dim);font-weight:600}
+  .prodkpi .v{font-size:26px;font-weight:800;margin-top:4px}
+  .prodkpi .s{font-size:12px;color:var(--dim);margin-top:2px}
+  .sabor{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+  .sabor h3{margin:0 0 12px}
+  .sbar{display:flex;height:26px;border-radius:999px;overflow:hidden;margin-bottom:10px}
+  .sbar span{display:block;height:100%}
+  .srow{display:flex;align-items:center;gap:9px;font-size:13px;padding:3px 0}
+  .srow .d{width:11px;height:11px;border-radius:3px;flex:0 0 auto}
+  .srow .n{flex:1}
+  .srow .q{font-weight:800}
+  @media (max-width:520px){ .prodkpis{grid-template-columns:1fr} }
 
   /* controles por fila: canal / mayorista / categoría de gasto */
   .rowctl{margin-top:5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -260,6 +277,7 @@
       <div class="tab on" data-tab="flujo">Flujo de caja</div>
       <div class="tab" data-tab="result">¿Cuánto gané?</div>
       <div class="tab" data-tab="planilla">Planilla</div>
+      <div class="tab" data-tab="productos">Productos</div>
     </div>
 
     <!-- ---- PANE FLUJO DE CAJA ---- -->
@@ -315,6 +333,20 @@
           Acá anotas lo que pagas <b>por fuera de Mercado Pago</b> (miel, ají, frascos, etiquetas, publicidad, sueldos…).
           Se restan del resultado del período que tengas sincronizado. Solo tú ves esto; no aparece en la web.
         </div>
+      </div>
+    </div>
+
+    <!-- ---- PANE PRODUCTOS ---- -->
+    <div class="pane" id="pane-productos">
+      <div class="prodhead">
+        <button class="gadd" id="prod-calc">🍯 Calcular productos vendidos</button>
+        <span class="mini" id="prod-status"></span>
+      </div>
+      <div id="productosBox"></div>
+      <div class="note">
+        Cuenta las <b>botellas vendidas</b> mirando el detalle de cada venta en Mercado Pago/Mercado Libre.
+        <b>Suave y Original</b> se cuentan como lo mismo. Las ventas por <b>transferencia</b> no traen el producto:
+        se muestran aparte con una <b>estimación</b> (monto ÷ precio promedio por botella). Usa el período que tengas sincronizado.
       </div>
     </div>
 
@@ -800,7 +832,110 @@
     box.innerHTML = html;
   }
 
-  function renderAll(){ renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderPlanilla(); renderGastos(); renderPlanilla(); }
+  function renderAll(){ renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderPlanilla(); renderGastos(); resetProductos(); }
+
+  // ===== PRODUCTOS / BOTELLAS VENDIDAS =====
+  var PROD_RESULT = null; // cache de la última corrida
+  function resetProductos(){
+    // si entró un reporte nuevo, el conteo anterior quedó viejo
+    if(PROD_RESULT && PROD_RESULT._rep !== REPORTE){
+      PROD_RESULT = null;
+      var pb=$("productosBox"); if(pb) pb.innerHTML="";
+      var ps=$("prod-status"); if(ps) ps.textContent="";
+      var pc=$("prod-calc"); if(pc) pc.textContent="🍯 Calcular productos vendidos";
+    }
+  }
+  // Cuenta botellas a partir del título del producto. Suave y Original = lo mismo (mild).
+  function bottlesOf(title){
+    var t=(title||"").toLowerCase(), hot=0, mild=0;
+    function add(fl,n){ if(/extra/.test(fl)) hot+=n; else mild+=n; }
+    function tokens(s,f){ s=" "+s+" "; f=f||1; var mm;
+      var re1=/(\d+)\s*(extra\s*hot|original|suave)/g;
+      while((mm=re1.exec(s))){ add(mm[2],(+mm[1])*f); }
+      var re2=/(extra\s*hot|original|suave)\s*x\s*(\d+)/g;
+      while((mm=re2.exec(s))){ add(mm[1],(+mm[2])*f); }
+    }
+    var m=t.match(/\(([^)]*)\)\s*x\s*(\d+)/);     // pack "(contenido) xN"
+    if(m){ tokens(m[1],(+m[2])||1); t=t.replace(m[0]," "); tokens(t,1); }
+    else { var m2=t.match(/\(([^)]*)\)/);           // pack "(contenido)" sin xN
+      if(m2){ tokens(m2[1],1); t=t.replace(m2[0]," "); tokens(t,1); }
+      else tokens(t,1);
+    }
+    if(hot===0 && mild===0){                          // ML sin números: "Original Y Extra Hot"
+      if(/extra\s*hot/.test(t)) hot+=1;
+      if(/original|suave/.test(t)) mild+=1;
+    }
+    return { hot:hot, mild:mild, total:hot+mild };
+  }
+  async function calcularProductos(){
+    if(!REPORTE || !REPORTE.movimientos){ $("prod-status").textContent="Primero sincroniza."; return; }
+    var btn=$("prod-calc"); btn.disabled=true;
+    var ventas=REPORTE.movimientos.filter(function(x){ return cuentaDe(x)==="ventas" && x.source; });
+    var ids=Array.from(new Set(ventas.map(function(x){ return x.source; })));
+    var montoDe={}; ventas.forEach(function(x){ montoDe[x.source]=(montoDe[x.source]||0)+(x.credito-x.debito); });
+    var prod={}, hot=0, mild=0, totBot=0, conItems=0, sinItems=[], errores=0, hechos=0;
+    function paint(){ $("prod-status").textContent="Mirando ventas… "+hechos+"/"+ids.length; }
+    paint();
+    async function one(id){
+      try{
+        var r=await fetch("/api/admin?action=pay_detail&id="+encodeURIComponent(id), {headers:auth()});
+        var j=await r.json();
+        if(!j.ok){ errores++; return; }
+        var its=j.items||[];
+        if(!its.length){ sinItems.push(id); return; }
+        conItems++;
+        its.forEach(function(it){
+          var title=(it.title||"?").trim();
+          var q=parseInt(it.quantity||"1",10)||1;
+          var b=bottlesOf(title), botol=(b.total||1)*q;
+          prod[title]=prod[title]||{veces:0,bot:0};
+          prod[title].veces+=q; prod[title].bot+=botol;
+          hot+=b.hot*q; mild+=b.mild*q; totBot+=botol;
+        });
+      }catch(e){ errores++; }
+      finally{ hechos++; if(hechos%8===0) paint(); }
+    }
+    var i=0;
+    async function worker(){ while(i<ids.length){ await one(ids[i++]); } }
+    await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
+    // estimación de transferencias sin detalle: monto ÷ precio promedio por botella
+    var ingresoConItems=0; ids.forEach(function(id){ if(sinItems.indexOf(id)===-1) ingresoConItems+=(montoDe[id]||0); });
+    var avg=totBot>0 ? ingresoConItems/totBot : 0;
+    var sinMonto=0; sinItems.forEach(function(id){ sinMonto+=(montoDe[id]||0); });
+    var botEst=avg>0 ? Math.round(sinMonto/avg) : 0;
+    PROD_RESULT={ _rep:REPORTE, prod:prod, hot:hot, mild:mild, totBot:totBot, conItems:conItems,
+      sinCount:sinItems.length, sinMonto:sinMonto, botEst:botEst, avg:avg, totalVentas:ids.length, errores:errores };
+    $("prod-status").textContent=""; btn.disabled=false; btn.textContent="🔄 Recalcular";
+    renderProductos();
+  }
+  function renderProductos(){
+    var box=$("productosBox"); if(!box) return;
+    var R=PROD_RESULT; if(!R){ box.innerHTML=""; return; }
+    var arr=Object.keys(R.prod).map(function(k){ return {t:k, veces:R.prod[k].veces, bot:R.prod[k].bot}; }).sort(function(a,b){ return b.bot-a.bot; });
+    var totalConEst=R.totBot+R.botEst;
+    var h='<div class="prodkpis">'
+      + '<div class="prodkpi"><div class="k">Botellas vendidas (contadas)</div><div class="v">'+R.totBot+'</div><div class="s">de '+R.conItems+' ventas con detalle</div></div>'
+      + '<div class="prodkpi"><div class="k">Total con estimación</div><div class="v">≈ '+totalConEst+'</div><div class="s">+'+R.botEst+' estimadas de transferencias</div></div>'
+      + '</div>';
+    var sm=R.mild, sh=R.hot, st=sm+sh;
+    if(st>0){ var pm=Math.round(sm/st*100), ph=100-pm;
+      h += '<div class="sabor"><h3>Por sabor</h3>'
+        + '<div class="sbar"><span style="width:'+pm+'%;background:#d9a400"></span><span style="width:'+ph+'%;background:#c0392b"></span></div>'
+        + '<div class="srow"><span class="d" style="background:#d9a400"></span><span class="n">Suave / Original</span><span class="q">'+sm+' ('+pm+'%)</span></div>'
+        + '<div class="srow"><span class="d" style="background:#c0392b"></span><span class="n">Extra Hot</span><span class="q">'+sh+' ('+ph+'%)</span></div>'
+        + '</div>';
+    }
+    h += '<div class="tablewrap"><div class="thead"><h3>Productos vendidos</h3><span class="mini">'+R.conItems+' con detalle · '+R.totalVentas+' ventas</span></div>'
+      + '<div class="scroll"><table><thead><tr><th>Producto</th><th class="r">Veces</th><th class="r">Botellas</th></tr></thead><tbody>';
+    arr.forEach(function(x){ h += '<tr><td class="mini">'+esc(x.t)+'</td><td class="r">'+x.veces+'</td><td class="r"><b>'+x.bot+'</b></td></tr>'; });
+    h += '</tbody></table></div></div>';
+    if(R.sinCount>0){
+      h += '<div class="note" style="margin-top:14px">💸 <b>'+R.sinCount+' ventas por transferencia</b> sin detalle de producto ('+clp(R.sinMonto)+'). '
+        + 'Estimadas en <b>≈ '+R.botEst+' botellas</b> (precio promedio ≈ '+clp(Math.round(R.avg))+'/botella). Para el número exacto habría que anotarlas a mano.</div>';
+    }
+    if(R.errores>0){ h += '<div class="note" style="margin-top:8px">⚠️ '+R.errores+' ventas no se pudieron leer.</div>'; }
+    box.innerHTML=h;
+  }
 
   // ----- carga de datos -----
   function cargarUltimo(){
@@ -909,6 +1044,7 @@
   $("sync").addEventListener("click", sincronizar);
   $("buscar").addEventListener("input", function(){ busqueda = this.value; renderFlujo(); });
   $("g-add").addEventListener("click", agregarGasto);
+  $("prod-calc").addEventListener("click", calcularProductos);
   $("logout").addEventListener("click", function(){ setToken(""); showLogin(); });
 </script>
 </body>

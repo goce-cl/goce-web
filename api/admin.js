@@ -415,7 +415,8 @@ module.exports = async (req, res) => {
     return;
   }
 
-  // --- sonda temporal: detalle de un pago (ver si trae items/cantidad) ---
+  // --- detalle de un pago (items/cantidad) para la pestaña "Productos" del panel ---
+  //     Solo devuelve status, descripción e items (sin datos del comprador). Token-gated.
   if (action === "pay_detail") {
     const MP = process.env.MP_ACCESS_TOKEN || "";
     const id = (req.query && req.query.id) || "";
