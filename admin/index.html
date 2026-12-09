@@ -1521,6 +1521,11 @@
     if(b) toggleAnuncios(b.getAttribute("data-camp"), b);
   });
   $("sync").addEventListener("click", sincronizar);
+  // al cambiar el período, recargar los datos al instante (los reportes ya existen)
+  $("periodo").addEventListener("change", function(){
+    try { localStorage.setItem("goce_periodo", this.value); } catch(e){}
+    if(getToken()) cargarUltimo();
+  });
   $("buscar").addEventListener("input", function(){ busqueda = this.value; renderFlujo(); });
   $("g-add").addEventListener("click", agregarGasto);
   $("prod-calc").addEventListener("click", calcularProductos);
