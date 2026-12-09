@@ -345,10 +345,9 @@
     </div>
     <div class="controls">
       <select class="sel" id="periodo">
-        <option value="30">30 días</option>
-        <option value="90" selected>90 días</option>
-        <option value="180">180 días</option>
-        <option value="365">1 año</option>
+        <option value="30">Últimos 30 días</option>
+        <option value="90" selected>Últimos 90 días</option>
+        <option value="180">Desde el inicio</option>
       </select>
       <button class="sync" id="sync">↻ Sincronizar</button>
       <button class="ghost" id="logout">Salir</button>
@@ -1279,9 +1278,12 @@
   }
 
   // ----- carga de datos -----
+  function periodoDias(){ return ($("periodo") && $("periodo").value) || "90"; }
   function cargarUltimo(){
+    // recordar el período elegido la última vez
+    try { var p = localStorage.getItem("goce_periodo"); if(p && $("periodo")) $("periodo").value = p; } catch(e){}
     estado("Buscando último reporte…", true);
-    fetch(API + "?action=cf_fetch", { headers: auth() })
+    fetch(API + "?action=cf_fetch&dias=" + periodoDias(), { headers: auth() })
       .then(function(r){ if(r.status===401){ setToken(""); showLogin(); throw new Error("401"); } return r.json(); })
       .then(function(j){
         if(j && j.ok && !j.pending && j.movimientos && j.movimientos.length){ REPORTE=j; renderAll(); setEstadoReporte(); }
@@ -1311,16 +1313,19 @@
   function sincronizar(){
     if(syncing) return; syncing = true;
     var dias = $("periodo").value, t0 = Date.now();
+    try { localStorage.setItem("goce_periodo", dias); } catch(e){}
+    var multi = Number(dias) > 90;
     $("sync").disabled = true;
-    estado("Generando reporte en Mercado Pago… puede tardar hasta ~2 min.", true);
+    estado(multi ? "Generando el historial en Mercado Pago (por tramos)… puede tardar unos minutos." : "Generando reporte en Mercado Pago… puede tardar hasta ~2 min.", true);
     fetch(API + "?action=cf_generate", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ dias: dias }) })
       .then(function(r){ return r.json(); })
       .then(function(){ setTimeout(function(){ pollFresh(0, t0); }, 6000); })
       .catch(function(){ estado("Error al pedir el reporte. Intenta de nuevo.", false); $("sync").disabled=false; syncing=false; });
   }
   function pollFresh(n, t0){
-    if(n > 26){ estado("El reporte está tardando más de lo normal. Pulsa “Sincronizar” de nuevo en un rato.", false); $("sync").disabled=false; syncing=false; return; }
-    fetch(API + "?action=cf_fetch", { headers: auth() })
+    var tope = (Number(periodoDias()) > 90) ? 42 : 26; // el historial (2 tramos) puede tardar más
+    if(n > tope){ estado("El reporte está tardando más de lo normal. Pulsa “Sincronizar” de nuevo en un rato.", false); $("sync").disabled=false; syncing=false; return; }
+    fetch(API + "?action=cf_fetch&dias=" + periodoDias(), { headers: auth() })
       .then(function(r){ return r.json(); })
       .then(function(j){
         var fresh = j && j.ok && !j.pending && j.movimientos && j.movimientos.length && (!j.creado || (new Date(j.creado).getTime() > (t0 - 90000)));

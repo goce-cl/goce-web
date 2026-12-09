@@ -154,27 +154,41 @@ module.exports = async (req, res) => {
   }
 
   // --- cf_generate: pide a MP generar el Reporte de Liberaciones (asíncrono) ---
+  //     MP topa cada reporte a 90 días, así que partimos el rango pedido en
+  //     tramos de <=90 días y pedimos uno por tramo (cf_fetch los une después). ---
   if (action === "cf_generate") {
     if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
     const MP = process.env.MP_ACCESS_TOKEN || "";
     if (!MP) { res.status(500).json({ ok: false, error: "sin-token-mp" }); return; }
     const dias = Math.min(366, Math.max(1, parseInt(body.dias || "90", 10) || 90));
     const iso = d => d.toISOString().replace(/\.\d{3}Z$/, "Z"); // MP no acepta milisegundos
-    const end = iso(new Date());
-    const begin = iso(new Date(Date.now() - dias * 86400000));
-    try {
-      // MP lee las fechas desde el querystring (en el body da "Must specify begin_date")
-      const url = "https://api.mercadopago.com/v1/account/release_report"
-        + "?begin_date=" + encodeURIComponent(begin) + "&end_date=" + encodeURIComponent(end);
-      const r = await fetch(url, {
-        method: "POST",
-        headers: { Authorization: "Bearer " + MP, "Content-Type": "application/json" },
-        body: JSON.stringify({ begin_date: begin, end_date: end }),
-        signal: AbortSignal.timeout(20000)
-      });
-      const txt = await r.text();
-      res.status(200).json({ ok: r.status < 300, status: r.status, dias: dias, begin: begin, end: end, resp: txt.slice(0, 400) });
-    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    const CHUNK = 90;
+    // ventanas contiguas de <=90 días que cubren [ahora-dias, ahora]
+    const ventanas = [];
+    let endMs = Date.now(), restante = dias, guard = 0;
+    while (restante > 0 && guard < 8) {
+      const span = Math.min(CHUNK, restante);
+      const beginMs = endMs - span * 86400000;
+      ventanas.push({ begin: iso(new Date(beginMs)), end: iso(new Date(endMs)) });
+      endMs = beginMs; restante -= span; guard++;
+    }
+    const resultados = [];
+    for (const v of ventanas) {
+      try {
+        // MP lee las fechas desde el querystring (en el body da "Must specify begin_date")
+        const url = "https://api.mercadopago.com/v1/account/release_report"
+          + "?begin_date=" + encodeURIComponent(v.begin) + "&end_date=" + encodeURIComponent(v.end);
+        const r = await fetch(url, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + MP, "Content-Type": "application/json" },
+          body: JSON.stringify({ begin_date: v.begin, end_date: v.end }),
+          signal: AbortSignal.timeout(20000)
+        });
+        const txt = await r.text();
+        resultados.push({ begin: v.begin, end: v.end, status: r.status, ok: r.status < 300, resp: txt.slice(0, 160) });
+      } catch (e) { resultados.push({ begin: v.begin, end: v.end, ok: false, error: String(e.message || e) }); }
+    }
+    res.status(200).json({ ok: resultados.some(x => x.ok), dias: dias, ventanas: resultados.length, resultados: resultados });
     return;
   }
 
@@ -190,10 +204,13 @@ module.exports = async (req, res) => {
     return;
   }
 
-  // --- cf_fetch: lista -> último reporte "processed" -> descarga CSV -> movimientos normalizados ---
+  // --- cf_fetch: lista -> reporte(s) "processed" -> descarga CSV -> movimientos normalizados.
+  //     Con dias>90 une varios reportes (tramos) y recorta al rango pedido. ---
   if (action === "cf_fetch") {
     const MP = process.env.MP_ACCESS_TOKEN || "";
     if (!MP) { res.status(500).json({ ok: false, error: "sin-token-mp" }); return; }
+    const dias = Math.min(366, Math.max(1, parseInt((req.query && req.query.dias) || "90", 10) || 90));
+    const multi = dias > 90;
     try {
       const lr = await fetch("https://api.mercadopago.com/v1/account/release_report/list", { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(15000) });
       const list = await lr.json();
@@ -202,15 +219,42 @@ module.exports = async (req, res) => {
       const ready = list.filter(x => x && READY[x.status] && x.file_name);
       if (!ready.length) { res.status(200).json({ ok: true, pending: true, movimientos: [] }); return; }
       ready.sort((a, b) => new Date(b.date_created || b.generation_date || b.last_modified || 0) - new Date(a.date_created || a.generation_date || a.last_modified || 0));
-      const rep = ready[0];
-      const dr = await fetch("https://api.mercadopago.com/v1/account/release_report/" + encodeURIComponent(rep.file_name), { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(25000) });
-      const csv = await dr.text();
-      if (req.query && req.query.raw) { res.status(200).json({ ok: true, muestra: csv.slice(0, 900) }); return; }
-      const movimientos = parseReleaseCSV(csv);
+
+      // en modo "desde el inicio" unimos los reportes más recientes (varios tramos);
+      // si todavía no hay uno que llegue al inicio del rango, seguimos "pendientes".
+      const objetivoDesde = Date.now() - dias * 86400000;
+      if (multi) {
+        const cubreInicio = ready.some(r => r.begin_date && new Date(r.begin_date).getTime() <= objetivoDesde + 3 * 86400000);
+        if (!cubreInicio) { res.status(200).json({ ok: true, pending: true, movimientos: [] }); return; }
+      }
+      const elegidos = multi ? ready.slice(0, 6) : [ready[0]];
+
+      // descargar y unir (dedup por fila: source + desc + fecha + montos + balance)
+      let movimientos = [], vistos = {}, beginMin = null, endMax = null, primero = null;
+      for (const rep of elegidos) {
+        try {
+          const dr = await fetch("https://api.mercadopago.com/v1/account/release_report/" + encodeURIComponent(rep.file_name), { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(25000) });
+          const csv = await dr.text();
+          if (req.query && req.query.raw && !primero) { res.status(200).json({ ok: true, muestra: csv.slice(0, 900) }); return; }
+          parseReleaseCSV(csv).forEach(function (x) {
+            const key = (x.source || "") + "|" + (x.desc || "") + "|" + (x.fecha || "") + "|" + x.credito + "|" + x.debito + "|" + x.balance;
+            if (vistos[key]) return; vistos[key] = 1; movimientos.push(x);
+          });
+          if (rep.begin_date && (!beginMin || new Date(rep.begin_date) < new Date(beginMin))) beginMin = rep.begin_date;
+          if (rep.end_date && (!endMax || new Date(rep.end_date) > new Date(endMax))) endMax = rep.end_date;
+          if (!primero) primero = rep;
+        } catch (e) { /* si un tramo falla, seguimos con los demás */ }
+      }
+      // recortar al rango pedido (quita filas más viejas de reportes que se solapan)
+      if (multi) {
+        movimientos = movimientos.filter(function (x) { const d = new Date(x.fecha).getTime(); return isNaN(d) ? true : d >= objetivoDesde; });
+        beginMin = new Date(objetivoDesde).toISOString();
+      }
+
       // Enriquecer las SALIDAS tipo "payment" con el detalle en vivo (/v1/payments/{source})
       // para separar GASTOS (GOCE paga, no es el collector) de VENTAS DEVUELTAS (GOCE cobró).
       const GOCE_ID = "3676522769";
-      const salidas = movimientos.filter(function (x) { return x.desc === "payment" && x.debito > 0 && x.source; }).slice(0, 150);
+      const salidas = movimientos.filter(function (x) { return x.desc === "payment" && x.debito > 0 && x.source; }).slice(0, 200);
       await Promise.all(salidas.map(async function (x) {
         try {
           const r = await fetch("https://api.mercadopago.com/v1/payments/" + encodeURIComponent(x.source), { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(6000) });
@@ -224,7 +268,7 @@ module.exports = async (req, res) => {
           }
         } catch (e) { /* si falla, el front lo trata como venta devuelta */ }
       }));
-      res.status(200).json({ ok: true, pending: false, file: rep.file_name, begin: rep.begin_date, end: rep.end_date, creado: rep.date_created || rep.generation_date || null, total: movimientos.length, movimientos: movimientos });
+      res.status(200).json({ ok: true, pending: false, ventanas: elegidos.length, file: primero ? primero.file_name : null, begin: beginMin, end: endMax, creado: (primero && (primero.date_created || primero.generation_date)) || null, total: movimientos.length, movimientos: movimientos });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }
