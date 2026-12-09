@@ -726,6 +726,9 @@
   function transTipo(x){ var e=TRANSFER[movKey(x)]; return (e&&e.tipo)||"venta"; }
   function esTransSocio(x){ if(!esTransfer(x)) return false; var t=transTipo(x); return t==="aporte"||t==="reembolso"; } // no es ingreso
   function esGastoRetiro(x){ return cuentaDe(x)==="gasto_mp" && esRetiro(GASTOCAT[movKey(x)]); }
+  // una devolución que comparte source con un gasto = reversa de ese gasto (no es devolución a cliente)
+  function gastoSrcSet(){ if(!REPORTE) return {}; if(REPORTE.__gsrc) return REPORTE.__gsrc; var s={}; (REPORTE.movimientos||[]).forEach(function(x){ if(cuentaDe(x)==="gasto_mp" && x.source) s[x.source]=1; }); REPORTE.__gsrc=s; return s; }
+  function esReversaGasto(x){ return cuentaDe(x)==="devol" && x.source && gastoSrcSet()[x.source]; }
 
   // ----- RESULTADO (¿cuánto gané?) -----
   function gastosDelPeriodo(){
@@ -741,6 +744,10 @@
       if(k==="ventas" && esTransSocio(x)) return;      // aporte/reembolso no es ingreso
       if(k==="gasto_mp" && esGastoRetiro(x)) return;   // retiro de socio no es gasto del negocio
       if(k==="retiro" && (esPagoPayout(x)||esRetiroSocioPayout(x))) return; // pago a proveedor / retiro de socio no son retiro-neutral
+      if(k==="devol" && esReversaGasto(x)){            // reversa de un gasto (ej: Uber te devolvió), no es devolución a cliente
+        if(!esRetiro(GASTOCAT[movKey(x)])) g.gasto_mp += (x.credito - x.debito); // reversa de gasto normal: cancela el gasto; retiro-socio: va a Socios
+        return;
+      }
       g[k] += (x.credito - x.debito);
       if(k==="ventas"||k==="envios") com += Math.abs(x.comision||0);
     });
@@ -806,6 +813,13 @@
       if(mesFlujo && String(x.fecha||"").slice(0,7)!==mesFlujo) return;
       var m = x.debito - x.credito; if(m<=0) return;
       var c = payoutDe(x); cats[c] = (cats[c]||0) + m;
+    });
+    (REPORTE.movimientos).forEach(function(x){   // reversa de un gasto: resta de su categoría
+      if(!esReversaGasto(x)) return;
+      var cr = GASTOCAT[movKey(x)]; if(esRetiro(cr)) return;
+      if(mesFlujo && String(x.fecha||"").slice(0,7)!==mesFlujo) return;
+      var back = x.credito - x.debito; if(back<=0) return;
+      cr = cr || "Sin clasificar (MP)"; cats[cr] = (cats[cr]||0) - back;
     });
     var manual = mesFlujo ? (GASTOS||[]).filter(function(g){ return g.fecha && String(g.fecha).slice(0,7)===mesFlujo; }) : gastosDelPeriodo();
     manual.forEach(function(gx){ if(esRetiro(gx.categoria)) return; var c=(gx.categoria||"Otros"); cats[c]=(cats[c]||0)+(Number(gx.monto)||0); });
@@ -946,6 +960,12 @@
         d.envios += (x.credito - x.debito) + come;
         d.com += come;
       } else if(cuenta === "devol" || cuenta === "disputa"){
+        if(esReversaGasto(x)){                // reversa de un gasto: resta de su categoría, no es devolución a cliente
+          var cr = GASTOCAT[movKey(x)]; if(esRetiro(cr)) return; // retiro-socio: no va a la planilla
+          var back = x.credito - x.debito; cr = cr || "Sin clasificar (MP)";
+          if(cr === "Sin clasificar (MP)") d.sinclas -= back; else d.cats[cr] = (d.cats[cr]||0) - back;
+          return;
+        }
         d.devol += -(x.credito - x.debito);   // ajuste: egreso negativo cuando recuperas plata
       } else if(cuenta === "gasto_mp"){
         if(esGastoRetiro(x)) return;                // retiro de socio no es gasto del negocio
@@ -1028,6 +1048,9 @@
       }
       if(cuentaDe(x)==="retiro" && esRetiroSocioPayout(x)){  // gasto personal pagado con un retiro
         var pp=quienDe(payoutDe(x)); var mr=x.debito-x.credito; if(S[pp] && mr>0) S[pp].retiro+=mr;
+      }
+      if(esReversaGasto(x) && esRetiro(GASTOCAT[movKey(x)])){ // le devolvieron un retiro de socio → cancela la deuda
+        var pd=quienDe(GASTOCAT[movKey(x)]); var md=x.credito-x.debito; if(S[pd] && md>0) S[pd].retiro-=md;
       }
     });
     (GASTOS||[]).forEach(function(gx){ if(esRetiro(gx.categoria)){ var p=quienDe(gx.categoria); if(S[p]) S[p].retiro+=(Number(gx.monto)||0); } });
