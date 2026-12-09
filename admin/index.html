@@ -551,7 +551,9 @@
     "Arriendo":"#e07b53","Softwares y suscripciones":"#4ea0d4","Otros":"#9aa0a6","Sin clasificar (MP)":"#c4cad0" };
   var CATFALL = ["#138a4a","#e8a73c","#3b82c4","#8b6fc9","#e07b53","#2bb0a0","#c65d8a","#9aa0a6"];
   function catColor(name, i){ return CATCOLOR[name] || CATFALL[i % CATFALL.length]; }
-  function fecha(s){ try{ var d=new Date(s); return ("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear(); }catch(e){ return (s||"").slice(0,10); } }
+  function fecha(s){ s=String(s||"");
+    if(s.indexOf("T")===-1 && /^\d{4}-\d{2}-\d{2}/.test(s)){ var p=s.slice(0,10).split("-"); return p[2]+"-"+p[1]+"-"+p[0]; } // fecha simple: sin zona horaria
+    try{ var d=new Date(s); return ("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear(); }catch(e){ return s.slice(0,10); } }
   function estado(txt, spin){ $("estado").innerHTML = (spin?'<span class="spin"></span>':"") + (txt||""); }
 
   // ----- FLUJO DE CAJA -----
