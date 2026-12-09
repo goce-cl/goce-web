@@ -253,28 +253,5 @@ module.exports = async (req, res) => {
     return;
   }
 
-  // --- cf_balance: SONDEO temporal para encontrar el endpoint de saldo disponible ---
-  if (action === "cf_balance") {
-    const MP = process.env.MP_ACCESS_TOKEN || "";
-    if (!MP) { res.status(500).json({ ok: false, error: "sin-token-mp" }); return; }
-    const H = { Authorization: "Bearer " + MP };
-    const tryGet = async function (path) {
-      try { const r = await fetch("https://api.mercadopago.com" + path, { headers: H, signal: AbortSignal.timeout(8000) }); const t = await r.text(); return { status: r.status, body: t.slice(0, 400) }; }
-      catch (e) { return { error: String(e.message || e) }; }
-    };
-    const out = {};
-    try {
-      let me = {};
-      try { me = await (await fetch("https://api.mercadopago.com/users/me", { headers: H, signal: AbortSignal.timeout(8000) })).json(); } catch (e) {}
-      out.user_id = me && me.id;
-      out.nickname = me && me.nickname;
-      out.a_v1balance = await tryGet("/v1/account/balance");
-      out.b_mpaccount = out.user_id ? await tryGet("/users/" + out.user_id + "/mercadopago_account/balance") : null;
-      out.c_mlbalance = out.user_id ? await tryGet("/users/" + out.user_id + "/balance") : null;
-      res.status(200).json({ ok: true, out: out });
-    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
-    return;
-  }
-
   res.status(400).json({ ok: false, error: "accion-desconocida" });
 };
