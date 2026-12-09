@@ -268,6 +268,7 @@
       <div class="mesbar" id="mesbar" style="display:none"></div>
       <div class="cards" id="cards"></div>
       <div class="grafico" id="graficoBox"></div>
+      <div class="desglose" id="desgloseBox" style="margin-bottom:16px"></div>
       <div class="movbar" id="movbar" style="display:none">
         <input class="in" id="buscar" placeholder="Buscar en movimientos…" />
         <div class="chips" id="chips"></div>
@@ -290,7 +291,6 @@
     <!-- ---- PANE RESULTADO ---- -->
     <div class="pane" id="pane-result">
       <div id="pnlBox"></div>
-      <div class="desglose" id="desgloseBox"></div>
 
       <div class="gastos">
         <h3>Gastos fuera de Mercado Pago</h3>
@@ -489,6 +489,7 @@
         if($("nota-cancel")) $("nota-cancel").addEventListener("click", function(){ notaEdit=null; renderFlujo(); });
       }
     }
+    renderDesglose();
   }
   function movKey(x){
     if(x.source) return "s"+x.source;
@@ -590,16 +591,22 @@
     html += '<div class="note">'+per+'. <b>No incluye los retiros al banco</b> ('+clp(retiros)+') porque es tu plata, no un gasto. '
           + 'Las comisiones de Mercado Pago ('+clp(com)+') ya están descontadas de las ventas.</div>';
     $("pnlBox").innerHTML = html;
+  }
 
-    // desglose de gastos por categoría (MP clasificados a mano + manuales)
+  // ----- DONUT "¿En qué se va la plata?" (en Flujo de caja; respeta el mes elegido) -----
+  function renderDesglose(){
+    var box = $("desgloseBox"); if(!box) return;
+    if(!REPORTE || !REPORTE.movimientos){ box.style.display="none"; return; }
     var cats = {};
     (REPORTE.movimientos).forEach(function(x){
       if(cuentaDe(x)!=="gasto_mp") return;
+      if(mesFlujo && String(x.fecha||"").slice(0,7)!==mesFlujo) return;
       var monto = x.debito - x.credito; if(monto<=0) return;
       var c = GASTOCAT[movKey(x)] || "Sin clasificar (MP)";
       cats[c] = (cats[c]||0) + monto;
     });
-    gastosP.forEach(function(gx){ var c=(gx.categoria||"Otros"); cats[c]=(cats[c]||0)+(Number(gx.monto)||0); });
+    var manual = mesFlujo ? (GASTOS||[]).filter(function(g){ return g.fecha && String(g.fecha).slice(0,7)===mesFlujo; }) : gastosDelPeriodo();
+    manual.forEach(function(gx){ var c=(gx.categoria||"Otros"); cats[c]=(cats[c]||0)+(Number(gx.monto)||0); });
     var arr = Object.keys(cats).map(function(k){ return { k:k, v:cats[k] }; }).filter(function(x){ return x.v>0; }).sort(function(a,b){ return b.v-a.v; });
     var totCat = arr.reduce(function(s,x){ return s+x.v; }, 0);
     if(arr.length && totCat>0){
@@ -617,9 +624,9 @@
         var pctTxt = (pct<10 ? pct.toFixed(1) : Math.round(pct)) + "%";
         return '<div class="lg-row"><span class="lg-dot" style="background:'+catColor(x.k,i)+'"></span><span class="lg-name">'+esc(x.k)+'</span><span class="lg-pct">'+pctTxt+'</span></div>';
       }).join("");
-      $("desgloseBox").innerHTML = '<h3>¿En qué se va la plata?</h3><div class="donutwrap"><div class="donut">'+donut+'</div><div class="legend">'+leg+'</div></div>';
-      $("desgloseBox").style.display="block";
-    } else { $("desgloseBox").style.display="none"; }
+      box.innerHTML = '<h3>¿En qué se va la plata?'+(mesFlujo?" · "+mesLabel(mesFlujo):"")+'</h3><div class="donutwrap"><div class="donut">'+donut+'</div><div class="legend">'+leg+'</div></div>';
+      box.style.display="block";
+    } else { box.style.display="none"; }
   }
 
   function renderGastos(){
@@ -815,7 +822,7 @@
   function cargarGastos(){
     fetch(API + "?action=gastos_list", { headers: auth() })
       .then(function(r){ return r.json(); })
-      .then(function(j){ GASTOS = (j && j.ok && Array.isArray(j.gastos)) ? j.gastos : []; renderGastos(); renderResultado(); renderPlanilla(); })
+      .then(function(j){ GASTOS = (j && j.ok && Array.isArray(j.gastos)) ? j.gastos : []; renderGastos(); renderResultado(); renderPlanilla(); renderDesglose(); })
       .catch(function(){});
   }
   function guardarGastos(){
@@ -858,12 +865,12 @@
     if(!monto || monto<=0){ $("g-monto").focus(); return; }
     GASTOS.push({ id: String(Date.now())+Math.floor(Math.random()*1000), fecha: $("g-fecha").value || "", categoria: $("g-cat").value, desc: ($("g-desc").value||"").trim(), por: $("g-por").value, monto: monto });
     $("g-monto").value=""; $("g-desc").value="";
-    renderGastos(); renderResultado(); renderPlanilla();
+    renderGastos(); renderResultado(); renderPlanilla(); renderDesglose();
     guardarGastos().then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar el gasto.", false); });
   }
   function borrarGasto(id){
     GASTOS = GASTOS.filter(function(x){ return String(x.id)!==String(id); });
-    renderGastos(); renderResultado(); renderPlanilla();
+    renderGastos(); renderResultado(); renderPlanilla(); renderDesglose();
     guardarGastos();
   }
 
