@@ -193,6 +193,7 @@
   .mayotog:hover{color:#7b5bb8;border-color:#7b5bb8}
   .mayotog.on{color:#fff;background:#7b5bb8;border:1px solid #7b5bb8}
   .catsel{font-size:11px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--txt);cursor:pointer}
+  .revtag{font-size:10px;font-weight:700;color:#2b8a5b;background:#e9f7ee;border:1px solid #bfe6cf;border-radius:999px;padding:2px 9px}
   /* control de transferencias */
   .tctl{flex-wrap:wrap;gap:6px}
   .tsel,.qsel{font-size:11px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--txt);cursor:pointer}
@@ -522,6 +523,8 @@
         }
         return true;
       });
+      var refundSrc = {};   // devoluciones que son reversa de un gasto, por source
+      REPORTE.movimientos.forEach(function(x){ if(esReversaGasto(x) && x.source) refundSrc[x.source]=(refundSrc[x.source]||0)+(x.credito-x.debito); });
       $("tablewrap").style.display="";
       $("rows").innerHTML = vista.length ? vista.map(function(x){
         var b = badgeDe(x); var detalle = (x.tipo==="gasto_mp" && x.gastoNombre) ? x.gastoNombre : detalleLabel(x);
@@ -549,7 +552,11 @@
           var gc = GASTOCAT[key] || "";
           var og = '<option value="">categoría…</option>' + CATS.map(function(c){ return '<option'+(gc===c?" selected":"")+'>'+c+'</option>'; }).join("")
             + '<option disabled>──────</option>' + CATRETIRO.map(function(c){ return '<option'+(gc===c?" selected":"")+'>'+c+'</option>'; }).join("");
-          extraHtml = '<div class="rowctl"><select class="catsel" data-gc="'+esc(key)+'">'+og+'</select></div>';
+          var devuelto = (x.source && refundSrc[x.source]) ? refundSrc[x.source] : 0;
+          extraHtml = '<div class="rowctl"><select class="catsel" data-gc="'+esc(key)+'">'+og+'</select>'
+            + (devuelto>0 ? '<span class="revtag">↩️ Devuelto '+clp(devuelto)+' — se anula</span>' : '') + '</div>';
+        } else if(cuenta === "devol" && esReversaGasto(x)){
+          extraHtml = '<div class="rowctl"><span class="revtag">↩️ Reversa de un gasto (no es devolución a cliente)</span></div>';
         } else if(cuenta === "retiro"){
           var pc = PAYOUTCAT[key] || "";
           var op = '<option value="">🏦 Retiro al banco</option>'
@@ -1033,7 +1040,7 @@
   function renderSocios(){
     var box=$("sociosBox"); if(!box) return;
     if(!REPORTE || !REPORTE.movimientos){ box.innerHTML='<div class="note">Pulsa “Sincronizar” para ver las cuentas de los socios.</div>'; return; }
-    var S={}; PERSONAS.forEach(function(p){ S[p]={aporte:0, reembolso:0, retiro:0}; });
+    var S={}; PERSONAS.forEach(function(p){ S[p]={aporte:0, reembolso:0, retiro:0, anulado:0}; });
     REPORTE.movimientos.forEach(function(x){
       if(esTransfer(x)){
         var e=TRANSFER[movKey(x)];
@@ -1050,7 +1057,7 @@
         var pp=quienDe(payoutDe(x)); var mr=x.debito-x.credito; if(S[pp] && mr>0) S[pp].retiro+=mr;
       }
       if(esReversaGasto(x) && esRetiro(GASTOCAT[movKey(x)])){ // le devolvieron un retiro de socio → cancela la deuda
-        var pd=quienDe(GASTOCAT[movKey(x)]); var md=x.credito-x.debito; if(S[pd] && md>0) S[pd].retiro-=md;
+        var pd=quienDe(GASTOCAT[movKey(x)]); var md=x.credito-x.debito; if(S[pd] && md>0){ S[pd].retiro-=md; S[pd].anulado+=md; }
       }
     });
     (GASTOS||[]).forEach(function(gx){ if(esRetiro(gx.categoria)){ var p=quienDe(gx.categoria); if(S[p]) S[p].retiro+=(Number(gx.monto)||0); } });
@@ -1062,6 +1069,7 @@
       h += '<div class="socio"><h3>'+esc(p)+'</h3>'
         + '<div class="srw"><span class="lab">💰 Aportes (capital)</span><span class="num" style="color:var(--ok)">'+clp(s.aporte)+'</span></div>'
         + '<div class="srw"><span class="lab">🏃 Retiros / gastos personales</span><span class="num" style="color:var(--err)">'+(s.retiro?("-"+clp(s.retiro)):"$0")+'</span></div>'
+        + (s.anulado>0 ? '<div class="srw"><span class="lab" style="font-size:12px">↩️ (ya descontamos '+clp(s.anulado)+' que te devolvieron)</span><span class="num"></span></div>' : '')
         + '<div class="srw"><span class="lab">↩️ Reembolsos</span><span class="num" style="color:var(--ok)">'+clp(s.reembolso)+'</span></div>'
         + '<div class="saldo '+cls+'"><div class="big">'+clp(Math.abs(deuda))+'</div><div class="cap">'+txt+'<br><small>(retiros − reembolsos − aportes)</small></div></div>'
         + '</div>';
