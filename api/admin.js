@@ -415,6 +415,45 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- clasificación de retiros (payouts): mapa { clave: categoria } (config admin_payoutcat) ---
+  //     sin entrada = retiro real al banco; categoría normal = pago a proveedor; "Retiro de socio · X" = gasto personal
+  if (action === "payoutcat_get") {
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: true, payoutcat: {} }); return; }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?clave=eq.admin_payoutcat&select=valor", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(8000) });
+      const rows = await r.json();
+      let pc = {};
+      if (Array.isArray(rows) && rows[0] && rows[0].valor) { try { pc = JSON.parse(rows[0].valor) || {}; } catch (e) {} }
+      res.status(200).json({ ok: true, payoutcat: (pc && typeof pc === "object") ? pc : {} });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+  if (action === "payoutcat_save") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(500).json({ ok: false, error: "sin-supabase" }); return; }
+    const src = (body && body.payoutcat && typeof body.payoutcat === "object") ? body.payoutcat : {};
+    const limpio = {};
+    let n = 0;
+    for (const k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      if (n++ >= 3000) break;
+      const v = String(src[k] || "").slice(0, 40);
+      if (v) limpio[String(k).slice(0, 80)] = v;
+    }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?on_conflict=clave", {
+        method: "POST",
+        headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify([{ clave: "admin_payoutcat", valor: JSON.stringify(limpio) }]),
+        signal: AbortSignal.timeout(8000)
+      });
+      res.status(200).json({ ok: r.status < 300, status: r.status });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   // --- clasificación de transferencias sin detalle: mapa { clave: {tipo, quien, items:[{p,q}]} } (config admin_transfer) ---
   if (action === "transfer_get") {
     const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";

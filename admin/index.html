@@ -426,11 +426,15 @@
     {n:"Pack Doble Extra Hot (2)", mild:0, hot:2}
   ];
   function prodDef(name){ for(var i=0;i<PRODVENTA.length;i++){ if(PRODVENTA[i].n===name) return PRODVENTA[i]; } return null; }
+  var PAYOUTCAT = {};      // clasificación de retiros { clave: categoria } — sin entrada=retiro al banco; cat normal=pago; "Retiro de socio · X"=personal
+  function payoutDe(x){ return (cuentaDe(x)==="retiro") ? (PAYOUTCAT[movKey(x)]||"") : ""; }
+  function esPagoPayout(x){ var c=payoutDe(x); return !!c && !esRetiro(c); }       // pago a proveedor (gasto del negocio)
+  function esRetiroSocioPayout(x){ return esRetiro(payoutDe(x)); }                  // gasto personal pagado con retiro
   var filtro = "todos", busqueda = "", mesFlujo = "";
   var FILTROS = [{k:"todos",label:"Todos"},{k:"ventas",label:"Ventas"},{k:"gasto_mp",label:"Gastos"},{k:"envios",label:"Envíos"},{k:"devol",label:"Devoluciones"},{k:"retiro",label:"Retiros"}];
   function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
-  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarMayorista(); cargarGastocat(); cargarTransfer(); cargarUltimo(); }
+  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarMayorista(); cargarGastocat(); cargarTransfer(); cargarPayoutcat(); cargarUltimo(); }
   function showLogin(){ $("panel").classList.remove("show"); $("loginWrap").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); },50); }
 
   // ----- Plan de cuentas (solo movimientos reales; se excluyen los reserve_for_*) -----
@@ -491,15 +495,18 @@
       Array.prototype.forEach.call(document.querySelectorAll("#mesbar .mchip"), function(c){ c.addEventListener("click", function(){ mesFlujo = c.getAttribute("data-m"); renderFlujo(); renderGrafico(); }); });
     } else { $("mesbar").style.display = "none"; }
     if(mesFlujo) counted = counted.filter(function(x){ return String(x.fecha||"").slice(0,7) === mesFlujo; });
-    var ent=0, sal=0, ret=0;
-    counted.forEach(function(x){ ent+=x.credito; sal+=x.debito; if(cuentaDe(x)==="retiro") ret+=x.debito; });
+    var ent=0, sal=0, ret=0, pagP=0;
+    counted.forEach(function(x){ ent+=x.credito; sal+=x.debito;
+      if(cuentaDe(x)==="retiro"){ if(esPagoPayout(x)) pagP+=x.debito; else if(!esRetiroSocioPayout(x)) ret+=x.debito; }
+    });
     var neto = ent - sal;
     var cards = [
       { k:"Entradas", v:clp(ent), cls:"in", d:"Todo lo que entró a tu cuenta de Mercado Pago." },
-      { k:"Salidas", v:clp(sal), cls:"out", d:"Todo lo que salió (incluye los retiros al banco)." },
-      { k:"Retiros al banco", v:clp(ret), cls:"ret", d:"Plata que pasaste de MP a tu banco. Es tuya, no es un gasto." },
-      { k:"Flujo neto", v:clp(neto), cls:"net "+(neto>=0?"pos":"neg"), d:"Entradas − salidas: lo que quedó moviéndose en la cuenta." }
+      { k:"Salidas", v:clp(sal), cls:"out", d:"Todo lo que salió (incluye retiros y pagos)." },
+      { k:"Retiros al banco", v:clp(ret), cls:"ret", d:"Retiros reales a tu banco (los pagos a proveedores se cuentan como gasto)." }
     ];
+    if(pagP>0) cards.push({ k:"Pagos a proveedor", v:clp(pagP), cls:"out", d:"Retiros usados para pagar cosas (miel, etc.). Cuentan como gasto." });
+    cards.push({ k:"Flujo neto", v:clp(neto), cls:"net "+(neto>=0?"pos":"neg"), d:"Entradas − salidas: lo que quedó moviéndose en la cuenta." });
     $("cards").innerHTML = cards.map(function(c){ return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div><div class="kd">'+c.d+'</div></div>'; }).join("");
     if(!counted.length){ $("tablewrap").style.display="none"; $("movbar").style.display="none"; }
     else {
@@ -543,6 +550,12 @@
           var og = '<option value="">categoría…</option>' + CATS.map(function(c){ return '<option'+(gc===c?" selected":"")+'>'+c+'</option>'; }).join("")
             + '<option disabled>──────</option>' + CATRETIRO.map(function(c){ return '<option'+(gc===c?" selected":"")+'>'+c+'</option>'; }).join("");
           extraHtml = '<div class="rowctl"><select class="catsel" data-gc="'+esc(key)+'">'+og+'</select></div>';
+        } else if(cuenta === "retiro"){
+          var pc = PAYOUTCAT[key] || "";
+          var op = '<option value="">🏦 Retiro al banco</option>'
+            + '<optgroup label="Pago a proveedor">' + CATS.map(function(c){ return '<option'+(pc===c?" selected":"")+'>'+c+'</option>'; }).join("") + '</optgroup>'
+            + '<optgroup label="Gasto personal">' + CATRETIRO.map(function(c){ return '<option'+(pc===c?" selected":"")+'>'+c+'</option>'; }).join("") + '</optgroup>';
+          extraHtml = '<div class="rowctl"><span class="canaltag">🏦 Retiro</span><select class="catsel paysel" data-po="'+esc(key)+'">'+op+'</select></div>';
         }
         return '<tr><td>'+fecha(x.fecha)+'</td>'
           + '<td><span class="pill" style="color:'+b.color+'">'+b.label+'</span></td>'
@@ -559,6 +572,9 @@
       });
       Array.prototype.forEach.call(document.querySelectorAll(".catsel[data-gc]"), function(el){
         el.addEventListener("change", function(){ setGastocat(el.getAttribute("data-gc"), el.value); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".paysel[data-po]"), function(el){
+        el.addEventListener("change", function(){ setPayoutcat(el.getAttribute("data-po"), el.value); });
       });
       Array.prototype.forEach.call(document.querySelectorAll(".tsel"), function(el){
         el.addEventListener("change", function(){ setTransferTipo(el.getAttribute("data-k"), el.value); });
@@ -629,6 +645,20 @@
     if(val) GASTOCAT[key] = val; else delete GASTOCAT[key];
     renderFlujo(); renderResultado(); renderPlanilla(); renderSocios();
     fetch(API + "?action=gastocat_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ gastocat: GASTOCAT }) })
+      .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
+  }
+
+  // ----- clasificación de retiros (pago a proveedor / retiro de socio / retiro al banco) -----
+  function cargarPayoutcat(){
+    fetch(API + "?action=payoutcat_get", { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ PAYOUTCAT = (j && j.ok && j.payoutcat) ? j.payoutcat : {}; renderFlujo(); renderResultado(); renderPlanilla(); renderDesglose(); renderSocios(); })
+      .catch(function(){});
+  }
+  function setPayoutcat(key, val){
+    if(val) PAYOUTCAT[key] = val; else delete PAYOUTCAT[key];
+    renderFlujo(); renderResultado(); renderPlanilla(); renderDesglose(); renderSocios();
+    fetch(API + "?action=payoutcat_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ payoutcat: PAYOUTCAT }) })
       .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
   }
 
@@ -710,9 +740,13 @@
       var k=cuentaDe(x); if(!k) return;
       if(k==="ventas" && esTransSocio(x)) return;      // aporte/reembolso no es ingreso
       if(k==="gasto_mp" && esGastoRetiro(x)) return;   // retiro de socio no es gasto del negocio
+      if(k==="retiro" && (esPagoPayout(x)||esRetiroSocioPayout(x))) return; // pago a proveedor / retiro de socio no son retiro-neutral
       g[k] += (x.credito - x.debito);
       if(k==="ventas"||k==="envios") com += Math.abs(x.comision||0);
     });
+    // pagos a proveedores hechos vía "retiro" (ej: la miel) = gasto del negocio
+    var pagosPayout = 0;
+    (REPORTE.movimientos).forEach(function(x){ if(!esPagoPayout(x)) return; var m=x.debito-x.credito; if(m>0) pagosPayout += m; });
     // ventas por canal: web / Mercado Libre / mayorista (marcada a mano) / otros (transferencias)
     var vWeb=0, vML=0, vMay=0, vOtro=0;
     (REPORTE.movimientos).forEach(function(x){
@@ -730,7 +764,7 @@
     var gastosMP = -g.gasto_mp; // gastos pagados con MP (Uber, etc.), en positivo — ya excluye retiros de socio
     var gastosP = gastosDelPeriodo().filter(function(gx){ return !esRetiro(gx.categoria); });
     var totalGastos = gastosP.reduce(function(s,x){ return s + (Number(x.monto)||0); }, 0);
-    var resFinal = resMP - gastosMP - totalGastos;
+    var resFinal = resMP - gastosMP - totalGastos - pagosPayout;
 
     function row(lab,val,cls,sub){ return '<div class="row'+(sub?" sub":"")+'"><span class="lab">'+lab+'</span><span class="val '+(cls||"")+'">'+val+'</span></div>'; }
     function row2(lab,val){ return '<div class="row sub sub2"><span class="lab">'+lab+'</span><span class="val">'+val+'</span></div>'; }
@@ -744,6 +778,7 @@
     if(Math.round(g.envios)!==0) html += row("Envíos", clp(g.envios), "", true);
     if(Math.round(ajustes)!==0) html += row("Devoluciones y disputas", clp(ajustes), "", true);
     html += row("− Gastos pagados con MP", (gastosMP?("-"+clp(gastosMP)):"$0"), gastosMP?"neg":"");
+    if(pagosPayout>0) html += row("− Pagos a proveedores (vía retiro)", "-"+clp(pagosPayout), "neg");
     html += row("− Gastos fuera de MP", (totalGastos?("-"+clp(totalGastos)):"$0"), totalGastos?"neg":"");
     html += '<div class="row big"><span class="lab">RESULTADO</span><span class="val '+(resFinal>=0?"pos":"neg")+'">'+clp(resFinal)+'</span></div>';
     html += '</div>';
@@ -765,6 +800,12 @@
       var monto = x.debito - x.credito; if(monto<=0) return;
       var c = GASTOCAT[movKey(x)] || "Sin clasificar (MP)";
       cats[c] = (cats[c]||0) + monto;
+    });
+    (REPORTE.movimientos).forEach(function(x){   // pagos a proveedores hechos vía retiro (ej: la miel)
+      if(!esPagoPayout(x)) return;
+      if(mesFlujo && String(x.fecha||"").slice(0,7)!==mesFlujo) return;
+      var m = x.debito - x.credito; if(m<=0) return;
+      var c = payoutDe(x); cats[c] = (cats[c]||0) + m;
     });
     var manual = mesFlujo ? (GASTOS||[]).filter(function(g){ return g.fecha && String(g.fecha).slice(0,7)===mesFlujo; }) : gastosDelPeriodo();
     manual.forEach(function(gx){ if(esRetiro(gx.categoria)) return; var c=(gx.categoria||"Otros"); cats[c]=(cats[c]||0)+(Number(gx.monto)||0); });
@@ -910,6 +951,9 @@
         if(esGastoRetiro(x)) return;                // retiro de socio no es gasto del negocio
         var monto = x.debito - x.credito;
         if(monto > 0){ var c = GASTOCAT[movKey(x)] || "Sin clasificar (MP)"; if(c === "Sin clasificar (MP)") d.sinclas += monto; else d.cats[c] = (d.cats[c]||0) + monto; }
+      } else if(cuenta === "retiro" && esPagoPayout(x)){   // pago a proveedor hecho vía retiro = egreso
+        var mpay = x.debito - x.credito;
+        if(mpay > 0){ var cp = payoutDe(x); d.cats[cp] = (d.cats[cp]||0) + mpay; }
       }
     });
     // gastos manuales fuera de MP, por mes (excluye retiros de socio)
@@ -982,18 +1026,21 @@
         var cat=GASTOCAT[movKey(x)];
         if(esRetiro(cat)){ var p=quienDe(cat); var mt=x.debito-x.credito; if(S[p] && mt>0) S[p].retiro+=mt; }
       }
+      if(cuentaDe(x)==="retiro" && esRetiroSocioPayout(x)){  // gasto personal pagado con un retiro
+        var pp=quienDe(payoutDe(x)); var mr=x.debito-x.credito; if(S[pp] && mr>0) S[pp].retiro+=mr;
+      }
     });
     (GASTOS||[]).forEach(function(gx){ if(esRetiro(gx.categoria)){ var p=quienDe(gx.categoria); if(S[p]) S[p].retiro+=(Number(gx.monto)||0); } });
     var h='<div class="socios">';
     PERSONAS.forEach(function(p){
-      var s=S[p], deuda=s.retiro-s.reembolso;
+      var s=S[p], deuda=s.retiro - s.reembolso - s.aporte; // sacó − (devolvió + puso); >0 el socio debe, <0 GOCE debe
       var cls = deuda>1 ? "debe" : "afavor";
       var txt = deuda>1 ? (esc(p)+" le debe a GOCE") : (Math.abs(deuda)<1 ? "Al día ✓" : "GOCE le debe a "+esc(p));
       h += '<div class="socio"><h3>'+esc(p)+'</h3>'
         + '<div class="srw"><span class="lab">💰 Aportes (capital)</span><span class="num" style="color:var(--ok)">'+clp(s.aporte)+'</span></div>'
         + '<div class="srw"><span class="lab">🏃 Retiros / gastos personales</span><span class="num" style="color:var(--err)">'+(s.retiro?("-"+clp(s.retiro)):"$0")+'</span></div>'
         + '<div class="srw"><span class="lab">↩️ Reembolsos</span><span class="num" style="color:var(--ok)">'+clp(s.reembolso)+'</span></div>'
-        + '<div class="saldo '+cls+'"><div class="big">'+clp(Math.abs(deuda))+'</div><div class="cap">'+txt+'<br><small>(retiros − reembolsos)</small></div></div>'
+        + '<div class="saldo '+cls+'"><div class="big">'+clp(Math.abs(deuda))+'</div><div class="cap">'+txt+'<br><small>(retiros − reembolsos − aportes)</small></div></div>'
         + '</div>';
     });
     h += '</div>';
