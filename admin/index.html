@@ -193,6 +193,31 @@
   .mayotog:hover{color:#7b5bb8;border-color:#7b5bb8}
   .mayotog.on{color:#fff;background:#7b5bb8;border:1px solid #7b5bb8}
   .catsel{font-size:11px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--txt);cursor:pointer}
+  /* control de transferencias */
+  .tctl{flex-wrap:wrap;gap:6px}
+  .tsel,.qsel{font-size:11px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--txt);cursor:pointer}
+  .tadd{display:flex;gap:5px;align-items:center;flex-wrap:wrap;width:100%;margin-top:4px}
+  .tqty{width:52px;font-size:11px;padding:3px 6px;border:1px solid var(--line);border-radius:7px}
+  .taddbtn{font-size:11px;padding:3px 10px;border:1px solid var(--accent);color:var(--accent);background:#fff;border-radius:999px;cursor:pointer;font-weight:700}
+  .taddbtn:hover{background:var(--accent);color:#fff}
+  .tlines{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;margin-top:4px}
+  .tline{font-size:11px;background:#eef2f7;border-radius:999px;padding:3px 8px;font-weight:600}
+  .tdel{color:#c0392b;cursor:pointer;margin-left:6px;font-weight:800}
+  .tbot{font-size:11px;color:var(--dim);font-weight:700}
+  /* socios */
+  .socios{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .socio{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .socio h3{margin:0 0 12px;font-size:17px}
+  .socio .srw{display:flex;justify-content:space-between;align-items:center;padding:7px 0;font-size:14px;border-bottom:1px solid var(--line)}
+  .socio .srw:last-of-type{border-bottom:0}
+  .socio .srw .lab{color:var(--dim)}
+  .socio .srw .num{font-weight:700}
+  .socio .saldo{margin-top:12px;padding:12px;border-radius:12px;text-align:center}
+  .socio .saldo.debe{background:#fdeaea}
+  .socio .saldo.afavor{background:#e9f7ee}
+  .socio .saldo .big{font-size:22px;font-weight:800}
+  .socio .saldo .cap{font-size:12px;color:var(--dim);margin-top:2px}
+  @media (max-width:520px){ .socios{grid-template-columns:1fr} }
 
   /* notas por movimiento */
   td .nota{color:#8a94a1;font-style:italic;margin-top:2px}
@@ -278,6 +303,7 @@
       <div class="tab" data-tab="result">¿Cuánto gané?</div>
       <div class="tab" data-tab="planilla">Planilla</div>
       <div class="tab" data-tab="productos">Productos</div>
+      <div class="tab" data-tab="socios">Socios</div>
     </div>
 
     <!-- ---- PANE FLUJO DE CAJA ---- -->
@@ -350,6 +376,15 @@
       </div>
     </div>
 
+    <!-- ---- PANE SOCIOS ---- -->
+    <div class="pane" id="pane-socios">
+      <div id="sociosBox"></div>
+      <div class="note">
+        Cuenta corriente de cada socio. Se alimenta de las transferencias marcadas como <b>aporte</b> o <b>reembolso</b> (en Flujo de caja)
+        y de los gastos marcados como <b>"Retiro de socio"</b>. Nada de esto entra a ventas ni a gastos del negocio.
+      </div>
+    </div>
+
     <!-- ---- PANE PLANILLA ---- -->
     <div class="pane" id="pane-planilla">
       <div id="planillaBox"></div>
@@ -379,11 +414,23 @@
   var GASTOCAT = {};       // categoría de gastos pagados con MP { clave: categoria }
   var CATS = ["Miel","Ingredientes","Botellas y tapas","Etiquetas y packaging","Publicidad","Envíos y logística","Artefactos","Abogados","Contabilidad","Arriendo","Softwares y suscripciones","Otros"];
   var PERSONAS = ["Enrique","Gonzalo"];
+  var CATRETIRO = PERSONAS.map(function(p){ return "Retiro de socio · "+p; }); // gasto personal pagado con tarjeta de la empresa
+  function esRetiro(cat){ return !!cat && cat.indexOf("Retiro de socio")===0; }
+  function quienDe(cat){ return esRetiro(cat) ? cat.replace("Retiro de socio · ","").trim() : ""; }
+  var TRANSFER = {};       // clasificación de transferencias { clave: {tipo:"venta"|"aporte"|"reembolso", quien, items:[{p,q}]} }
+  var PRODVENTA = [        // catálogo para marcar ventas por transferencia (bottles: mild=suave/original, hot=extra hot)
+    {n:"Original / Suave", mild:1, hot:0},
+    {n:"Extra Hot", mild:0, hot:1},
+    {n:"Pack Gozador (1 Suave + 1 Extra Hot)", mild:1, hot:1},
+    {n:"Pack Doble Suave (2 Suave)", mild:2, hot:0},
+    {n:"Pack Doble Extra Hot (2)", mild:0, hot:2}
+  ];
+  function prodDef(name){ for(var i=0;i<PRODVENTA.length;i++){ if(PRODVENTA[i].n===name) return PRODVENTA[i]; } return null; }
   var filtro = "todos", busqueda = "", mesFlujo = "";
   var FILTROS = [{k:"todos",label:"Todos"},{k:"ventas",label:"Ventas"},{k:"gasto_mp",label:"Gastos"},{k:"envios",label:"Envíos"},{k:"devol",label:"Devoluciones"},{k:"retiro",label:"Retiros"}];
   function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
-  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarMayorista(); cargarGastocat(); cargarUltimo(); }
+  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarMayorista(); cargarGastocat(); cargarTransfer(); cargarUltimo(); }
   function showLogin(){ $("panel").classList.remove("show"); $("loginWrap").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); },50); }
 
   // ----- Plan de cuentas (solo movimientos reales; se excluyen los reserve_for_*) -----
@@ -482,19 +529,20 @@
         }
         var cuenta = cuentaDe(x), extraHtml = "";
         if(cuenta === "ventas"){
-          var esML = (x.unidad === "Mercado Libre");
-          if(esML){
+          if(x.unidad === "Mercado Libre"){
             extraHtml = '<div class="rowctl"><span class="canaltag ml">🟡 Mercado Libre</span></div>';
-          } else {
-            var canal = (x.unidad === "Mercado Pago") ? "🛒 Web" : "💸 Otros";
+          } else if(x.unidad === "Mercado Pago"){
             var may = MAYORISTA[key];
-            extraHtml = '<div class="rowctl"><span class="canaltag">'+canal+'</span>'
+            extraHtml = '<div class="rowctl"><span class="canaltag">🛒 Web</span>'
               + '<span class="mayotog'+(may?" on":"")+'" data-may="'+esc(key)+'">'+(may?"★ Mayorista":"marcar mayorista")+'</span></div>';
+          } else {
+            extraHtml = transferCtl(key, x);   // 💸 transferencia: venta / aporte / reembolso
           }
         } else if(cuenta === "gasto_mp"){
           var gc = GASTOCAT[key] || "";
-          var opts = '<option value="">categoría…</option>' + CATS.map(function(c){ return '<option'+(gc===c?" selected":"")+'>'+c+'</option>'; }).join("");
-          extraHtml = '<div class="rowctl"><select class="catsel" data-gc="'+esc(key)+'">'+opts+'</select></div>';
+          var og = '<option value="">categoría…</option>' + CATS.map(function(c){ return '<option'+(gc===c?" selected":"")+'>'+c+'</option>'; }).join("")
+            + '<option disabled>──────</option>' + CATRETIRO.map(function(c){ return '<option'+(gc===c?" selected":"")+'>'+c+'</option>'; }).join("");
+          extraHtml = '<div class="rowctl"><select class="catsel" data-gc="'+esc(key)+'">'+og+'</select></div>';
         }
         return '<tr><td>'+fecha(x.fecha)+'</td>'
           + '<td><span class="pill" style="color:'+b.color+'">'+b.label+'</span></td>'
@@ -509,8 +557,20 @@
       Array.prototype.forEach.call(document.querySelectorAll(".mayotog"), function(el){
         el.addEventListener("click", function(){ toggleMayorista(el.getAttribute("data-may")); });
       });
-      Array.prototype.forEach.call(document.querySelectorAll(".catsel"), function(el){
+      Array.prototype.forEach.call(document.querySelectorAll(".catsel[data-gc]"), function(el){
         el.addEventListener("change", function(){ setGastocat(el.getAttribute("data-gc"), el.value); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".tsel"), function(el){
+        el.addEventListener("change", function(){ setTransferTipo(el.getAttribute("data-k"), el.value); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".qsel"), function(el){
+        el.addEventListener("change", function(){ setTransferQuien(el.getAttribute("data-k"), el.value); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".taddbtn"), function(el){
+        el.addEventListener("click", function(){ addTransferItem(el.getAttribute("data-k")); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".tdel"), function(el){
+        el.addEventListener("click", function(){ delTransferItem(el.getAttribute("data-k"), parseInt(el.getAttribute("data-i"),10)); });
       });
       if(notaEdit){
         var inp = $("nota-input");
@@ -572,6 +632,71 @@
       .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
   }
 
+  // ----- transferencias: venta / aporte de socio / reembolso de socio -----
+  function cargarTransfer(){
+    fetch(API + "?action=transfer_get", { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ TRANSFER = (j && j.ok && j.transfer) ? j.transfer : {}; renderFlujo(); renderResultado(); renderPlanilla(); renderSocios(); })
+      .catch(function(){});
+  }
+  function guardarTransfer(){
+    fetch(API + "?action=transfer_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ transfer: TRANSFER }) })
+      .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
+  }
+  function refrescarTransfer(){ renderFlujo(); renderResultado(); renderPlanilla(); renderSocios(); if(PROD_RESULT) renderProductos(); }
+  function setTransferTipo(key, tipo){
+    if(!tipo){ delete TRANSFER[key]; }
+    else {
+      var e = TRANSFER[key] || {}; e.tipo = tipo;
+      if(tipo==="venta"){ delete e.quien; if(!e.items) e.items=[]; }
+      else { delete e.items; if(!e.quien) e.quien = "Gonzalo"; }
+      TRANSFER[key]=e;
+    }
+    refrescarTransfer(); guardarTransfer();
+  }
+  function setTransferQuien(key, quien){ var e=TRANSFER[key]; if(!e) return; e.quien=quien; refrescarTransfer(); guardarTransfer(); }
+  function addTransferItem(key){
+    var e=TRANSFER[key]; if(!e){ e={tipo:"venta",items:[]}; TRANSFER[key]=e; }
+    if(e.tipo!=="venta") return;
+    var p=$("ti-prod-"+key), q=$("ti-qty-"+key); if(!p) return;
+    var qty=Math.max(1, parseInt(q&&q.value,10)||1);
+    e.items=e.items||[]; e.items.push({p:p.value, q:qty});
+    refrescarTransfer(); guardarTransfer();
+  }
+  function delTransferItem(key, idx){ var e=TRANSFER[key]; if(!e||!e.items) return; e.items.splice(idx,1); refrescarTransfer(); guardarTransfer(); }
+  function transferCtl(key, x){
+    var e = TRANSFER[key] || {}, tipo = e.tipo || "venta";
+    var sel = '<select class="tsel" data-k="'+esc(key)+'">'
+      + '<option value="venta"'+(tipo==="venta"?" selected":"")+'>🛒 Venta</option>'
+      + '<option value="aporte"'+(tipo==="aporte"?" selected":"")+'>💰 Aporte de socio</option>'
+      + '<option value="reembolso"'+(tipo==="reembolso"?" selected":"")+'>↩️ Reembolso de socio</option>'
+      + '</select>';
+    var sub = "";
+    if(tipo==="aporte" || tipo==="reembolso"){
+      var q = e.quien || "Gonzalo";
+      sub = '<select class="qsel" data-k="'+esc(key)+'">'+PERSONAS.map(function(p){ return '<option'+(q===p?" selected":"")+'>'+p+'</option>'; }).join("")+'</select>';
+    } else {
+      var items = e.items || [];
+      var botellas = items.reduce(function(s,it){ var d=prodDef(it.p); return s + (d?(d.mild+d.hot):0)*it.q; }, 0);
+      var precioU = botellas>0 ? clp(Math.round((x.credito-x.debito)/botellas)) : "—";
+      var lines = items.map(function(it, idx){ return '<span class="tline">'+it.q+'× '+esc(it.p)+'<b class="tdel" data-k="'+esc(key)+'" data-i="'+idx+'">✕</b></span>'; }).join("");
+      var opts = PRODVENTA.map(function(p){ return '<option>'+esc(p.n)+'</option>'; }).join("");
+      var may = MAYORISTA[key];
+      sub = '<span class="mayotog'+(may?" on":"")+'" data-may="'+esc(key)+'">'+(may?"★ Mayorista":"mayorista")+'</span>'
+        + '<div class="tadd"><select id="ti-prod-'+esc(key)+'" class="catsel">'+opts+'</select>'
+        + '<input id="ti-qty-'+esc(key)+'" class="tqty" type="number" min="1" value="1" />'
+        + '<button class="taddbtn" data-k="'+esc(key)+'">+ producto</button></div>'
+        + (lines ? '<div class="tlines">'+lines+'<span class="tbot">'+botellas+' botellas · unit. '+precioU+'</span></div>' : '');
+    }
+    return '<div class="rowctl tctl"><span class="canaltag">💸 Transferencia</span>'+sel+sub+'</div>';
+  }
+
+  // clasificación de un movimiento según TRANSFER / retiros de socio
+  function esTransfer(x){ return cuentaDe(x)==="ventas" && x.unidad!=="Mercado Libre" && x.unidad!=="Mercado Pago"; }
+  function transTipo(x){ var e=TRANSFER[movKey(x)]; return (e&&e.tipo)||"venta"; }
+  function esTransSocio(x){ if(!esTransfer(x)) return false; var t=transTipo(x); return t==="aporte"||t==="reembolso"; } // no es ingreso
+  function esGastoRetiro(x){ return cuentaDe(x)==="gasto_mp" && esRetiro(GASTOCAT[movKey(x)]); }
+
   // ----- RESULTADO (¿cuánto gané?) -----
   function gastosDelPeriodo(){
     if(!REPORTE || !REPORTE.begin) return GASTOS.slice();
@@ -583,6 +708,8 @@
     var g = { ventas:0, envios:0, devol:0, disputa:0, retiro:0, gasto_mp:0 }, com=0;
     (REPORTE.movimientos).forEach(function(x){
       var k=cuentaDe(x); if(!k) return;
+      if(k==="ventas" && esTransSocio(x)) return;      // aporte/reembolso no es ingreso
+      if(k==="gasto_mp" && esGastoRetiro(x)) return;   // retiro de socio no es gasto del negocio
       g[k] += (x.credito - x.debito);
       if(k==="ventas"||k==="envios") com += Math.abs(x.comision||0);
     });
@@ -590,6 +717,7 @@
     var vWeb=0, vML=0, vMay=0, vOtro=0;
     (REPORTE.movimientos).forEach(function(x){
       if(cuentaDe(x)!=="ventas") return;
+      if(esTransSocio(x)) return;                       // aporte/reembolso fuera de ventas
       var net = x.credito - x.debito;
       if(MAYORISTA[movKey(x)]) vMay += net;
       else if(x.unidad==="Mercado Libre") vML += net;
@@ -599,8 +727,8 @@
     var retiros = -g.retiro; // retiro neto sale negativo; lo mostramos como salida (no entra al resultado)
     var ajustes = g.devol + g.disputa;
     var resMP = g.ventas + g.envios + ajustes;
-    var gastosMP = -g.gasto_mp; // gastos pagados con MP (Uber, etc.), en positivo
-    var gastosP = gastosDelPeriodo();
+    var gastosMP = -g.gasto_mp; // gastos pagados con MP (Uber, etc.), en positivo — ya excluye retiros de socio
+    var gastosP = gastosDelPeriodo().filter(function(gx){ return !esRetiro(gx.categoria); });
     var totalGastos = gastosP.reduce(function(s,x){ return s + (Number(x.monto)||0); }, 0);
     var resFinal = resMP - gastosMP - totalGastos;
 
@@ -632,13 +760,14 @@
     var cats = {};
     (REPORTE.movimientos).forEach(function(x){
       if(cuentaDe(x)!=="gasto_mp") return;
+      if(esGastoRetiro(x)) return; // retiro de socio no es gasto del negocio
       if(mesFlujo && String(x.fecha||"").slice(0,7)!==mesFlujo) return;
       var monto = x.debito - x.credito; if(monto<=0) return;
       var c = GASTOCAT[movKey(x)] || "Sin clasificar (MP)";
       cats[c] = (cats[c]||0) + monto;
     });
     var manual = mesFlujo ? (GASTOS||[]).filter(function(g){ return g.fecha && String(g.fecha).slice(0,7)===mesFlujo; }) : gastosDelPeriodo();
-    manual.forEach(function(gx){ var c=(gx.categoria||"Otros"); cats[c]=(cats[c]||0)+(Number(gx.monto)||0); });
+    manual.forEach(function(gx){ if(esRetiro(gx.categoria)) return; var c=(gx.categoria||"Otros"); cats[c]=(cats[c]||0)+(Number(gx.monto)||0); });
     var arr = Object.keys(cats).map(function(k){ return { k:k, v:cats[k] }; }).filter(function(x){ return x.v>0; }).sort(function(a,b){ return b.v-a.v; });
     var totCat = arr.reduce(function(s,x){ return s+x.v; }, 0);
     if(arr.length && totCat>0){
@@ -766,6 +895,7 @@
       if(!x.fecha) return; var d = data[String(x.fecha).slice(0,7)]; if(!d) return;
       var cuenta = cuentaDe(x);
       if(cuenta === "ventas"){
+        if(esTransSocio(x)) return;                 // aporte/reembolso de socio no es ingreso
         var com = Math.abs(x.comision||0);
         var canal = MAYORISTA[movKey(x)] ? "may" : (x.unidad==="Mercado Libre" ? "ml" : (x.unidad==="Mercado Pago" ? "web" : "otro"));
         d[canal] += (x.credito - x.debito) + com;   // bruto = neto + comisión (cuadra exacto con el resultado)
@@ -777,12 +907,13 @@
       } else if(cuenta === "devol" || cuenta === "disputa"){
         d.devol += -(x.credito - x.debito);   // ajuste: egreso negativo cuando recuperas plata
       } else if(cuenta === "gasto_mp"){
+        if(esGastoRetiro(x)) return;                // retiro de socio no es gasto del negocio
         var monto = x.debito - x.credito;
         if(monto > 0){ var c = GASTOCAT[movKey(x)] || "Sin clasificar (MP)"; if(c === "Sin clasificar (MP)") d.sinclas += monto; else d.cats[c] = (d.cats[c]||0) + monto; }
       }
     });
-    // gastos manuales fuera de MP, por mes
-    GASTOS.forEach(function(g){ if(!g.fecha) return; var d = data[String(g.fecha).slice(0,7)]; if(!d) return; var c = g.categoria || "Otros"; d.cats[c] = (d.cats[c]||0) + (Number(g.monto)||0); });
+    // gastos manuales fuera de MP, por mes (excluye retiros de socio)
+    GASTOS.forEach(function(g){ if(!g.fecha || esRetiro(g.categoria)) return; var d = data[String(g.fecha).slice(0,7)]; if(!d) return; var c = g.categoria || "Otros"; d.cats[c] = (d.cats[c]||0) + (Number(g.monto)||0); });
     // derivados por mes + saldo acumulado
     var per = {}, acum = 0;
     meses.forEach(function(k){
@@ -832,7 +963,42 @@
     box.innerHTML = html;
   }
 
-  function renderAll(){ renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderPlanilla(); renderGastos(); resetProductos(); }
+  function renderAll(){ renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderPlanilla(); renderGastos(); renderSocios(); resetProductos(); }
+
+  // ===== SOCIOS (cuenta corriente) =====
+  function renderSocios(){
+    var box=$("sociosBox"); if(!box) return;
+    if(!REPORTE || !REPORTE.movimientos){ box.innerHTML='<div class="note">Pulsa “Sincronizar” para ver las cuentas de los socios.</div>'; return; }
+    var S={}; PERSONAS.forEach(function(p){ S[p]={aporte:0, reembolso:0, retiro:0}; });
+    REPORTE.movimientos.forEach(function(x){
+      if(esTransfer(x)){
+        var e=TRANSFER[movKey(x)];
+        if(e && S[e.quien]){ var m=x.credito-x.debito;
+          if(e.tipo==="aporte") S[e.quien].aporte+=m;
+          else if(e.tipo==="reembolso") S[e.quien].reembolso+=m;
+        }
+      }
+      if(cuentaDe(x)==="gasto_mp"){
+        var cat=GASTOCAT[movKey(x)];
+        if(esRetiro(cat)){ var p=quienDe(cat); var mt=x.debito-x.credito; if(S[p] && mt>0) S[p].retiro+=mt; }
+      }
+    });
+    (GASTOS||[]).forEach(function(gx){ if(esRetiro(gx.categoria)){ var p=quienDe(gx.categoria); if(S[p]) S[p].retiro+=(Number(gx.monto)||0); } });
+    var h='<div class="socios">';
+    PERSONAS.forEach(function(p){
+      var s=S[p], deuda=s.retiro-s.reembolso;
+      var cls = deuda>1 ? "debe" : "afavor";
+      var txt = deuda>1 ? (esc(p)+" le debe a GOCE") : (Math.abs(deuda)<1 ? "Al día ✓" : "GOCE le debe a "+esc(p));
+      h += '<div class="socio"><h3>'+esc(p)+'</h3>'
+        + '<div class="srw"><span class="lab">💰 Aportes (capital)</span><span class="num" style="color:var(--ok)">'+clp(s.aporte)+'</span></div>'
+        + '<div class="srw"><span class="lab">🏃 Retiros / gastos personales</span><span class="num" style="color:var(--err)">'+(s.retiro?("-"+clp(s.retiro)):"$0")+'</span></div>'
+        + '<div class="srw"><span class="lab">↩️ Reembolsos</span><span class="num" style="color:var(--ok)">'+clp(s.reembolso)+'</span></div>'
+        + '<div class="saldo '+cls+'"><div class="big">'+clp(Math.abs(deuda))+'</div><div class="cap">'+txt+'<br><small>(retiros − reembolsos)</small></div></div>'
+        + '</div>';
+    });
+    h += '</div>';
+    box.innerHTML=h;
+  }
 
   // ===== PRODUCTOS / BOTELLAS VENDIDAS =====
   var PROD_RESULT = null; // cache de la última corrida
@@ -873,7 +1039,7 @@
     var ventas=REPORTE.movimientos.filter(function(x){ return cuentaDe(x)==="ventas" && x.source; });
     var ids=Array.from(new Set(ventas.map(function(x){ return x.source; })));
     var montoDe={}; ventas.forEach(function(x){ montoDe[x.source]=(montoDe[x.source]||0)+(x.credito-x.debito); });
-    var prod={}, hot=0, mild=0, totBot=0, conItems=0, sinItems=[], errores=0, hechos=0;
+    var apiProd={}, apiHot=0, apiMild=0, apiBot=0, conItems=0, sinList=[], ingresoConItems=0, errores=0, hechos=0;
     function paint(){ $("prod-status").textContent="Mirando ventas… "+hechos+"/"+ids.length; }
     paint();
     async function one(id){
@@ -882,15 +1048,15 @@
         var j=await r.json();
         if(!j.ok){ errores++; return; }
         var its=j.items||[];
-        if(!its.length){ sinItems.push(id); return; }
-        conItems++;
+        if(!its.length){ sinList.push({ key:"s"+id, monto:(montoDe[id]||0) }); return; }
+        conItems++; ingresoConItems += (montoDe[id]||0);
         its.forEach(function(it){
           var title=(it.title||"?").trim();
           var q=parseInt(it.quantity||"1",10)||1;
           var b=bottlesOf(title), botol=(b.total||1)*q;
-          prod[title]=prod[title]||{veces:0,bot:0};
-          prod[title].veces+=q; prod[title].bot+=botol;
-          hot+=b.hot*q; mild+=b.mild*q; totBot+=botol;
+          apiProd[title]=apiProd[title]||{veces:0,bot:0};
+          apiProd[title].veces+=q; apiProd[title].bot+=botol;
+          apiHot+=b.hot*q; apiMild+=b.mild*q; apiBot+=botol;
         });
       }catch(e){ errores++; }
       finally{ hechos++; if(hechos%8===0) paint(); }
@@ -898,26 +1064,43 @@
     var i=0;
     async function worker(){ while(i<ids.length){ await one(ids[i++]); } }
     await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
-    // estimación de transferencias sin detalle: monto ÷ precio promedio por botella
-    var ingresoConItems=0; ids.forEach(function(id){ if(sinItems.indexOf(id)===-1) ingresoConItems+=(montoDe[id]||0); });
-    var avg=totBot>0 ? ingresoConItems/totBot : 0;
-    var sinMonto=0; sinItems.forEach(function(id){ sinMonto+=(montoDe[id]||0); });
-    var botEst=avg>0 ? Math.round(sinMonto/avg) : 0;
-    PROD_RESULT={ _rep:REPORTE, prod:prod, hot:hot, mild:mild, totBot:totBot, conItems:conItems,
-      sinCount:sinItems.length, sinMonto:sinMonto, botEst:botEst, avg:avg, totalVentas:ids.length, errores:errores };
+    var avg = apiBot>0 ? ingresoConItems/apiBot : 0;
+    PROD_RESULT={ _rep:REPORTE, apiProd:apiProd, apiHot:apiHot, apiMild:apiMild, apiBot:apiBot,
+      conItems:conItems, sinList:sinList, avg:avg, totalVentas:ids.length, errores:errores };
     $("prod-status").textContent=""; btn.disabled=false; btn.textContent="🔄 Recalcular";
     renderProductos();
   }
   function renderProductos(){
     var box=$("productosBox"); if(!box) return;
     var R=PROD_RESULT; if(!R){ box.innerHTML=""; return; }
-    var arr=Object.keys(R.prod).map(function(k){ return {t:k, veces:R.prod[k].veces, bot:R.prod[k].bot}; }).sort(function(a,b){ return b.bot-a.bot; });
-    var totalConEst=R.totBot+R.botEst;
+    // base: lo contado por el detalle de MP/ML
+    var prod={}; for(var k in R.apiProd){ prod[k]={veces:R.apiProd[k].veces, bot:R.apiProd[k].bot}; }
+    var hot=R.apiHot, mild=R.apiMild, totBot=R.apiBot;
+    // merge en vivo de las transferencias clasificadas
+    var estMonto=0, estBot=0, estCount=0, socMonto=0, socCount=0, ventaTfCount=0;
+    (R.sinList||[]).forEach(function(s){
+      var e=TRANSFER[s.key], tipo=(e&&e.tipo)||"venta";
+      if(tipo==="aporte" || tipo==="reembolso"){ socMonto+=s.monto; socCount++; return; } // van a Socios, no son venta
+      if(tipo==="venta" && e && e.items && e.items.length){
+        ventaTfCount++;
+        e.items.forEach(function(it){
+          var d=prodDef(it.p); if(!d) return; var q=it.q||1, bt=(d.mild+d.hot)*q;
+          prod[it.p]=prod[it.p]||{veces:0,bot:0}; prod[it.p].veces+=q; prod[it.p].bot+=bt;
+          mild+=d.mild*q; hot+=d.hot*q; totBot+=bt;
+        });
+      } else { // sin clasificar (o venta sin productos) → estimación
+        estMonto+=s.monto; estCount++;
+      }
+    });
+    var botEst = R.avg>0 ? Math.round(estMonto/R.avg) : 0;
+    estBot=botEst;
+    var arr=Object.keys(prod).map(function(k){ return {t:k, veces:prod[k].veces, bot:prod[k].bot}; }).sort(function(a,b){ return b.bot-a.bot; });
+    var totalConEst=totBot+estBot;
     var h='<div class="prodkpis">'
-      + '<div class="prodkpi"><div class="k">Botellas vendidas (contadas)</div><div class="v">'+R.totBot+'</div><div class="s">de '+R.conItems+' ventas con detalle</div></div>'
-      + '<div class="prodkpi"><div class="k">Total con estimación</div><div class="v">≈ '+totalConEst+'</div><div class="s">+'+R.botEst+' estimadas de transferencias</div></div>'
+      + '<div class="prodkpi"><div class="k">Botellas vendidas (contadas)</div><div class="v">'+totBot+'</div><div class="s">'+(R.conItems+ventaTfCount)+' ventas con detalle</div></div>'
+      + '<div class="prodkpi"><div class="k">Total con estimación</div><div class="v">≈ '+totalConEst+'</div><div class="s">+'+estBot+' estimadas de transferencias</div></div>'
       + '</div>';
-    var sm=R.mild, sh=R.hot, st=sm+sh;
+    var sm=mild, sh=hot, st=sm+sh;
     if(st>0){ var pm=Math.round(sm/st*100), ph=100-pm;
       h += '<div class="sabor"><h3>Por sabor</h3>'
         + '<div class="sbar"><span style="width:'+pm+'%;background:#d9a400"></span><span style="width:'+ph+'%;background:#c0392b"></span></div>'
@@ -925,13 +1108,16 @@
         + '<div class="srow"><span class="d" style="background:#c0392b"></span><span class="n">Extra Hot</span><span class="q">'+sh+' ('+ph+'%)</span></div>'
         + '</div>';
     }
-    h += '<div class="tablewrap"><div class="thead"><h3>Productos vendidos</h3><span class="mini">'+R.conItems+' con detalle · '+R.totalVentas+' ventas</span></div>'
+    h += '<div class="tablewrap"><div class="thead"><h3>Productos vendidos</h3><span class="mini">'+R.totalVentas+' ventas</span></div>'
       + '<div class="scroll"><table><thead><tr><th>Producto</th><th class="r">Veces</th><th class="r">Botellas</th></tr></thead><tbody>';
     arr.forEach(function(x){ h += '<tr><td class="mini">'+esc(x.t)+'</td><td class="r">'+x.veces+'</td><td class="r"><b>'+x.bot+'</b></td></tr>'; });
     h += '</tbody></table></div></div>';
-    if(R.sinCount>0){
-      h += '<div class="note" style="margin-top:14px">💸 <b>'+R.sinCount+' ventas por transferencia</b> sin detalle de producto ('+clp(R.sinMonto)+'). '
-        + 'Estimadas en <b>≈ '+R.botEst+' botellas</b> (precio promedio ≈ '+clp(Math.round(R.avg))+'/botella). Para el número exacto habría que anotarlas a mano.</div>';
+    if(estCount>0){
+      h += '<div class="note" style="margin-top:14px">💸 <b>'+estCount+' transferencias sin clasificar</b> ('+clp(estMonto)+') estimadas en <b>≈ '+estBot+' botellas</b> '
+        + '(≈ '+clp(Math.round(R.avg))+'/botella). Clasifícalas en <b>Flujo de caja</b> (Venta con producto, o Aporte/Reembolso de socio) para afinar el número.</div>';
+    }
+    if(socCount>0){
+      h += '<div class="note" style="margin-top:8px">↔️ '+socCount+' transferencias ('+clp(socMonto)+') marcadas como <b>aporte/reembolso de socio</b> — no cuentan como venta, van a la pestaña <b>Socios</b>.</div>';
     }
     if(R.errores>0){ h += '<div class="note" style="margin-top:8px">⚠️ '+R.errores+' ventas no se pudieron leer.</div>'; }
     box.innerHTML=h;
@@ -991,7 +1177,8 @@
 
   // ----- gastos: form -----
   function initGastosForm(){
-    $("g-cat").innerHTML = CATS.map(function(c){ return '<option>'+c+'</option>'; }).join("");
+    $("g-cat").innerHTML = CATS.map(function(c){ return '<option>'+c+'</option>'; }).join("")
+      + '<option disabled>──────</option>' + CATRETIRO.map(function(c){ return '<option>'+c+'</option>'; }).join("");
     $("g-por").innerHTML = '<option value="">¿Quién? —</option>' + PERSONAS.map(function(p){ return '<option>'+p+'</option>'; }).join("");
     var d = new Date(); $("g-fecha").value = d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
   }

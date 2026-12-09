@@ -415,6 +415,51 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- clasificación de transferencias sin detalle: mapa { clave: {tipo, quien, items:[{p,q}]} } (config admin_transfer) ---
+  if (action === "transfer_get") {
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: true, transfer: {} }); return; }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?clave=eq.admin_transfer&select=valor", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(8000) });
+      const rows = await r.json();
+      let tf = {};
+      if (Array.isArray(rows) && rows[0] && rows[0].valor) { try { tf = JSON.parse(rows[0].valor) || {}; } catch (e) {} }
+      res.status(200).json({ ok: true, transfer: (tf && typeof tf === "object") ? tf : {} });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+  if (action === "transfer_save") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(500).json({ ok: false, error: "sin-supabase" }); return; }
+    const src = (body && body.transfer && typeof body.transfer === "object") ? body.transfer : {};
+    const limpio = {};
+    let n = 0;
+    for (const k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      if (n++ >= 3000) break;
+      const o = src[k] || {};
+      const tipo = String(o.tipo || "").slice(0, 12);
+      if (tipo !== "venta" && tipo !== "aporte" && tipo !== "reembolso") continue;
+      const ent = { tipo: tipo };
+      if (tipo === "aporte" || tipo === "reembolso") ent.quien = String(o.quien || "").slice(0, 24);
+      if (tipo === "venta" && Array.isArray(o.items)) {
+        ent.items = o.items.slice(0, 20).map(function (it) { return { p: String((it && it.p) || "").slice(0, 60), q: Math.max(1, Math.min(9999, parseInt((it && it.q) || 1, 10) || 1)) }; }).filter(function (it) { return it.p; });
+      }
+      limpio[String(k).slice(0, 80)] = ent;
+    }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?on_conflict=clave", {
+        method: "POST",
+        headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify([{ clave: "admin_transfer", valor: JSON.stringify(limpio) }]),
+        signal: AbortSignal.timeout(8000)
+      });
+      res.status(200).json({ ok: r.status < 300, status: r.status });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   // --- detalle de un pago (items/cantidad) para la pestaña "Productos" del panel ---
   //     Solo devuelve status, descripción e items (sin datos del comprador). Token-gated.
   if (action === "pay_detail") {
