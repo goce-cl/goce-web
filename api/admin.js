@@ -193,9 +193,10 @@ module.exports = async (req, res) => {
       const lr = await fetch("https://api.mercadopago.com/v1/account/release_report/list", { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(15000) });
       const list = await lr.json();
       if (!Array.isArray(list) || !list.length) { res.status(200).json({ ok: true, pending: true, movimientos: [] }); return; }
-      const ready = list.filter(x => x && x.status === "processed" && x.file_name);
+      const READY = { enabled: 1, processed: 1, completed: 1 };
+      const ready = list.filter(x => x && READY[x.status] && x.file_name);
       if (!ready.length) { res.status(200).json({ ok: true, pending: true, movimientos: [] }); return; }
-      ready.sort((a, b) => new Date(b.generation_date || b.last_modified || 0) - new Date(a.generation_date || a.last_modified || 0));
+      ready.sort((a, b) => new Date(b.date_created || b.generation_date || b.last_modified || 0) - new Date(a.date_created || a.generation_date || a.last_modified || 0));
       const rep = ready[0];
       const dr = await fetch("https://api.mercadopago.com/v1/account/release_report/" + encodeURIComponent(rep.file_name), { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(25000) });
       const csv = await dr.text();
