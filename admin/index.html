@@ -154,7 +154,21 @@
   .saldo .setrow input{width:160px}
 
   @media(max-width:640px){ .gform{grid-template-columns:1fr 1fr} .gform .gadd{grid-column:1/-1} }
-  @media(max-width:520px){ .content{padding:14px} .kpi .v{font-size:20px} .topbar{padding:12px 16px} }
+  @media(max-width:520px){
+    .content{padding:14px} .kpi .v{font-size:20px} .topbar{padding:12px 16px}
+    /* tabla de movimientos apilada (sin scroll lateral) */
+    .scroll{overflow-x:visible}
+    .mtab{min-width:0}
+    .mtab thead{display:none}
+    .mtab, .mtab tbody, .mtab tr, .mtab td{display:block}
+    .mtab tr{padding:12px 16px;border-bottom:1px solid var(--line-soft)}
+    .mtab tbody tr:last-child{border-bottom:0}
+    .mtab td{border:0;padding:1px 0;white-space:normal;text-align:left}
+    .mtab td.z{display:none}
+    .mtab td:nth-child(1){display:inline-block;color:var(--dim);font-weight:600;font-size:12px}
+    .mtab td:nth-child(2){display:inline-block;margin-left:10px}
+    .mtab td.amt{font-size:16px;font-weight:800;margin-top:4px}
+  }
 </style>
 </head>
 <body>
@@ -216,7 +230,7 @@
       <div class="tablewrap" id="tablewrap" style="display:none">
         <div class="thead"><h3>Movimientos</h3><span class="mini" id="count"></span></div>
         <div class="scroll">
-          <table>
+          <table class="mtab">
             <thead><tr><th>Fecha</th><th>Cuenta</th><th>Detalle</th><th class="r">Entra</th><th class="r">Sale</th></tr></thead>
             <tbody id="rows"></tbody>
           </table>
@@ -361,8 +375,8 @@
         return '<tr><td>'+fecha(x.fecha)+'</td>'
           + '<td><span class="pill" style="color:'+b.color+'">'+b.label+'</span></td>'
           + '<td class="mini"><div>'+esc(detalle)+'</div>'+notaHtml+'</td>'
-          + '<td class="r" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
-          + '<td class="r" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td></tr>';
+          + '<td class="r '+(x.credito?"amt":"z")+'" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
+          + '<td class="r '+(x.debito?"amt":"z")+'" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td></tr>';
       }).join("") : '<tr><td colspan="5" class="mini" style="padding:18px;text-align:center">Sin resultados para este filtro o búsqueda.</td></tr>';
       $("count").textContent = (filtro==="todos" && !q) ? (counted.length + " movimientos") : (vista.length + " de " + counted.length);
       Array.prototype.forEach.call(document.querySelectorAll(".notaopen"), function(el){
