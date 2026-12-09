@@ -76,8 +76,6 @@
   .kpi.in .v{color:var(--ok)} .kpi.out .v{color:var(--err)}
   .kpi.ret .v{color:var(--accent)} .kpi.net .v{color:var(--txt)}
   .kpi.net.pos .v{color:var(--ok)} .kpi.net.neg .v{color:var(--err)}
-  .kpi .kc{font-size:11px;margin-top:6px;font-weight:700}
-  .kpi .kc.up{color:var(--ok)} .kpi .kc.down{color:var(--err)} .kpi .kc.flat{color:var(--dim)}
 
   /* mini-gráfico de evolución */
   .grafico{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow);display:none}
@@ -327,25 +325,13 @@
     var ent=0, sal=0, ret=0;
     counted.forEach(function(x){ ent+=x.credito; sal+=x.debito; if(cuentaDe(x)==="retiro") ret+=x.debito; });
     var neto = ent - sal;
-    // comparación: mitad reciente vs mitad anterior del período
-    var mid = REPORTE.begin ? (new Date(REPORTE.begin).getTime() + new Date(REPORTE.end).getTime())/2 : 0;
-    var R = {ent:0,sal:0,ret:0}, P = {ent:0,sal:0,ret:0};
-    if(mid){ counted.forEach(function(x){ var o = (new Date(x.fecha).getTime()>=mid)?R:P; o.ent+=x.credito; o.sal+=x.debito; if(cuentaDe(x)==="retiro") o.ret+=x.debito; }); }
-    R.net=R.ent-R.sal; P.net=P.ent-P.sal;
-    function cmp(now, prev, goodUp, neutral){
-      if(!mid || !prev) return "";
-      var p = Math.round((now-prev)/Math.abs(prev)*100);
-      var arrow = p>=0 ? "▲" : "▼";
-      var cls = neutral ? "flat" : ((goodUp ? (p>=0) : (p<0)) ? "up" : "down");
-      return '<div class="kc '+cls+'">'+arrow+' '+Math.abs(p)+'% vs. mitad anterior</div>';
-    }
     var cards = [
-      { k:"Entradas", v:clp(ent), cls:"in", d:"Todo lo que entró a tu cuenta de Mercado Pago.", c:cmp(R.ent,P.ent,true,false) },
-      { k:"Salidas", v:clp(sal), cls:"out", d:"Todo lo que salió (incluye los retiros al banco).", c:cmp(R.sal,P.sal,false,false) },
-      { k:"Retiros al banco", v:clp(ret), cls:"ret", d:"Plata que pasaste de MP a tu banco. Es tuya, no es un gasto.", c:cmp(R.ret,P.ret,false,true) },
-      { k:"Flujo neto", v:clp(neto), cls:"net "+(neto>=0?"pos":"neg"), d:"Entradas − salidas: lo que quedó moviéndose en la cuenta.", c:cmp(R.net,P.net,true,false) }
+      { k:"Entradas", v:clp(ent), cls:"in", d:"Todo lo que entró a tu cuenta de Mercado Pago." },
+      { k:"Salidas", v:clp(sal), cls:"out", d:"Todo lo que salió (incluye los retiros al banco)." },
+      { k:"Retiros al banco", v:clp(ret), cls:"ret", d:"Plata que pasaste de MP a tu banco. Es tuya, no es un gasto." },
+      { k:"Flujo neto", v:clp(neto), cls:"net "+(neto>=0?"pos":"neg"), d:"Entradas − salidas: lo que quedó moviéndose en la cuenta." }
     ];
-    $("cards").innerHTML = cards.map(function(c){ return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div><div class="kd">'+c.d+'</div>'+(c.c||"")+'</div>'; }).join("");
+    $("cards").innerHTML = cards.map(function(c){ return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div><div class="kd">'+c.d+'</div></div>'; }).join("");
     if(!counted.length){ $("tablewrap").style.display="none"; $("movbar").style.display="none"; }
     else {
       $("movbar").style.display="flex";
