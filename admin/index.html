@@ -240,6 +240,16 @@
     disputa: { label:"Disputa",         color:"#c9b5e8" }
   };
   function cuentaDe(x){ return MAP[x.desc] || null; }
+  // Nombres en español claro para el "Detalle" (canal MP o medio de pago)
+  var CANALES = { "Checkout Pro":"Tienda web", "Checkouts":"Checkout MP", "Link":"Link de pago" };
+  var MEDIOS = { available_money:"Saldo MP", account_money:"Saldo MP", visa:"Visa crédito", master:"Mastercard crédito",
+    amex:"Amex crédito", debvisa:"Visa débito", debmaster:"Mastercard débito", debamex:"Amex débito",
+    tef:"Transferencia", fintoc:"Transferencia (Fintoc)", consumer_credits:"Mercado Crédito (cuotas)", pix:"Pix" };
+  function detalleLabel(x){
+    if(x.subunidad) return CANALES[x.subunidad] || x.subunidad;
+    if(x.metodo) return MEDIOS[x.metodo] || x.metodo;
+    return "—";
+  }
   function clp(n){ n=Math.round(n||0); return (n<0?"-$":"$") + Math.abs(n).toLocaleString("es-CL"); }
   function fecha(s){ try{ var d=new Date(s); return ("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear(); }catch(e){ return (s||"").slice(0,10); } }
   function estado(txt, spin){ $("estado").innerHTML = (spin?'<span class="spin"></span>':"") + (txt||""); }
@@ -263,7 +273,7 @@
     else {
       $("tablewrap").style.display="";
       $("rows").innerHTML = counted.map(function(x){
-        var c = CUENTAS[cuentaDe(x)]; var detalle = x.subunidad || x.metodo || "—";
+        var c = CUENTAS[cuentaDe(x)]; var detalle = detalleLabel(x);
         return '<tr><td>'+fecha(x.fecha)+'</td>'
           + '<td><span class="pill" style="color:'+c.color+'">'+c.label+'</span></td>'
           + '<td class="mini">'+detalle+'</td>'
