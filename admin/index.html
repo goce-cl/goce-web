@@ -233,13 +233,22 @@
   // ----- Plan de cuentas (solo movimientos reales; se excluyen los reserve_for_*) -----
   var MAP = { payment:"ventas", shipping:"envios", refund:"devol", payout:"retiro", mediation:"disputa" };
   var CUENTAS = {
-    ventas:  { label:"Ventas",          color:"#8fe3a8" },
-    envios:  { label:"Envíos",          color:"#7fd1e3" },
-    devol:   { label:"Devolución",      color:"#ff7b7b" },
-    retiro:  { label:"Retiro al banco", color:"#F2AA8A" },
-    disputa: { label:"Disputa",         color:"#c9b5e8" }
+    ventas:   { label:"Ventas",          color:"#8fe3a8" },
+    envios:   { label:"Envíos",          color:"#7fd1e3" },
+    devol:    { label:"Devolución",      color:"#ff7b7b" },
+    retiro:   { label:"Retiro al banco", color:"#F2AA8A" },
+    disputa:  { label:"Disputa",         color:"#c9b5e8" },
+    gasto_mp: { label:"Gasto",           color:"#f2c14e" }
   };
-  function cuentaDe(x){ return MAP[x.desc] || null; }
+  // cuenta para los TOTALES: un gasto pagado con MP es su propia cuenta (no es venta)
+  function cuentaDe(x){ if(x.tipo==="gasto_mp") return "gasto_mp"; return MAP[x.desc] || null; }
+  // etiqueta para la PÍLDORA del movimiento (puede diferir de la cuenta: venta devuelta sigue en "ventas")
+  function badgeDe(x){
+    if(x.tipo==="gasto_mp") return { label:"Gasto", color:"#f2c14e" };
+    if(x.tipo==="venta_devuelta") return { label:"Venta devuelta", color:"#ff7b7b" };
+    var c = CUENTAS[cuentaDe(x)];
+    return c ? { label:c.label, color:c.color } : { label:"—", color:"#999" };
+  }
   // Nombres en español claro para el "Detalle" (canal MP o medio de pago)
   var CANALES = { "Checkout Pro":"Tienda web", "Checkouts":"Checkout MP", "Link":"Link de pago" };
   var MEDIOS = { available_money:"Saldo MP", account_money:"Saldo MP", visa:"Visa crédito", master:"Mastercard crédito",
@@ -273,9 +282,9 @@
     else {
       $("tablewrap").style.display="";
       $("rows").innerHTML = counted.map(function(x){
-        var c = CUENTAS[cuentaDe(x)]; var detalle = detalleLabel(x);
+        var b = badgeDe(x); var detalle = (x.tipo==="gasto_mp" && x.gastoNombre) ? x.gastoNombre : detalleLabel(x);
         return '<tr><td>'+fecha(x.fecha)+'</td>'
-          + '<td><span class="pill" style="color:'+c.color+'">'+c.label+'</span></td>'
+          + '<td><span class="pill" style="color:'+b.color+'">'+b.label+'</span></td>'
           + '<td class="mini">'+detalle+'</td>'
           + '<td class="r" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
           + '<td class="r" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td></tr>';
@@ -292,7 +301,7 @@
   }
   function renderResultado(){
     if(!REPORTE || !REPORTE.movimientos){ $("pnlBox").innerHTML = '<div class="note">Pulsa “Sincronizar” para calcular tu resultado.</div>'; return; }
-    var g = { ventas:0, envios:0, devol:0, disputa:0, retiro:0 }, com=0;
+    var g = { ventas:0, envios:0, devol:0, disputa:0, retiro:0, gasto_mp:0 }, com=0;
     (REPORTE.movimientos).forEach(function(x){
       var k=cuentaDe(x); if(!k) return;
       g[k] += (x.credito - x.debito);
@@ -301,9 +310,10 @@
     var retiros = -g.retiro; // retiro neto sale negativo; lo mostramos como salida (no entra al resultado)
     var ajustes = g.devol + g.disputa;
     var resMP = g.ventas + g.envios + ajustes;
+    var gastosMP = -g.gasto_mp; // gastos pagados con MP (Uber, etc.), en positivo
     var gastosP = gastosDelPeriodo();
     var totalGastos = gastosP.reduce(function(s,x){ return s + (Number(x.monto)||0); }, 0);
-    var resFinal = resMP - totalGastos;
+    var resFinal = resMP - gastosMP - totalGastos;
 
     function row(lab,val,cls,sub){ return '<div class="row'+(sub?" sub":"")+'"><span class="lab">'+lab+'</span><span class="val '+(cls||"")+'">'+val+'</span></div>'; }
     var html = '<div class="pnl">';
@@ -311,6 +321,7 @@
     html += row("Ventas (neto)", clp(g.ventas), "", true);
     if(Math.round(g.envios)!==0) html += row("Envíos", clp(g.envios), "", true);
     if(Math.round(ajustes)!==0) html += row("Devoluciones y disputas", clp(ajustes), "", true);
+    html += row("− Gastos pagados con MP", (gastosMP?("-"+clp(gastosMP)):"$0"), gastosMP?"neg":"");
     html += row("− Gastos fuera de MP", (totalGastos?("-"+clp(totalGastos)):"$0"), totalGastos?"neg":"");
     html += '<div class="row big"><span class="lab">RESULTADO</span><span class="val '+(resFinal>=0?"pos":"neg")+'">'+clp(resFinal)+'</span></div>';
     html += '</div>';

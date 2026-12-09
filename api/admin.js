@@ -207,6 +207,23 @@ module.exports = async (req, res) => {
       const csv = await dr.text();
       if (req.query && req.query.raw) { res.status(200).json({ ok: true, muestra: csv.slice(0, 900) }); return; }
       const movimientos = parseReleaseCSV(csv);
+      // Enriquecer las SALIDAS tipo "payment" con el detalle en vivo (/v1/payments/{source})
+      // para separar GASTOS (GOCE paga, no es el collector) de VENTAS DEVUELTAS (GOCE cobró).
+      const GOCE_ID = "3676522769";
+      const salidas = movimientos.filter(function (x) { return x.desc === "payment" && x.debito > 0 && x.source; }).slice(0, 150);
+      await Promise.all(salidas.map(async function (x) {
+        try {
+          const r = await fetch("https://api.mercadopago.com/v1/payments/" + encodeURIComponent(x.source), { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(6000) });
+          if (r.status !== 200) return;
+          const p = await r.json();
+          if (String(p.collector_id) === GOCE_ID) {
+            x.tipo = "venta_devuelta";
+          } else {
+            x.tipo = "gasto_mp";
+            x.gastoNombre = String(p.description || p.statement_descriptor || "Pago con Mercado Pago").replace(/\s+/g, " ").trim().slice(0, 60);
+          }
+        } catch (e) { /* si falla, el front lo trata como venta devuelta */ }
+      }));
       res.status(200).json({ ok: true, pending: false, file: rep.file_name, begin: rep.begin_date, end: rep.end_date, creado: rep.date_created || rep.generation_date || null, total: movimientos.length, movimientos: movimientos });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
@@ -280,34 +297,6 @@ module.exports = async (req, res) => {
         signal: AbortSignal.timeout(8000)
       });
       res.status(200).json({ ok: r.status < 300, status: r.status });
-    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
-    return;
-  }
-
-  // --- cf_lookup: SONDEO temporal, ver qué campo distingue gasto vs venta/devolución ---
-  if (action === "cf_lookup") {
-    const MP = process.env.MP_ACCESS_TOKEN || "";
-    if (!MP) { res.status(500).json({ ok: false, error: "sin-token-mp" }); return; }
-    const id = String((req.query && req.query.id) || "").replace(/[^0-9A-Za-z]/g, "");
-    const H = { Authorization: "Bearer " + MP };
-    try {
-      const r = await fetch("https://api.mercadopago.com/v1/payments/" + id, { headers: H, signal: AbortSignal.timeout(8000) });
-      const p = await r.json();
-      const resumen = {
-        status: r.status,
-        operation_type: p.operation_type,
-        description: p.description,
-        statement: p.statement_descriptor,
-        money_release: p.money_release_status,
-        transaction_amount: p.transaction_amount,
-        collector_id: p.collector_id,
-        payer_id: p.payer && p.payer.id,
-        payer_email: p.payer && p.payer.email,
-        pay_status: p.status,
-        soy_collector: String(p.collector_id) === "3676522769",
-        pointofinteraction: p.point_of_interaction && p.point_of_interaction.type
-      };
-      res.status(200).json({ ok: true, id: id, resumen: resumen });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }
