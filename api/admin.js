@@ -50,6 +50,35 @@ function bearer(req) {
   return (req.query && req.query.t) || "";
 }
 
+function num(x) { const n = parseFloat(String(x == null ? "" : x).replace(",", ".")); return isNaN(n) ? 0 : n; }
+
+// Parsea el CSV del Reporte de Liberaciones de Mercado Pago (libro completo: ventas, comisiones,
+// reembolsos, contracargos, retiros/withdrawal, saldo inicial). Mapea por encabezado (robusto al orden).
+function parseReleaseCSV(text) {
+  const lines = String(text || "").split(/\r?\n/).filter(l => l.trim().length);
+  if (lines.length < 2) return [];
+  const head = lines[0].split(",").map(h => h.trim().toUpperCase());
+  const ix = {}; head.forEach((h, i) => { ix[h] = i; });
+  const g = (c, k) => (ix[k] != null ? c[ix[k]] : "");
+  const out = [];
+  for (let k = 1; k < lines.length; k++) {
+    const c = lines[k].split(",");
+    out.push({
+      fecha: (g(c, "DATE") || "").trim(),
+      referencia: (g(c, "EXTERNAL_REFERENCE") || "").trim(),
+      source: (g(c, "SOURCE_ID") || "").trim(),
+      tipo: (g(c, "RECORD_TYPE") || "").trim(),         // initial_available_balance | release
+      desc: (g(c, "DESCRIPTION") || "").trim(),          // payment | withdrawal | refund | dispute...
+      credito: num(g(c, "NET_CREDIT_AMOUNT")),           // entra a la cuenta
+      debito: num(g(c, "NET_DEBIT_AMOUNT")),             // sale de la cuenta
+      bruto: num(g(c, "GROSS_AMOUNT")),
+      comision: num(g(c, "MP_FEE_AMOUNT")),
+      metodo: (g(c, "PAYMENT_METHOD") || "").trim()
+    });
+  }
+  return out;
+}
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const action = (req.query && req.query.action) || "";
@@ -116,6 +145,59 @@ module.exports = async (req, res) => {
     } catch (e) {
       res.status(200).json({ ok: false, error: String(e.message || e) });
     }
+    return;
+  }
+
+  // --- cf_generate: pide a MP generar el Reporte de Liberaciones (asíncrono) ---
+  if (action === "cf_generate") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const MP = process.env.MP_ACCESS_TOKEN || "";
+    if (!MP) { res.status(500).json({ ok: false, error: "sin-token-mp" }); return; }
+    const dias = Math.min(366, Math.max(1, parseInt(body.dias || "90", 10) || 90));
+    const end = new Date();
+    const begin = new Date(Date.now() - dias * 86400000);
+    try {
+      const r = await fetch("https://api.mercadopago.com/v1/account/release_report", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + MP, "Content-Type": "application/json" },
+        body: JSON.stringify({ begin_date: begin.toISOString(), end_date: end.toISOString() }),
+        signal: AbortSignal.timeout(20000)
+      });
+      const txt = await r.text();
+      res.status(200).json({ ok: r.status < 300, status: r.status, dias: dias, begin: begin.toISOString(), end: end.toISOString(), resp: txt.slice(0, 400) });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
+  // --- cf_list: diagnóstico, estructura cruda de la lista de reportes ---
+  if (action === "cf_list") {
+    const MP = process.env.MP_ACCESS_TOKEN || "";
+    if (!MP) { res.status(500).json({ ok: false, error: "sin-token-mp" }); return; }
+    try {
+      const r = await fetch("https://api.mercadopago.com/v1/account/release_report/list", { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(15000) });
+      const j = await r.json();
+      res.status(200).json({ ok: true, status: r.status, reports: j });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
+  // --- cf_fetch: lista -> último reporte "processed" -> descarga CSV -> movimientos normalizados ---
+  if (action === "cf_fetch") {
+    const MP = process.env.MP_ACCESS_TOKEN || "";
+    if (!MP) { res.status(500).json({ ok: false, error: "sin-token-mp" }); return; }
+    try {
+      const lr = await fetch("https://api.mercadopago.com/v1/account/release_report/list", { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(15000) });
+      const list = await lr.json();
+      if (!Array.isArray(list) || !list.length) { res.status(200).json({ ok: true, pending: true, movimientos: [] }); return; }
+      const ready = list.filter(x => x && x.status === "processed" && x.file_name);
+      if (!ready.length) { res.status(200).json({ ok: true, pending: true, movimientos: [] }); return; }
+      ready.sort((a, b) => new Date(b.generation_date || b.last_modified || 0) - new Date(a.generation_date || a.last_modified || 0));
+      const rep = ready[0];
+      const dr = await fetch("https://api.mercadopago.com/v1/account/release_report/" + encodeURIComponent(rep.file_name), { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(25000) });
+      const csv = await dr.text();
+      const movimientos = parseReleaseCSV(csv);
+      res.status(200).json({ ok: true, pending: false, file: rep.file_name, begin: rep.begin_date, end: rep.end_date, generado: rep.generation_date, total: movimientos.length, movimientos: movimientos });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }
 
