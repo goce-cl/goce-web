@@ -154,17 +154,21 @@ module.exports = async (req, res) => {
     const MP = process.env.MP_ACCESS_TOKEN || "";
     if (!MP) { res.status(500).json({ ok: false, error: "sin-token-mp" }); return; }
     const dias = Math.min(366, Math.max(1, parseInt(body.dias || "90", 10) || 90));
-    const end = new Date();
-    const begin = new Date(Date.now() - dias * 86400000);
+    const iso = d => d.toISOString().replace(/\.\d{3}Z$/, "Z"); // MP no acepta milisegundos
+    const end = iso(new Date());
+    const begin = iso(new Date(Date.now() - dias * 86400000));
     try {
-      const r = await fetch("https://api.mercadopago.com/v1/account/release_report", {
+      // MP lee las fechas desde el querystring (en el body da "Must specify begin_date")
+      const url = "https://api.mercadopago.com/v1/account/release_report"
+        + "?begin_date=" + encodeURIComponent(begin) + "&end_date=" + encodeURIComponent(end);
+      const r = await fetch(url, {
         method: "POST",
         headers: { Authorization: "Bearer " + MP, "Content-Type": "application/json" },
-        body: JSON.stringify({ begin_date: begin.toISOString(), end_date: end.toISOString() }),
+        body: JSON.stringify({ begin_date: begin, end_date: end }),
         signal: AbortSignal.timeout(20000)
       });
       const txt = await r.text();
-      res.status(200).json({ ok: r.status < 300, status: r.status, dias: dias, begin: begin.toISOString(), end: end.toISOString(), resp: txt.slice(0, 400) });
+      res.status(200).json({ ok: r.status < 300, status: r.status, dias: dias, begin: begin, end: end, resp: txt.slice(0, 400) });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }
