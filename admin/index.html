@@ -110,6 +110,26 @@
     background:linear-gradient(180deg,var(--accent2),var(--accent));box-shadow:0 1px 3px rgba(232,116,12,.3)}
   .gdel{cursor:pointer;color:var(--err);background:none;border:0;font-size:15px;padding:2px 6px}
 
+  /* barra de búsqueda + filtros */
+  .movbar{margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  #buscar{min-width:220px;flex:0 0 auto}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--dim);
+    font-size:12px;font-weight:600;cursor:pointer;transition:all .12s}
+  .chip:hover{border-color:#cdd2d8}
+  .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  /* desglose de gastos por categoría */
+  .desglose{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;max-width:540px;margin-top:16px;box-shadow:var(--shadow);display:none}
+  .desglose h3{font-size:14px;font-weight:800;margin-bottom:14px}
+  .dg-row{margin-bottom:12px}
+  .dg-row:last-child{margin-bottom:0}
+  .dg-top{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px}
+  .dg-top .lab{color:var(--txt);font-weight:600}
+  .dg-top .val{color:var(--dim)}
+  .dg-bar{height:8px;border-radius:999px;background:#eef0f2;overflow:hidden}
+  .dg-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+
   /* notas por movimiento */
   td .nota{color:#8a94a1;font-style:italic;margin-top:2px}
   td .nota .ed{color:var(--accent);cursor:pointer;font-style:normal;text-decoration:underline;margin-left:5px}
@@ -184,6 +204,10 @@
     <div class="pane on" id="pane-flujo">
       <div class="saldo" id="saldoBox"></div>
       <div class="cards" id="cards"></div>
+      <div class="movbar" id="movbar" style="display:none">
+        <input class="in" id="buscar" placeholder="Buscar en movimientos…" />
+        <div class="chips" id="chips"></div>
+      </div>
       <div class="tablewrap" id="tablewrap" style="display:none">
         <div class="thead"><h3>Movimientos</h3><span class="mini" id="count"></span></div>
         <div class="scroll">
@@ -202,6 +226,7 @@
     <!-- ---- PANE RESULTADO ---- -->
     <div class="pane" id="pane-result">
       <div id="pnlBox"></div>
+      <div class="desglose" id="desgloseBox"></div>
 
       <div class="gastos">
         <h3>Gastos fuera de Mercado Pago</h3>
@@ -247,6 +272,8 @@
   var notaEdit = null;     // clave del movimiento que se está editando
   var CATS = ["Insumos (miel, ají)","Envases / frascos","Etiquetas / packaging","Publicidad","Despachos / courier","Sueldos / honorarios","Software / servicios","Arriendo","Otros"];
   var PERSONAS = ["Enrique","Gonzalo"];
+  var filtro = "todos", busqueda = "";
+  var FILTROS = [{k:"todos",label:"Todos"},{k:"ventas",label:"Ventas"},{k:"gasto_mp",label:"Gastos"},{k:"envios",label:"Envíos"},{k:"devol",label:"Devoluciones"},{k:"retiro",label:"Retiros"}];
   function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
   function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarUltimo(); }
@@ -300,10 +327,22 @@
       { k:"Flujo neto", v:clp(neto), cls:"net "+(neto>=0?"pos":"neg"), d:"Entradas − salidas: lo que quedó moviéndose en la cuenta." }
     ];
     $("cards").innerHTML = cards.map(function(c){ return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div><div class="kd">'+c.d+'</div></div>'; }).join("");
-    if(!counted.length){ $("tablewrap").style.display="none"; }
+    if(!counted.length){ $("tablewrap").style.display="none"; $("movbar").style.display="none"; }
     else {
+      $("movbar").style.display="flex";
+      $("chips").innerHTML = FILTROS.map(function(f){ return '<span class="chip'+(filtro===f.k?" on":"")+'" data-f="'+f.k+'">'+f.label+'</span>'; }).join("");
+      Array.prototype.forEach.call(document.querySelectorAll(".chip"), function(c){ c.addEventListener("click", function(){ filtro=c.getAttribute("data-f"); renderFlujo(); }); });
+      var q = busqueda.trim().toLowerCase();
+      var vista = counted.filter(function(x){
+        if(filtro!=="todos" && cuentaDe(x)!==filtro) return false;
+        if(q){
+          var txt = ((x.tipo==="gasto_mp" && x.gastoNombre)?x.gastoNombre:detalleLabel(x)) + " " + badgeDe(x).label + " " + (NOTAS[movKey(x)]||"") + " " + Math.round(x.credito||0) + " " + Math.round(x.debito||0);
+          if(txt.toLowerCase().indexOf(q)===-1) return false;
+        }
+        return true;
+      });
       $("tablewrap").style.display="";
-      $("rows").innerHTML = counted.map(function(x){
+      $("rows").innerHTML = vista.length ? vista.map(function(x){
         var b = badgeDe(x); var detalle = (x.tipo==="gasto_mp" && x.gastoNombre) ? x.gastoNombre : detalleLabel(x);
         var key = movKey(x), nota = NOTAS[key] || "", notaHtml;
         if(notaEdit === key){
@@ -319,8 +358,8 @@
           + '<td class="mini"><div>'+esc(detalle)+'</div>'+notaHtml+'</td>'
           + '<td class="r" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
           + '<td class="r" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td></tr>';
-      }).join("");
-      $("count").textContent = counted.length + " movimientos";
+      }).join("") : '<tr><td colspan="5" class="mini" style="padding:18px;text-align:center">Sin resultados para este filtro o búsqueda.</td></tr>';
+      $("count").textContent = (filtro==="todos" && !q) ? (counted.length + " movimientos") : (vista.length + " de " + counted.length);
       Array.prototype.forEach.call(document.querySelectorAll(".notaopen"), function(el){
         el.addEventListener("click", function(){ notaEdit = el.getAttribute("data-key"); renderFlujo(); });
       });
@@ -391,6 +430,22 @@
     html += '<div class="note">'+per+'. <b>No incluye los retiros al banco</b> ('+clp(retiros)+') porque es tu plata, no un gasto. '
           + 'Las comisiones de Mercado Pago ('+clp(com)+') ya están descontadas de las ventas.</div>';
     $("pnlBox").innerHTML = html;
+
+    // desglose de gastos por categoría (MP + manuales)
+    var cats = {};
+    if(gastosMP>0) cats["Pagado con Mercado Pago"] = gastosMP;
+    gastosP.forEach(function(gx){ var c=(gx.categoria||"Otros"); cats[c]=(cats[c]||0)+(Number(gx.monto)||0); });
+    var arr = Object.keys(cats).map(function(k){ return { k:k, v:cats[k] }; }).filter(function(x){ return x.v>0; }).sort(function(a,b){ return b.v-a.v; });
+    var totCat = arr.reduce(function(s,x){ return s+x.v; }, 0);
+    if(arr.length && totCat>0){
+      var dh = '<h3>¿En qué se va la plata?</h3>';
+      arr.forEach(function(x){
+        var pct = Math.round(x.v/totCat*100);
+        dh += '<div class="dg-row"><div class="dg-top"><span class="lab">'+esc(x.k)+'</span><span class="val">'+clp(x.v)+' · '+pct+'%</span></div>'
+          + '<div class="dg-bar"><div class="dg-fill" style="width:'+Math.max(pct,2)+'%"></div></div></div>';
+      });
+      $("desgloseBox").innerHTML = dh; $("desgloseBox").style.display="";
+    } else { $("desgloseBox").style.display="none"; }
   }
 
   function renderGastos(){
@@ -558,6 +613,7 @@
     });
   });
   $("sync").addEventListener("click", sincronizar);
+  $("buscar").addEventListener("input", function(){ busqueda = this.value; renderFlujo(); });
   $("g-add").addEventListener("click", agregarGasto);
   $("logout").addEventListener("click", function(){ setToken(""); showLogin(); });
 </script>
