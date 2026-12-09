@@ -77,6 +77,24 @@
   .kpi.ret .v{color:var(--accent)} .kpi.net .v{color:var(--txt)}
   .kpi.net.pos .v{color:var(--ok)} .kpi.net.neg .v{color:var(--err)}
 
+  /* planilla mensual */
+  .planwrap{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+  .plan-scroll{overflow-x:auto}
+  table.plan{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
+  table.plan th,table.plan td{padding:9px 14px;white-space:nowrap;text-align:right;border-bottom:1px solid var(--line-soft)}
+  table.plan th:first-child,table.plan td:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}
+  table.plan thead th{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.5px;font-weight:700;background:#fafbfc}
+  table.plan thead th:first-child{background:#fafbfc}
+  table.plan tr.sec td{font-weight:800;font-size:11px;letter-spacing:.6px;color:var(--accent);text-transform:uppercase;background:#f6f7f9;padding-top:12px;padding-bottom:7px}
+  table.plan tr.tot td{font-weight:800;border-top:1px solid var(--line)}
+  table.plan tr.flujo td{font-weight:800;background:#fafbfc}
+  table.plan tr.saldo td{font-weight:700}
+  table.plan tr.saldo-fin td{font-weight:800;border-top:2px solid var(--line);background:#fbf7f1}
+  table.plan tr.saldo-fin td:first-child{background:#fbf7f1}
+  table.plan td.pos{color:var(--ok)} table.plan td.neg{color:var(--err)}
+  table.plan .totcol{background:#faf7f2}
+  table.plan thead th.totcol{background:#f3ece1}
+
   /* mini-gráfico de evolución */
   .grafico{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow);display:none}
   .grafico h3{font-size:14px;font-weight:800}
@@ -226,6 +244,7 @@
     <div class="tabs">
       <div class="tab on" data-tab="flujo">Flujo de caja</div>
       <div class="tab" data-tab="result">¿Cuánto gané?</div>
+      <div class="tab" data-tab="planilla">Planilla</div>
     </div>
 
     <!-- ---- PANE FLUJO DE CAJA ---- -->
@@ -280,6 +299,15 @@
           Acá anotas lo que pagas <b>por fuera de Mercado Pago</b> (miel, ají, frascos, etiquetas, publicidad, sueldos…).
           Se restan del resultado del período que tengas sincronizado. Solo tú ves esto; no aparece en la web.
         </div>
+      </div>
+    </div>
+
+    <!-- ---- PANE PLANILLA ---- -->
+    <div class="pane" id="pane-planilla">
+      <div id="planillaBox"></div>
+      <div class="note">
+        Mes a mes, con tus datos reales. <b>Ingresos</b> = lo que pagó el cliente (bruto); la comisión de Mercado Pago va aparte, como egreso.
+        <b>No incluye los retiros al banco</b> (es tu plata, no un gasto). El "saldo" de acá es el acumulado del negocio desde que arranca el reporte, no el saldo real de tu cuenta.
       </div>
     </div>
   </div>
@@ -451,12 +479,12 @@
   function cargarMayorista(){
     fetch(API + "?action=mayorista_get", { headers: auth() })
       .then(function(r){ return r.json(); })
-      .then(function(j){ MAYORISTA = (j && j.ok && j.mayorista) ? j.mayorista : {}; renderFlujo(); renderResultado(); })
+      .then(function(j){ MAYORISTA = (j && j.ok && j.mayorista) ? j.mayorista : {}; renderFlujo(); renderResultado(); renderPlanilla(); })
       .catch(function(){});
   }
   function toggleMayorista(key){
     if(MAYORISTA[key]) delete MAYORISTA[key]; else MAYORISTA[key] = 1;
-    renderFlujo(); renderResultado();
+    renderFlujo(); renderResultado(); renderPlanilla();
     fetch(API + "?action=mayorista_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ mayorista: MAYORISTA }) })
       .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
   }
@@ -465,12 +493,12 @@
   function cargarGastocat(){
     fetch(API + "?action=gastocat_get", { headers: auth() })
       .then(function(r){ return r.json(); })
-      .then(function(j){ GASTOCAT = (j && j.ok && j.gastocat) ? j.gastocat : {}; renderFlujo(); renderResultado(); })
+      .then(function(j){ GASTOCAT = (j && j.ok && j.gastocat) ? j.gastocat : {}; renderFlujo(); renderResultado(); renderPlanilla(); })
       .catch(function(){});
   }
   function setGastocat(key, val){
     if(val) GASTOCAT[key] = val; else delete GASTOCAT[key];
-    renderFlujo(); renderResultado();
+    renderFlujo(); renderResultado(); renderPlanilla();
     fetch(API + "?action=gastocat_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ gastocat: GASTOCAT }) })
       .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
   }
@@ -634,7 +662,91 @@
     box.style.display="block";
   }
 
-  function renderAll(){ renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderGastos(); }
+  // ----- PLANILLA mensual -----
+  var MESNOM = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+  function mesLabel(k){ var p = k.split("-"); return MESNOM[parseInt(p[1],10)-1] + " " + p[0].slice(2); }
+  function renderPlanilla(){
+    var box = $("planillaBox"); if(!box) return;
+    if(!REPORTE || !REPORTE.movimientos || !REPORTE.movimientos.length){ box.innerHTML = '<div class="note">Pulsa “Sincronizar” para ver tu planilla mensual.</div>'; return; }
+    var movs = REPORTE.movimientos;
+    var set = {}; movs.forEach(function(x){ if(x.fecha) set[String(x.fecha).slice(0,7)] = 1; });
+    var meses = Object.keys(set).sort();
+    var data = {};
+    meses.forEach(function(k){ data[k] = { web:0, ml:0, may:0, otro:0, envios:0, com:0, cats:{}, sinclas:0, devol:0 }; });
+    movs.forEach(function(x){
+      if(!x.fecha) return; var d = data[String(x.fecha).slice(0,7)]; if(!d) return;
+      var cuenta = cuentaDe(x);
+      if(cuenta === "ventas"){
+        d.com += Math.abs(x.comision||0);
+        if(x.credito > 0){
+          var bruto = x.bruto || x.credito;
+          var canal = MAYORISTA[movKey(x)] ? "may" : (x.unidad==="Mercado Libre" ? "ml" : (x.unidad==="Mercado Pago" ? "web" : "otro"));
+          d[canal] += bruto;
+        }
+        if(x.debito > 0) d.devol += x.debito;
+      } else if(cuenta === "envios"){
+        d.com += Math.abs(x.comision||0);
+        if(x.credito > 0) d.envios += (x.bruto || x.credito);
+        if(x.debito > 0) d.devol += x.debito;
+      } else if(cuenta === "devol"){ d.devol -= (x.credito - x.debito); }
+      else if(cuenta === "disputa"){ d.devol += (x.debito - x.credito); }
+      else if(cuenta === "gasto_mp"){
+        var monto = x.debito - x.credito;
+        if(monto > 0){ var c = GASTOCAT[movKey(x)] || "Sin clasificar (MP)"; if(c === "Sin clasificar (MP)") d.sinclas += monto; else d.cats[c] = (d.cats[c]||0) + monto; }
+      }
+    });
+    // gastos manuales fuera de MP, por mes
+    GASTOS.forEach(function(g){ if(!g.fecha) return; var d = data[String(g.fecha).slice(0,7)]; if(!d) return; var c = g.categoria || "Otros"; d.cats[c] = (d.cats[c]||0) + (Number(g.monto)||0); });
+    // derivados por mes + saldo acumulado
+    var per = {}, acum = 0;
+    meses.forEach(function(k){
+      var d = data[k]; var catSum = 0; for(var c in d.cats) catSum += d.cats[c];
+      var totIng = d.web + d.ml + d.may + d.otro + d.envios;
+      var totEg = d.com + catSum + d.sinclas + d.devol;
+      var flujo = totIng - totEg; var ini = acum; acum += flujo;
+      per[k] = { totIng:totIng, totEg:totEg, flujo:flujo, ini:ini, fin:acum };
+    });
+    var some = function(f){ return meses.some(function(k){ return Math.round(f(data[k]))!==0; }); };
+    var catList = []; CATS.forEach(function(c){ if(meses.some(function(k){ return data[k].cats[c]; })) catList.push(c); });
+
+    function fila(label, get, cls, color){
+      var tot = 0;
+      var tds = meses.map(function(k){ var v = get(k); tot += v; var cl = color ? (v<0?"neg":(v>0?"pos":"")) : ""; return '<td class="'+cl+'">'+(Math.round(v)?clp(v):"—")+'</td>'; }).join("");
+      var cl2 = color ? (tot<0?"neg":(tot>0?"pos":"")) : "";
+      return '<tr class="'+(cls||"")+'"><td>'+label+'</td>'+tds+'<td class="totcol '+cl2+'">'+(Math.round(tot)?clp(tot):"—")+'</td></tr>';
+    }
+    function filaSaldo(label, get, cls){
+      var tds = meses.map(function(k){ return '<td>'+clp(get(k))+'</td>'; }).join("");
+      var last = meses.length ? get(meses[meses.length-1]) : 0;
+      return '<tr class="'+(cls||"")+'"><td>'+label+'</td>'+tds+'<td class="totcol">'+clp(last)+'</td></tr>';
+    }
+    var ncol = meses.length + 2;
+    function sec(t){ return '<tr class="sec"><td colspan="'+ncol+'">'+t+'</td></tr>'; }
+
+    var html = '<div class="planwrap"><div class="plan-scroll"><table class="plan"><thead><tr><th>Concepto</th>'
+      + meses.map(function(k){ return '<th>'+mesLabel(k)+'</th>'; }).join("")
+      + '<th class="totcol">Total</th></tr></thead><tbody>';
+    html += filaSaldo("Saldo inicial", function(k){ return per[k].ini; }, "saldo");
+    html += sec("Ingresos");
+    html += fila("Ventas página web", function(k){ return data[k].web; });
+    if(some(function(d){return d.ml;})) html += fila("Ventas Mercado Libre", function(k){ return data[k].ml; });
+    if(some(function(d){return d.may;})) html += fila("Ventas mayoristas", function(k){ return data[k].may; });
+    if(some(function(d){return d.otro;})) html += fila("Otros (transferencias)", function(k){ return data[k].otro; });
+    if(some(function(d){return d.envios;})) html += fila("Envíos", function(k){ return data[k].envios; });
+    html += fila("Total ingresos", function(k){ return per[k].totIng; }, "tot");
+    html += sec("Egresos");
+    if(some(function(d){return d.com;})) html += fila("Comisiones de venta", function(k){ return data[k].com; });
+    catList.forEach(function(c){ html += fila(c, function(k){ return data[k].cats[c]||0; }); });
+    if(some(function(d){return d.sinclas;})) html += fila("Sin clasificar (MP)", function(k){ return data[k].sinclas; });
+    if(some(function(d){return d.devol;})) html += fila("Devoluciones y disputas", function(k){ return data[k].devol; });
+    html += fila("Total egresos", function(k){ return per[k].totEg; }, "tot");
+    html += fila("Flujo neto", function(k){ return per[k].flujo; }, "flujo", true);
+    html += filaSaldo("Saldo final de caja", function(k){ return per[k].fin; }, "saldo-fin");
+    html += '</tbody></table></div></div>';
+    box.innerHTML = html;
+  }
+
+  function renderAll(){ renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderPlanilla(); renderGastos(); renderPlanilla(); }
 
   // ----- carga de datos -----
   function cargarUltimo(){
@@ -656,7 +768,7 @@
   function cargarGastos(){
     fetch(API + "?action=gastos_list", { headers: auth() })
       .then(function(r){ return r.json(); })
-      .then(function(j){ GASTOS = (j && j.ok && Array.isArray(j.gastos)) ? j.gastos : []; renderGastos(); renderResultado(); })
+      .then(function(j){ GASTOS = (j && j.ok && Array.isArray(j.gastos)) ? j.gastos : []; renderGastos(); renderResultado(); renderPlanilla(); })
       .catch(function(){});
   }
   function guardarGastos(){
@@ -699,12 +811,12 @@
     if(!monto || monto<=0){ $("g-monto").focus(); return; }
     GASTOS.push({ id: String(Date.now())+Math.floor(Math.random()*1000), fecha: $("g-fecha").value || "", categoria: $("g-cat").value, desc: ($("g-desc").value||"").trim(), por: $("g-por").value, monto: monto });
     $("g-monto").value=""; $("g-desc").value="";
-    renderGastos(); renderResultado();
+    renderGastos(); renderResultado(); renderPlanilla();
     guardarGastos().then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar el gasto.", false); });
   }
   function borrarGasto(id){
     GASTOS = GASTOS.filter(function(x){ return String(x.id)!==String(id); });
-    renderGastos(); renderResultado();
+    renderGastos(); renderResultado(); renderPlanilla();
     guardarGastos();
   }
 
