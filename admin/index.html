@@ -68,6 +68,7 @@
   .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
   .kpi .k{font-size:12px;color:var(--dim);margin-bottom:6px}
   .kpi .v{font-size:22px;font-weight:800;letter-spacing:-.5px}
+  .kpi .kd{font-size:11px;color:var(--dim);margin-top:7px;line-height:1.35}
   .kpi.in .v{color:var(--ok)} .kpi.out .v{color:var(--err)}
   .kpi.ret .v{color:var(--accent)} .kpi.net .v{color:#fff}
   .kpi.net.pos .v{color:var(--ok)} .kpi.net.neg .v{color:var(--err)}
@@ -240,12 +241,12 @@
     counted.forEach(function(x){ ent+=x.credito; sal+=x.debito; if(cuentaDe(x)==="retiro") ret+=x.debito; });
     var neto = ent - sal;
     var cards = [
-      { k:"Entradas", v:clp(ent), cls:"in" },
-      { k:"Salidas", v:clp(sal), cls:"out" },
-      { k:"Retiros al banco", v:clp(ret), cls:"ret" },
-      { k:"Flujo neto", v:clp(neto), cls:"net "+(neto>=0?"pos":"neg") }
+      { k:"Entradas", v:clp(ent), cls:"in", d:"Todo lo que entró a tu cuenta de Mercado Pago." },
+      { k:"Salidas", v:clp(sal), cls:"out", d:"Todo lo que salió (incluye los retiros al banco)." },
+      { k:"Retiros al banco", v:clp(ret), cls:"ret", d:"Plata que pasaste de MP a tu banco. Es tuya, no es un gasto." },
+      { k:"Flujo neto", v:clp(neto), cls:"net "+(neto>=0?"pos":"neg"), d:"Entradas − salidas: lo que quedó moviéndose en la cuenta." }
     ];
-    $("cards").innerHTML = cards.map(function(c){ return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div></div>'; }).join("");
+    $("cards").innerHTML = cards.map(function(c){ return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div><div class="kd">'+c.d+'</div></div>'; }).join("");
     if(!counted.length){ $("tablewrap").style.display="none"; }
     else {
       $("tablewrap").style.display="";
