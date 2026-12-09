@@ -254,6 +254,7 @@ module.exports = async (req, res) => {
         fecha: String(g.fecha || "").slice(0, 10),
         categoria: String(g.categoria || "").slice(0, 40),
         desc: String(g.desc || "").slice(0, 140),
+        por: String(g.por || "").slice(0, 20),
         monto: Math.round(Number(g.monto) || 0)
       };
     });
@@ -294,6 +295,44 @@ module.exports = async (req, res) => {
         method: "POST",
         headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
         body: JSON.stringify([{ clave: "admin_saldo", valor: val }]),
+        signal: AbortSignal.timeout(8000)
+      });
+      res.status(200).json({ ok: r.status < 300, status: r.status });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
+  // --- notas por movimiento: mapa { clave_movimiento: texto } privado en Supabase (config, clave admin_notas) ---
+  if (action === "notas_get") {
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: true, notas: {} }); return; }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?clave=eq.admin_notas&select=valor", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(8000) });
+      const rows = await r.json();
+      let notas = {};
+      if (Array.isArray(rows) && rows[0] && rows[0].valor) { try { notas = JSON.parse(rows[0].valor) || {}; } catch (e) {} }
+      res.status(200).json({ ok: true, notas: (notas && typeof notas === "object") ? notas : {} });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+  if (action === "notas_save") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(500).json({ ok: false, error: "sin-supabase" }); return; }
+    const src = (body && body.notas && typeof body.notas === "object") ? body.notas : {};
+    const limpio = {};
+    let n = 0;
+    for (const k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      if (n++ >= 2500) break;
+      const v = String(src[k] || "").slice(0, 300);
+      if (v) limpio[String(k).slice(0, 80)] = v;
+    }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?on_conflict=clave", {
+        method: "POST",
+        headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify([{ clave: "admin_notas", valor: JSON.stringify(limpio) }]),
         signal: AbortSignal.timeout(8000)
       });
       res.status(200).json({ ok: r.status < 300, status: r.status });

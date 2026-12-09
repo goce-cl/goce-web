@@ -104,11 +104,21 @@
 
   .gastos{margin-top:24px}
   .gastos h3{font-size:15px;font-weight:800;margin-bottom:12px}
-  .gform{display:grid;grid-template-columns:130px 1fr 120px auto;gap:8px;margin-bottom:14px}
+  .gform{display:grid;grid-template-columns:120px 1fr 110px 150px 130px;gap:8px;margin-bottom:14px}
   .gform input, .gform select{width:100%}
   .gadd{padding:9px 16px;border:0;border-radius:9px;cursor:pointer;font-weight:800;color:#fff;
     background:linear-gradient(180deg,var(--accent2),var(--accent));box-shadow:0 1px 3px rgba(232,116,12,.3)}
   .gdel{cursor:pointer;color:var(--err);background:none;border:0;font-size:15px;padding:2px 6px}
+
+  /* notas por movimiento */
+  td .nota{color:#8a94a1;font-style:italic;margin-top:2px}
+  td .nota .ed{color:var(--accent);cursor:pointer;font-style:normal;text-decoration:underline;margin-left:5px}
+  td .addnota{color:#c2c8d0;cursor:pointer;margin-top:2px;display:inline-block}
+  td .addnota:hover{color:var(--accent)}
+  .notaedit{display:flex;gap:5px;margin-top:4px;align-items:center}
+  .notain{padding:5px 8px !important;min-width:170px}
+  .notabtn{border:1px solid var(--line);background:#fff;border-radius:7px;cursor:pointer;padding:5px 9px;font-size:12px;color:var(--dim);line-height:1}
+  .notabtn.ok{background:var(--accent);color:#fff;border-color:var(--accent)}
 
   .saldo{background:linear-gradient(135deg,#fff6ec,#fffdfb);
     border:1px solid #f3dfc6;border-radius:16px;padding:18px 20px;margin-bottom:16px;box-shadow:var(--shadow)}
@@ -200,13 +210,14 @@
           <input class="in" type="text" id="g-desc" placeholder="Ej: compra de frascos" />
           <input class="in" type="number" id="g-monto" placeholder="Monto $" min="0" />
           <select class="sel" id="g-cat"></select>
+          <select class="sel" id="g-por"></select>
           <button class="gadd" id="g-add" style="grid-column:1/-1">+ Agregar gasto</button>
         </div>
         <div class="tablewrap">
           <div class="thead"><h3 style="font-size:13px">Gastos registrados</h3><span class="mini" id="g-total"></span></div>
           <div class="scroll">
             <table>
-              <thead><tr><th>Fecha</th><th>Categoría</th><th>Detalle</th><th class="r">Monto</th><th></th></tr></thead>
+              <thead><tr><th>Fecha</th><th>Categoría</th><th>Detalle</th><th>Por</th><th class="r">Monto</th><th></th></tr></thead>
               <tbody id="g-rows"></tbody>
             </table>
           </div>
@@ -232,9 +243,13 @@
   var GASTOS = [];         // gastos externos
   var SALDO = null;        // ancla de saldo { monto, fecha }
   var saldoEdit = false;
+  var NOTAS = {};          // notas por movimiento { clave: texto }
+  var notaEdit = null;     // clave del movimiento que se está editando
   var CATS = ["Insumos (miel, ají)","Envases / frascos","Etiquetas / packaging","Publicidad","Despachos / courier","Sueldos / honorarios","Software / servicios","Arriendo","Otros"];
+  var PERSONAS = ["Enrique","Gonzalo"];
+  function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
-  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarUltimo(); }
+  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarUltimo(); }
   function showLogin(){ $("panel").classList.remove("show"); $("loginWrap").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); },50); }
 
   // ----- Plan de cuentas (solo movimientos reales; se excluyen los reserve_for_*) -----
@@ -290,14 +305,54 @@
       $("tablewrap").style.display="";
       $("rows").innerHTML = counted.map(function(x){
         var b = badgeDe(x); var detalle = (x.tipo==="gasto_mp" && x.gastoNombre) ? x.gastoNombre : detalleLabel(x);
+        var key = movKey(x), nota = NOTAS[key] || "", notaHtml;
+        if(notaEdit === key){
+          notaHtml = '<div class="notaedit"><input class="in notain" id="nota-input" value="'+esc(nota)+'" placeholder="Escribe una nota…" maxlength="300" />'
+            + '<button class="notabtn ok" id="nota-save">✓</button><button class="notabtn" id="nota-cancel">✕</button></div>';
+        } else if(nota){
+          notaHtml = '<div class="nota">📝 '+esc(nota)+'<span class="notaopen ed" data-key="'+esc(key)+'">editar</span></div>';
+        } else {
+          notaHtml = '<span class="notaopen addnota" data-key="'+esc(key)+'">+ nota</span>';
+        }
         return '<tr><td>'+fecha(x.fecha)+'</td>'
           + '<td><span class="pill" style="color:'+b.color+'">'+b.label+'</span></td>'
-          + '<td class="mini">'+detalle+'</td>'
+          + '<td class="mini"><div>'+esc(detalle)+'</div>'+notaHtml+'</td>'
           + '<td class="r" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
           + '<td class="r" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td></tr>';
       }).join("");
       $("count").textContent = counted.length + " movimientos";
+      Array.prototype.forEach.call(document.querySelectorAll(".notaopen"), function(el){
+        el.addEventListener("click", function(){ notaEdit = el.getAttribute("data-key"); renderFlujo(); });
+      });
+      if(notaEdit){
+        var inp = $("nota-input");
+        if(inp){ inp.focus();
+          inp.addEventListener("keydown", function(e){ if(e.key==="Enter"){ guardarNota(notaEdit, inp.value); } else if(e.key==="Escape"){ notaEdit=null; renderFlujo(); } });
+        }
+        if($("nota-save")) $("nota-save").addEventListener("click", function(){ guardarNota(notaEdit, $("nota-input").value); });
+        if($("nota-cancel")) $("nota-cancel").addEventListener("click", function(){ notaEdit=null; renderFlujo(); });
+      }
     }
+  }
+  function movKey(x){
+    if(x.source) return "s"+x.source;
+    return "k"+(x.fecha||"")+"|"+(x.desc||"")+"|"+Math.round(x.credito||0)+"|"+Math.round(x.debito||0);
+  }
+  function cargarNotas(){
+    fetch(API + "?action=notas_get", { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ NOTAS = (j && j.ok && j.notas) ? j.notas : {}; renderFlujo(); })
+      .catch(function(){});
+  }
+  function guardarNotas(){
+    return fetch(API + "?action=notas_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ notas: NOTAS }) })
+      .then(function(r){ return r.json(); });
+  }
+  function guardarNota(key, val){
+    val = (val||"").trim();
+    if(val) NOTAS[key] = val; else delete NOTAS[key];
+    notaEdit = null; renderFlujo();
+    guardarNotas().then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar la nota.", false); });
   }
 
   // ----- RESULTADO (¿cuánto gané?) -----
@@ -341,12 +396,14 @@
   function renderGastos(){
     var rows = GASTOS.slice().sort(function(a,b){ return (b.fecha||"").localeCompare(a.fecha||""); });
     $("g-rows").innerHTML = rows.length ? rows.map(function(x){
-      return '<tr><td>'+fecha(x.fecha)+'</td><td class="mini">'+(x.categoria||"")+'</td>'
-        + '<td class="mini">'+(x.desc||"")+'</td><td class="r">'+clp(x.monto)+'</td>'
+      return '<tr><td>'+fecha(x.fecha)+'</td><td class="mini">'+esc(x.categoria||"")+'</td>'
+        + '<td class="mini">'+esc(x.desc||"")+'</td><td class="mini">'+esc(x.por||"")+'</td><td class="r">'+clp(x.monto)+'</td>'
         + '<td class="r"><button class="gdel" data-id="'+x.id+'">✕</button></td></tr>';
-    }).join("") : '<tr><td colspan="5" class="mini" style="padding:18px;text-align:center">Sin gastos registrados aún.</td></tr>';
+    }).join("") : '<tr><td colspan="6" class="mini" style="padding:18px;text-align:center">Sin gastos registrados aún.</td></tr>';
     var tot = GASTOS.reduce(function(s,x){ return s+(Number(x.monto)||0); },0);
-    $("g-total").textContent = GASTOS.length ? (GASTOS.length+" · "+clp(tot)) : "";
+    var porE = GASTOS.reduce(function(s,x){ return s + (x.por==="Enrique"?(Number(x.monto)||0):0); }, 0);
+    var porG = GASTOS.reduce(function(s,x){ return s + (x.por==="Gonzalo"?(Number(x.monto)||0):0); }, 0);
+    $("g-total").textContent = GASTOS.length ? (GASTOS.length+" · "+clp(tot) + ((porE||porG)?("  ·  Enrique "+clp(porE)+" · Gonzalo "+clp(porG)):"")) : "";
     Array.prototype.forEach.call(document.querySelectorAll(".gdel"), function(b){
       b.addEventListener("click", function(){ borrarGasto(b.getAttribute("data-id")); });
     });
@@ -451,12 +508,13 @@
   // ----- gastos: form -----
   function initGastosForm(){
     $("g-cat").innerHTML = CATS.map(function(c){ return '<option>'+c+'</option>'; }).join("");
+    $("g-por").innerHTML = '<option value="">¿Quién? —</option>' + PERSONAS.map(function(p){ return '<option>'+p+'</option>'; }).join("");
     var d = new Date(); $("g-fecha").value = d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
   }
   function agregarGasto(){
     var monto = Math.round(Number($("g-monto").value)||0);
     if(!monto || monto<=0){ $("g-monto").focus(); return; }
-    GASTOS.push({ id: String(Date.now())+Math.floor(Math.random()*1000), fecha: $("g-fecha").value || "", categoria: $("g-cat").value, desc: ($("g-desc").value||"").trim(), monto: monto });
+    GASTOS.push({ id: String(Date.now())+Math.floor(Math.random()*1000), fecha: $("g-fecha").value || "", categoria: $("g-cat").value, desc: ($("g-desc").value||"").trim(), por: $("g-por").value, monto: monto });
     $("g-monto").value=""; $("g-desc").value="";
     renderGastos(); renderResultado();
     guardarGastos().then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar el gasto.", false); });
