@@ -212,5 +212,46 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- gastos externos (fuera de MP): persistidos PRIVADOS en Supabase (tabla config, clave admin_gastos).
+  //     El endpoint público /api/config nunca expone claves admin_*. ---
+  if (action === "gastos_list") {
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: true, gastos: [] }); return; }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?clave=eq.admin_gastos&select=valor", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(8000) });
+      const rows = await r.json();
+      let gastos = [];
+      if (Array.isArray(rows) && rows[0] && rows[0].valor) { try { gastos = JSON.parse(rows[0].valor) || []; } catch (e) {} }
+      res.status(200).json({ ok: true, gastos: Array.isArray(gastos) ? gastos : [] });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+  if (action === "gastos_save") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(500).json({ ok: false, error: "sin-supabase" }); return; }
+    let gastos = Array.isArray(body.gastos) ? body.gastos : [];
+    gastos = gastos.slice(0, 3000).map(function (g) {
+      return {
+        id: String(g.id || "").slice(0, 40),
+        fecha: String(g.fecha || "").slice(0, 10),
+        categoria: String(g.categoria || "").slice(0, 40),
+        desc: String(g.desc || "").slice(0, 140),
+        monto: Math.round(Number(g.monto) || 0)
+      };
+    });
+    try {
+      const r = await fetch(SB + "/rest/v1/config?on_conflict=clave", {
+        method: "POST",
+        headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify([{ clave: "admin_gastos", valor: JSON.stringify(gastos) }]),
+        signal: AbortSignal.timeout(8000)
+      });
+      const txt = await r.text();
+      res.status(200).json({ ok: r.status < 300, status: r.status, resp: (r.status < 300 ? "" : txt.slice(0, 300)) });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   res.status(400).json({ ok: false, error: "accion-desconocida" });
 };

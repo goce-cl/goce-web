@@ -45,17 +45,24 @@
   .topbar img{height:30px}
   .topbar h2{font-size:17px;font-weight:800}
   .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  select.sel,.ghost{padding:9px 12px;border-radius:10px;border:1px solid var(--line);
-    background:rgba(0,0,0,.25);color:#fff;font-size:13px;cursor:pointer;outline:none}
+  select.sel,.ghost,input.in{padding:9px 12px;border-radius:10px;border:1px solid var(--line);
+    background:rgba(0,0,0,.25);color:#fff;font-size:13px;outline:none}
+  select.sel,.ghost{cursor:pointer}
   .ghost:hover{border-color:var(--accent)}
   .sync{padding:9px 16px;border:0;border-radius:10px;cursor:pointer;font-size:13px;font-weight:800;
     color:#2a1810;background:linear-gradient(180deg,var(--accent),var(--accent2))}
   .sync:disabled{opacity:.6;cursor:default}
   .content{padding:20px;max-width:1040px;margin:0 auto}
-  .estado{font-size:13px;color:var(--dim);margin-bottom:16px;min-height:18px;display:flex;align-items:center;gap:8px}
+  .estado{font-size:13px;color:var(--dim);margin-bottom:14px;min-height:18px;display:flex;align-items:center;gap:8px}
   .spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--accent);
     border-radius:50%;display:inline-block;animation:sp .8s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
+
+  .tabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+  .tab{padding:10px 16px;cursor:pointer;font-size:14px;font-weight:700;color:var(--dim);
+    border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tab.on{color:#fff;border-bottom-color:var(--accent)}
+  .pane{display:none} .pane.on{display:block}
 
   .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
   .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
@@ -69,15 +76,33 @@
   .thead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
   .thead h3{font-size:15px;font-weight:800}
   .scroll{overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-size:13px;min-width:580px}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
   th,td{text-align:left;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.07);white-space:nowrap}
   th{color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
   td.r,th.r{text-align:right}
   .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(255,255,255,.08)}
   .mini{color:var(--dim);font-size:11px}
-  .state{display:flex;align-items:center;justify-content:center;padding:40px;color:var(--dim);text-align:center}
   .note{margin-top:16px;font-size:12px;color:var(--dim);line-height:1.5;
     background:rgba(0,0,0,.18);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+
+  /* P&L resultado */
+  .pnl{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;max-width:520px}
+  .pnl .row{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  .pnl .row:last-child{border-bottom:0}
+  .pnl .row .lab{font-size:14px} .pnl .row .val{font-size:15px;font-weight:700}
+  .pnl .sub .lab{font-size:12px;color:var(--dim);padding-left:12px} .pnl .sub .val{font-size:13px;color:var(--dim);font-weight:600}
+  .pnl .big{padding-top:14px;margin-top:6px;border-top:2px solid var(--line)}
+  .pnl .big .lab{font-size:15px;font-weight:800} .pnl .big .val{font-size:24px;font-weight:800}
+  .pos{color:var(--ok)} .neg{color:var(--err)}
+
+  .gastos{margin-top:22px}
+  .gastos h3{font-size:15px;font-weight:800;margin-bottom:10px}
+  .gform{display:grid;grid-template-columns:130px 1fr 120px auto;gap:8px;margin-bottom:12px}
+  .gform input, .gform select{width:100%}
+  .gadd{padding:9px 16px;border:0;border-radius:10px;cursor:pointer;font-weight:800;color:#2a1810;
+    background:linear-gradient(180deg,var(--accent),var(--accent2))}
+  .gdel{cursor:pointer;color:var(--err);background:none;border:0;font-size:15px;padding:2px 6px}
+  @media(max-width:640px){ .gform{grid-template-columns:1fr 1fr} .gform .gadd{grid-column:1/-1} }
   @media(max-width:520px){ .content{padding:14px} .kpi .v{font-size:19px} }
 </style>
 </head>
@@ -106,7 +131,7 @@
   <div class="topbar">
     <div class="lt">
       <img src="/logo-goce.png" alt="GOCE" />
-      <h2>Flujo de caja</h2>
+      <h2>Finanzas</h2>
     </div>
     <div class="controls">
       <select class="sel" id="periodo">
@@ -122,27 +147,57 @@
 
   <div class="content">
     <div class="estado" id="estado"></div>
-    <div class="cards" id="cards"></div>
 
-    <div class="tablewrap" id="tablewrap" style="display:none">
-      <div class="thead">
-        <h3>Movimientos</h3>
-        <span class="mini" id="count"></span>
+    <div class="tabs">
+      <div class="tab on" data-tab="flujo">Flujo de caja</div>
+      <div class="tab" data-tab="result">¿Cuánto gané?</div>
+    </div>
+
+    <!-- ---- PANE FLUJO DE CAJA ---- -->
+    <div class="pane on" id="pane-flujo">
+      <div class="cards" id="cards"></div>
+      <div class="tablewrap" id="tablewrap" style="display:none">
+        <div class="thead"><h3>Movimientos</h3><span class="mini" id="count"></span></div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Fecha</th><th>Cuenta</th><th>Detalle</th><th class="r">Entra</th><th class="r">Sale</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
       </div>
-      <div class="scroll">
-        <table>
-          <thead>
-            <tr><th>Fecha</th><th>Cuenta</th><th>Detalle</th><th class="r">Entra</th><th class="r">Sale</th></tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
+      <div class="note">
+        🏦 <b>Flujo de caja</b> (Reporte de Liberaciones de MP): cuánta plata entró y salió de tu cuenta, incluidos los
+        <b>retiros al banco</b>. Se excluyen los movimientos internos de reserva. Pulsa <b>Sincronizar</b> para actualizar (~2 min).
       </div>
     </div>
 
-    <div class="note">
-      🏦 <b>Flujo de caja completo de Mercado Pago</b> (Reporte de Liberaciones): incluye ventas, comisiones,
-      envíos, devoluciones y los <b>retiros al banco</b>. Se excluyen los movimientos internos de reserva
-      (bloqueo/desbloqueo) que se anulan solos. El reporte se genera al pulsar <b>Sincronizar</b> y puede tardar hasta ~2 min.
+    <!-- ---- PANE RESULTADO ---- -->
+    <div class="pane" id="pane-result">
+      <div id="pnlBox"></div>
+
+      <div class="gastos">
+        <h3>Gastos fuera de Mercado Pago</h3>
+        <div class="gform">
+          <input class="in" type="date" id="g-fecha" />
+          <input class="in" type="text" id="g-desc" placeholder="Ej: compra de frascos" />
+          <input class="in" type="number" id="g-monto" placeholder="Monto $" min="0" />
+          <select class="sel" id="g-cat"></select>
+          <button class="gadd" id="g-add" style="grid-column:1/-1">+ Agregar gasto</button>
+        </div>
+        <div class="tablewrap">
+          <div class="thead"><h3 style="font-size:13px">Gastos registrados</h3><span class="mini" id="g-total"></span></div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Fecha</th><th>Categoría</th><th>Detalle</th><th class="r">Monto</th><th></th></tr></thead>
+              <tbody id="g-rows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="note">
+          Acá anotas lo que pagas <b>por fuera de Mercado Pago</b> (miel, ají, frascos, etiquetas, publicidad, sueldos…).
+          Se restan del resultado del período que tengas sincronizado. Solo tú ves esto; no aparece en la web.
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -155,11 +210,14 @@
   function setToken(t){ try{ if(t) sessionStorage.setItem(KEY,t); else sessionStorage.removeItem(KEY); }catch(e){} }
   function auth(){ return { "Authorization":"Bearer "+getToken() }; }
 
-  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); cargarUltimo(); }
+  var REPORTE = null;      // último reporte (cf_fetch)
+  var GASTOS = [];         // gastos externos
+  var CATS = ["Insumos (miel, ají)","Envases / frascos","Etiquetas / packaging","Publicidad","Despachos / courier","Sueldos / honorarios","Software / servicios","Arriendo","Otros"];
+
+  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarUltimo(); }
   function showLogin(){ $("panel").classList.remove("show"); $("loginWrap").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); },50); }
 
-  // ----- Plan de cuentas (sobre el Reporte de Liberaciones) -----
-  // Solo se cuentan movimientos reales; los reserve_for_* (internos) se excluyen.
+  // ----- Plan de cuentas (solo movimientos reales; se excluyen los reserve_for_*) -----
   var MAP = { payment:"ventas", shipping:"envios", refund:"devol", payout:"retiro", mediation:"disputa" };
   var CUENTAS = {
     ventas:  { label:"Ventas",          color:"#8fe3a8" },
@@ -171,69 +229,123 @@
   function cuentaDe(x){ return MAP[x.desc] || null; }
   function clp(n){ n=Math.round(n||0); return (n<0?"-$":"$") + Math.abs(n).toLocaleString("es-CL"); }
   function fecha(s){ try{ var d=new Date(s); return ("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear(); }catch(e){ return (s||"").slice(0,10); } }
-
   function estado(txt, spin){ $("estado").innerHTML = (spin?'<span class="spin"></span>':"") + (txt||""); }
 
-  function render(data){
-    var movs = data.movimientos || [];
+  // ----- FLUJO DE CAJA -----
+  function renderFlujo(){
+    var movs = (REPORTE && REPORTE.movimientos) || [];
     var counted = movs.filter(cuentaDe);
     counted.sort(function(a,b){ return new Date(b.fecha) - new Date(a.fecha); });
-
     var ent=0, sal=0, ret=0;
     counted.forEach(function(x){ ent+=x.credito; sal+=x.debito; if(cuentaDe(x)==="retiro") ret+=x.debito; });
     var neto = ent - sal;
-
     var cards = [
-      { k:"Entradas",        v:clp(ent),  cls:"in" },
-      { k:"Salidas",         v:clp(sal),  cls:"out" },
-      { k:"Retiros al banco",v:clp(ret),  cls:"ret" },
-      { k:"Flujo neto",      v:clp(neto), cls:"net "+(neto>=0?"pos":"neg") }
+      { k:"Entradas", v:clp(ent), cls:"in" },
+      { k:"Salidas", v:clp(sal), cls:"out" },
+      { k:"Retiros al banco", v:clp(ret), cls:"ret" },
+      { k:"Flujo neto", v:clp(neto), cls:"net "+(neto>=0?"pos":"neg") }
     ];
-    $("cards").innerHTML = cards.map(function(c){
-      return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div></div>';
-    }).join("");
-
-    if(!counted.length){
-      $("tablewrap").style.display="none";
-    } else {
+    $("cards").innerHTML = cards.map(function(c){ return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div></div>'; }).join("");
+    if(!counted.length){ $("tablewrap").style.display="none"; }
+    else {
       $("tablewrap").style.display="";
       $("rows").innerHTML = counted.map(function(x){
-        var c = CUENTAS[cuentaDe(x)];
-        var detalle = x.subunidad || x.metodo || "—";
-        return '<tr>'
-          + '<td>'+fecha(x.fecha)+'</td>'
+        var c = CUENTAS[cuentaDe(x)]; var detalle = x.subunidad || x.metodo || "—";
+        return '<tr><td>'+fecha(x.fecha)+'</td>'
           + '<td><span class="pill" style="color:'+c.color+'">'+c.label+'</span></td>'
           + '<td class="mini">'+detalle+'</td>'
           + '<td class="r" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
-          + '<td class="r" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td>'
-          + '</tr>';
+          + '<td class="r" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td></tr>';
       }).join("");
       $("count").textContent = counted.length + " movimientos";
     }
-
-    var per = data.begin ? (fecha(data.begin)+" → "+fecha(data.end)) : "";
-    var gen = data.creado ? (" · generado "+fecha(data.creado)) : "";
-    estado("Reporte: " + per + gen, false);
   }
 
-  // Al entrar: muestra el último reporte disponible (aunque sea de antes), o invita a sincronizar.
+  // ----- RESULTADO (¿cuánto gané?) -----
+  function gastosDelPeriodo(){
+    if(!REPORTE || !REPORTE.begin) return GASTOS.slice();
+    var a = REPORTE.begin.slice(0,10), b = REPORTE.end.slice(0,10);
+    return GASTOS.filter(function(g){ return g.fecha && g.fecha>=a && g.fecha<=b; });
+  }
+  function renderResultado(){
+    if(!REPORTE || !REPORTE.movimientos){ $("pnlBox").innerHTML = '<div class="note">Pulsa “Sincronizar” para calcular tu resultado.</div>'; return; }
+    var g = { ventas:0, envios:0, devol:0, disputa:0, retiro:0 }, com=0;
+    (REPORTE.movimientos).forEach(function(x){
+      var k=cuentaDe(x); if(!k) return;
+      g[k] += (x.credito - x.debito);
+      if(k==="ventas"||k==="envios") com += Math.abs(x.comision||0);
+    });
+    var retiros = -g.retiro; // retiro neto sale negativo; lo mostramos como salida (no entra al resultado)
+    var ajustes = g.devol + g.disputa;
+    var resMP = g.ventas + g.envios + ajustes;
+    var gastosP = gastosDelPeriodo();
+    var totalGastos = gastosP.reduce(function(s,x){ return s + (Number(x.monto)||0); }, 0);
+    var resFinal = resMP - totalGastos;
+
+    function row(lab,val,cls,sub){ return '<div class="row'+(sub?" sub":"")+'"><span class="lab">'+lab+'</span><span class="val '+(cls||"")+'">'+val+'</span></div>'; }
+    var html = '<div class="pnl">';
+    html += row("Resultado por Mercado Pago", clp(resMP), resMP>=0?"pos":"neg");
+    html += row("Ventas (neto)", clp(g.ventas), "", true);
+    if(Math.round(g.envios)!==0) html += row("Envíos", clp(g.envios), "", true);
+    if(Math.round(ajustes)!==0) html += row("Devoluciones y disputas", clp(ajustes), "", true);
+    html += row("− Gastos fuera de MP", (totalGastos?("-"+clp(totalGastos)):"$0"), totalGastos?"neg":"");
+    html += '<div class="row big"><span class="lab">RESULTADO</span><span class="val '+(resFinal>=0?"pos":"neg")+'">'+clp(resFinal)+'</span></div>';
+    html += '</div>';
+    var per = REPORTE.begin ? ("Período "+fecha(REPORTE.begin)+" → "+fecha(REPORTE.end)) : "";
+    html += '<div class="note">'+per+'. <b>No incluye los retiros al banco</b> ('+clp(retiros)+') porque es tu plata, no un gasto. '
+          + 'Las comisiones de Mercado Pago ('+clp(com)+') ya están descontadas de las ventas.</div>';
+    $("pnlBox").innerHTML = html;
+  }
+
+  function renderGastos(){
+    var rows = GASTOS.slice().sort(function(a,b){ return (b.fecha||"").localeCompare(a.fecha||""); });
+    $("g-rows").innerHTML = rows.length ? rows.map(function(x){
+      return '<tr><td>'+fecha(x.fecha)+'</td><td class="mini">'+(x.categoria||"")+'</td>'
+        + '<td class="mini">'+(x.desc||"")+'</td><td class="r">'+clp(x.monto)+'</td>'
+        + '<td class="r"><button class="gdel" data-id="'+x.id+'">✕</button></td></tr>';
+    }).join("") : '<tr><td colspan="5" class="mini" style="padding:18px;text-align:center">Sin gastos registrados aún.</td></tr>';
+    var tot = GASTOS.reduce(function(s,x){ return s+(Number(x.monto)||0); },0);
+    $("g-total").textContent = GASTOS.length ? (GASTOS.length+" · "+clp(tot)) : "";
+    Array.prototype.forEach.call(document.querySelectorAll(".gdel"), function(b){
+      b.addEventListener("click", function(){ borrarGasto(b.getAttribute("data-id")); });
+    });
+  }
+
+  function renderAll(){ renderFlujo(); renderResultado(); renderGastos(); }
+
+  // ----- carga de datos -----
   function cargarUltimo(){
     estado("Buscando último reporte…", true);
     fetch(API + "?action=cf_fetch", { headers: auth() })
       .then(function(r){ if(r.status===401){ setToken(""); showLogin(); throw new Error("401"); } return r.json(); })
       .then(function(j){
-        if(j && j.ok && !j.pending && j.movimientos && j.movimientos.length){ render(j); }
+        if(j && j.ok && !j.pending && j.movimientos && j.movimientos.length){ REPORTE=j; renderAll(); setEstadoReporte(); }
         else { estado("Aún no hay reporte. Pulsa “Sincronizar” para generar tu flujo de caja.", false); }
       })
       .catch(function(e){ if(String(e.message)!=="401") estado("No se pudo cargar. Pulsa “Sincronizar”.", false); });
   }
+  function setEstadoReporte(){
+    if(!REPORTE) return;
+    var per = REPORTE.begin ? (fecha(REPORTE.begin)+" → "+fecha(REPORTE.end)) : "";
+    var gen = REPORTE.creado ? (" · generado "+fecha(REPORTE.creado)) : "";
+    estado("Reporte: " + per + gen, false);
+  }
+  function cargarGastos(){
+    fetch(API + "?action=gastos_list", { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ GASTOS = (j && j.ok && Array.isArray(j.gastos)) ? j.gastos : []; renderGastos(); renderResultado(); })
+      .catch(function(){});
+  }
+  function guardarGastos(){
+    return fetch(API + "?action=gastos_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ gastos: GASTOS }) })
+      .then(function(r){ return r.json(); });
+  }
 
-  // Sincronizar: genera un reporte nuevo y espera a que esté fresco.
+  // ----- sincronizar (genera reporte fresco) -----
   var syncing = false;
   function sincronizar(){
     if(syncing) return; syncing = true;
-    var dias = $("periodo").value;
-    var t0 = Date.now();
+    var dias = $("periodo").value, t0 = Date.now();
     $("sync").disabled = true;
     estado("Generando reporte en Mercado Pago… puede tardar hasta ~2 min.", true);
     fetch(API + "?action=cf_generate", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ dias: dias }) })
@@ -246,12 +358,30 @@
     fetch(API + "?action=cf_fetch", { headers: auth() })
       .then(function(r){ return r.json(); })
       .then(function(j){
-        var fresh = j && j.ok && !j.pending && j.movimientos && j.movimientos.length
-                 && (!j.creado || (new Date(j.creado).getTime() > (t0 - 90000)));
-        if(fresh){ render(j); $("sync").disabled=false; syncing=false; }
-        else { estado("Generando reporte… ("+((n+1))+") esto puede tardar un momento.", true); setTimeout(function(){ pollFresh(n+1, t0); }, 7000); }
+        var fresh = j && j.ok && !j.pending && j.movimientos && j.movimientos.length && (!j.creado || (new Date(j.creado).getTime() > (t0 - 90000)));
+        if(fresh){ REPORTE=j; renderAll(); setEstadoReporte(); $("sync").disabled=false; syncing=false; }
+        else { estado("Generando reporte… ("+(n+1)+") esto puede tardar un momento.", true); setTimeout(function(){ pollFresh(n+1, t0); }, 7000); }
       })
       .catch(function(){ setTimeout(function(){ pollFresh(n+1, t0); }, 7000); });
+  }
+
+  // ----- gastos: form -----
+  function initGastosForm(){
+    $("g-cat").innerHTML = CATS.map(function(c){ return '<option>'+c+'</option>'; }).join("");
+    var d = new Date(); $("g-fecha").value = d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
+  }
+  function agregarGasto(){
+    var monto = Math.round(Number($("g-monto").value)||0);
+    if(!monto || monto<=0){ $("g-monto").focus(); return; }
+    GASTOS.push({ id: String(Date.now())+Math.floor(Math.random()*1000), fecha: $("g-fecha").value || "", categoria: $("g-cat").value, desc: ($("g-desc").value||"").trim(), monto: monto });
+    $("g-monto").value=""; $("g-desc").value="";
+    renderGastos(); renderResultado();
+    guardarGastos().then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar el gasto.", false); });
+  }
+  function borrarGasto(id){
+    GASTOS = GASTOS.filter(function(x){ return String(x.id)!==String(id); });
+    renderGastos(); renderResultado();
+    guardarGastos();
   }
 
   // ----- arranque / login -----
@@ -278,7 +408,16 @@
       .catch(function(){ btn.disabled=false; btn.textContent="Entrar"; msg.className="msg error"; msg.textContent="Error de conexión."; });
   });
 
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
+    t.addEventListener("click", function(){
+      Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(x){ x.classList.remove("on"); });
+      Array.prototype.forEach.call(document.querySelectorAll(".pane"), function(x){ x.classList.remove("on"); });
+      t.classList.add("on");
+      $("pane-"+t.getAttribute("data-tab")).classList.add("on");
+    });
+  });
   $("sync").addEventListener("click", sincronizar);
+  $("g-add").addEventListener("click", agregarGasto);
   $("logout").addEventListener("click", function(){ setToken(""); showLogin(); });
 </script>
 </body>
