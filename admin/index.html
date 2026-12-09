@@ -622,12 +622,12 @@
   function cargarGastocat(){
     fetch(API + "?action=gastocat_get", { headers: auth() })
       .then(function(r){ return r.json(); })
-      .then(function(j){ GASTOCAT = (j && j.ok && j.gastocat) ? j.gastocat : {}; renderFlujo(); renderResultado(); renderPlanilla(); })
+      .then(function(j){ GASTOCAT = (j && j.ok && j.gastocat) ? j.gastocat : {}; renderFlujo(); renderResultado(); renderPlanilla(); renderSocios(); })
       .catch(function(){});
   }
   function setGastocat(key, val){
     if(val) GASTOCAT[key] = val; else delete GASTOCAT[key];
-    renderFlujo(); renderResultado(); renderPlanilla();
+    renderFlujo(); renderResultado(); renderPlanilla(); renderSocios();
     fetch(API + "?action=gastocat_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ gastocat: GASTOCAT }) })
       .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
   }
@@ -1143,7 +1143,7 @@
   function cargarGastos(){
     fetch(API + "?action=gastos_list", { headers: auth() })
       .then(function(r){ return r.json(); })
-      .then(function(j){ GASTOS = (j && j.ok && Array.isArray(j.gastos)) ? j.gastos : []; renderGastos(); renderResultado(); renderPlanilla(); renderDesglose(); })
+      .then(function(j){ GASTOS = (j && j.ok && Array.isArray(j.gastos)) ? j.gastos : []; renderGastos(); renderResultado(); renderPlanilla(); renderDesglose(); renderSocios(); })
       .catch(function(){});
   }
   function guardarGastos(){
@@ -1187,12 +1187,12 @@
     if(!monto || monto<=0){ $("g-monto").focus(); return; }
     GASTOS.push({ id: String(Date.now())+Math.floor(Math.random()*1000), fecha: $("g-fecha").value || "", categoria: $("g-cat").value, desc: ($("g-desc").value||"").trim(), por: $("g-por").value, monto: monto });
     $("g-monto").value=""; $("g-desc").value="";
-    renderGastos(); renderResultado(); renderPlanilla(); renderDesglose();
+    renderGastos(); renderResultado(); renderPlanilla(); renderDesglose(); renderSocios();
     guardarGastos().then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar el gasto.", false); });
   }
   function borrarGasto(id){
     GASTOS = GASTOS.filter(function(x){ return String(x.id)!==String(id); });
-    renderGastos(); renderResultado(); renderPlanilla(); renderDesglose();
+    renderGastos(); renderResultado(); renderPlanilla(); renderDesglose(); renderSocios();
     guardarGastos();
   }
 
