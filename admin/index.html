@@ -133,6 +133,13 @@
     background:linear-gradient(180deg,var(--accent2),var(--accent));box-shadow:0 1px 3px rgba(232,116,12,.3)}
   .gdel{cursor:pointer;color:var(--err);background:none;border:0;font-size:15px;padding:2px 6px}
 
+  /* selector de meses (Flujo de caja) */
+  .mesbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px}
+  .mesbar .lab{font-size:11px;font-weight:700;color:var(--dim);margin-right:2px;text-transform:uppercase;letter-spacing:.4px}
+  .mchip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--dim);font-size:12px;font-weight:600;cursor:pointer;transition:all .12s}
+  .mchip:hover{border-color:#cdd2d8}
+  .mchip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+
   /* barra de búsqueda + filtros */
   .movbar{margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
   #buscar{min-width:220px;flex:0 0 auto}
@@ -250,6 +257,7 @@
     <!-- ---- PANE FLUJO DE CAJA ---- -->
     <div class="pane on" id="pane-flujo">
       <div class="saldo" id="saldoBox"></div>
+      <div class="mesbar" id="mesbar" style="display:none"></div>
       <div class="cards" id="cards"></div>
       <div class="grafico" id="graficoBox"></div>
       <div class="movbar" id="movbar" style="display:none">
@@ -331,7 +339,7 @@
   var GASTOCAT = {};       // categoría de gastos pagados con MP { clave: categoria }
   var CATS = ["Miel","Ingredientes","Botellas y tapas","Etiquetas y packaging","Publicidad","Envíos y logística","Artefactos","Abogados","Contabilidad","Arriendo","Softwares y suscripciones","Otros"];
   var PERSONAS = ["Enrique","Gonzalo"];
-  var filtro = "todos", busqueda = "";
+  var filtro = "todos", busqueda = "", mesFlujo = "";
   var FILTROS = [{k:"todos",label:"Todos"},{k:"ventas",label:"Ventas"},{k:"gasto_mp",label:"Gastos"},{k:"envios",label:"Envíos"},{k:"devol",label:"Devoluciones"},{k:"retiro",label:"Retiros"}];
   function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
@@ -376,6 +384,18 @@
     var movs = (REPORTE && REPORTE.movimientos) || [];
     var counted = movs.filter(cuentaDe);
     counted.sort(function(a,b){ return new Date(b.fecha) - new Date(a.fecha); });
+    // selector de meses: filtra KPIs + tabla (el gráfico lo hace renderGrafico)
+    var mesesSet = {}; counted.forEach(function(x){ if(x.fecha) mesesSet[String(x.fecha).slice(0,7)] = 1; });
+    var mesesF = Object.keys(mesesSet).sort();
+    if(mesFlujo && mesesF.indexOf(mesFlujo)===-1) mesFlujo = "";
+    if(mesesF.length > 1){
+      $("mesbar").style.display = "flex";
+      $("mesbar").innerHTML = '<span class="lab">Mes</span>'
+        + '<span class="mchip'+(mesFlujo===""?" on":"")+'" data-m="">Todos</span>'
+        + mesesF.map(function(k){ return '<span class="mchip'+(mesFlujo===k?" on":"")+'" data-m="'+k+'">'+mesLabel(k)+'</span>'; }).join("");
+      Array.prototype.forEach.call(document.querySelectorAll("#mesbar .mchip"), function(c){ c.addEventListener("click", function(){ mesFlujo = c.getAttribute("data-m"); renderFlujo(); renderGrafico(); }); });
+    } else { $("mesbar").style.display = "none"; }
+    if(mesFlujo) counted = counted.filter(function(x){ return String(x.fecha||"").slice(0,7) === mesFlujo; });
     var ent=0, sal=0, ret=0;
     counted.forEach(function(x){ ent+=x.credito; sal+=x.debito; if(cuentaDe(x)==="retiro") ret+=x.debito; });
     var neto = ent - sal;
@@ -639,11 +659,16 @@
   function renderGrafico(){
     var box = $("graficoBox"); if(!box) return;
     if(!REPORTE || !REPORTE.movimientos || !REPORTE.begin){ box.style.display="none"; return; }
-    var begin = new Date(REPORTE.begin).getTime(), end = new Date(REPORTE.end).getTime(), semana = 7*86400000;
+    var begin, end, semana = 7*86400000;
+    if(mesFlujo){
+      var yy = parseInt(mesFlujo.slice(0,4),10), mm = parseInt(mesFlujo.slice(5,7),10);
+      begin = new Date(yy, mm-1, 1).getTime(); end = new Date(yy, mm, 0, 23,59,59).getTime();
+    } else { begin = new Date(REPORTE.begin).getTime(); end = new Date(REPORTE.end).getTime(); }
     var nB = Math.max(1, Math.ceil((end-begin)/semana)); if(nB>20) nB=20;
     var buckets = []; for(var i=0;i<nB;i++) buckets.push(0);
     (REPORTE.movimientos).forEach(function(x){
       if(cuentaDe(x)!=="ventas") return;
+      if(mesFlujo && String(x.fecha||"").slice(0,7)!==mesFlujo) return;
       var idx = Math.floor((new Date(x.fecha).getTime()-begin)/semana);
       if(idx<0) idx=0; if(idx>=nB) idx=nB-1;
       buckets[idx] += (x.credito - x.debito);
@@ -658,7 +683,7 @@
     var svg = '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="130" preserveAspectRatio="none" style="display:block">'
       + '<defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9e3d"/><stop offset="1" stop-color="#e8740c"/></linearGradient></defs>'
       + '<line x1="0" y1="'+(H-14)+'" x2="'+W+'" y2="'+(H-14)+'" stroke="#eef0f2" stroke-width="1"/>' + bars + '</svg>';
-    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h3>Ventas por semana</h3><span class="mini">'+nB+' semanas · pasa el mouse para ver cada una</span></div>' + svg;
+    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h3>Ventas por semana'+(mesFlujo?" · "+mesLabel(mesFlujo):"")+'</h3><span class="mini">'+nB+' semanas · pasa el mouse para ver cada una</span></div>' + svg;
     box.style.display="block";
   }
 
