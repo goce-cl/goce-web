@@ -415,5 +415,18 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- sonda temporal: detalle de un pago (ver si trae items/cantidad) ---
+  if (action === "pay_detail") {
+    const MP = process.env.MP_ACCESS_TOKEN || "";
+    const id = (req.query && req.query.id) || "";
+    if (!MP || !id) { res.status(200).json({ ok: false, error: "falta token o id" }); return; }
+    try {
+      const r = await fetch("https://api.mercadopago.com/v1/payments/" + encodeURIComponent(id), { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(8000) });
+      const p = await r.json();
+      res.status(200).json({ ok: true, status: p.status, desc: p.description, items: (p.additional_info && p.additional_info.items) || [] });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   res.status(400).json({ ok: false, error: "accion-desconocida" });
 };
