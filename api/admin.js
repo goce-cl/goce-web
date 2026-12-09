@@ -207,7 +207,7 @@ module.exports = async (req, res) => {
       const csv = await dr.text();
       if (req.query && req.query.raw) { res.status(200).json({ ok: true, muestra: csv.slice(0, 900) }); return; }
       const movimientos = parseReleaseCSV(csv);
-      res.status(200).json({ ok: true, pending: false, file: rep.file_name, begin: rep.begin_date, end: rep.end_date, generado: rep.generation_date, total: movimientos.length, movimientos: movimientos });
+      res.status(200).json({ ok: true, pending: false, file: rep.file_name, begin: rep.begin_date, end: rep.end_date, creado: rep.date_created || rep.generation_date || null, total: movimientos.length, movimientos: movimientos });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }

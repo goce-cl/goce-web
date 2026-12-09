@@ -10,7 +10,7 @@
   :root{
     --bg:#1f1209; --card:rgba(255,255,255,.055); --line:rgba(255,255,255,.13);
     --accent:#F2AA8A; --accent2:#ff8a3d; --txt:#fff; --dim:rgba(255,255,255,.60);
-    --err:#ff7b7b; --ok:#8fe3a8; --ml:#7fd1e3;
+    --err:#ff7b7b; --ok:#8fe3a8; --ml:#7fd1e3; --pur:#c9b5e8;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:'Helvetica Neue',Arial,sans-serif;color:var(--txt);min-height:100vh;
@@ -18,6 +18,7 @@
 
   /* ---------- LOGIN ---------- */
   .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .login-wrap.hide{display:none}
   .login-card{width:100%;max-width:370px;background:var(--card);border:1px solid var(--line);
     border-radius:18px;padding:28px 24px;backdrop-filter:blur(8px)}
   .brand{text-align:center;margin-bottom:16px}
@@ -38,39 +39,43 @@
   /* ---------- PANEL ---------- */
   #panel{display:none}
   #panel.show{display:block}
-  .login-wrap.hide{display:none}
   .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;
     padding:16px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
   .topbar .lt{display:flex;align-items:center;gap:12px}
   .topbar img{height:30px}
   .topbar h2{font-size:17px;font-weight:800}
   .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  select.sel,.ghost{padding:8px 12px;border-radius:10px;border:1px solid var(--line);
+  select.sel,.ghost{padding:9px 12px;border-radius:10px;border:1px solid var(--line);
     background:rgba(0,0,0,.25);color:#fff;font-size:13px;cursor:pointer;outline:none}
   .ghost:hover{border-color:var(--accent)}
+  .sync{padding:9px 16px;border:0;border-radius:10px;cursor:pointer;font-size:13px;font-weight:800;
+    color:#2a1810;background:linear-gradient(180deg,var(--accent),var(--accent2))}
+  .sync:disabled{opacity:.6;cursor:default}
   .content{padding:20px;max-width:1040px;margin:0 auto}
-  .tag{font-size:12px;color:var(--dim);margin-bottom:14px}
+  .estado{font-size:13px;color:var(--dim);margin-bottom:16px;min-height:18px;display:flex;align-items:center;gap:8px}
+  .spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--accent);
+    border-radius:50%;display:inline-block;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
 
-  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
   .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
   .kpi .k{font-size:12px;color:var(--dim);margin-bottom:6px}
   .kpi .v{font-size:22px;font-weight:800;letter-spacing:-.5px}
-  .kpi.good .v{color:var(--ok)} .kpi.ml .v{color:var(--ml)}
-  .kpi.cost .v{color:var(--accent)} .kpi.bad .v{color:var(--err)} .kpi.dep .v{color:#c9b5e8}
+  .kpi.in .v{color:var(--ok)} .kpi.out .v{color:var(--err)}
+  .kpi.ret .v{color:var(--accent)} .kpi.net .v{color:#fff}
+  .kpi.net.pos .v{color:var(--ok)} .kpi.net.neg .v{color:var(--err)}
 
-  .tablewrap{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .tablewrap{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:8px}
   .thead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
   .thead h3{font-size:15px;font-weight:800}
   .scroll{overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-size:13px;min-width:620px}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:580px}
   th,td{text-align:left;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.07);white-space:nowrap}
   th{color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
   td.r,th.r{text-align:right}
-  tr.off td{opacity:.42}
-  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700}
-  .desc{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .state{display:flex;align-items:center;justify-content:center;padding:40px;color:var(--dim)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(255,255,255,.08)}
   .mini{color:var(--dim);font-size:11px}
+  .state{display:flex;align-items:center;justify-content:center;padding:40px;color:var(--dim);text-align:center}
   .note{margin-top:16px;font-size:12px;color:var(--dim);line-height:1.5;
     background:rgba(0,0,0,.18);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
   @media(max-width:520px){ .content{padding:14px} .kpi .v{font-size:19px} }
@@ -101,48 +106,43 @@
   <div class="topbar">
     <div class="lt">
       <img src="/logo-goce.png" alt="GOCE" />
-      <h2>Finanzas</h2>
+      <h2>Flujo de caja</h2>
     </div>
     <div class="controls">
       <select class="sel" id="periodo">
-        <option value="30">Últimos 30 días</option>
-        <option value="90" selected>Últimos 90 días</option>
-        <option value="180">Últimos 180 días</option>
-        <option value="365">Último año</option>
+        <option value="30">30 días</option>
+        <option value="90" selected>90 días</option>
+        <option value="180">180 días</option>
+        <option value="365">1 año</option>
       </select>
-      <button class="ghost" id="refresh">↻ Actualizar</button>
+      <button class="sync" id="sync">↻ Sincronizar</button>
       <button class="ghost" id="logout">Salir</button>
     </div>
   </div>
 
   <div class="content">
-    <div class="tag" id="tag">—</div>
+    <div class="estado" id="estado"></div>
     <div class="cards" id="cards"></div>
 
-    <div class="tablewrap">
+    <div class="tablewrap" id="tablewrap" style="display:none">
       <div class="thead">
-        <h3>Movimientos de Mercado Pago</h3>
+        <h3>Movimientos</h3>
         <span class="mini" id="count"></span>
       </div>
       <div class="scroll">
         <table>
           <thead>
-            <tr>
-              <th>Fecha</th><th>Canal</th><th>Descripción</th>
-              <th class="r">Bruto</th><th class="r">Comisión</th><th class="r">Neto</th><th>Estado</th>
-            </tr>
+            <tr><th>Fecha</th><th>Cuenta</th><th>Detalle</th><th class="r">Entra</th><th class="r">Sale</th></tr>
           </thead>
-          <tbody id="rows">
-            <tr><td colspan="7"><div class="state" id="loading">Cargando movimientos…</div></td></tr>
-          </tbody>
+          <tbody id="rows"></tbody>
         </table>
       </div>
     </div>
 
     <div class="note">
-      💡 <b>Entradas en vivo desde Mercado Pago</b> (ventas tienda + Mercado Libre + comisiones).
-      Faltan por sumar: los <b>retiros al banco</b> y otras salidas — eso lo agregamos en la próxima fase
-      (carga de reporte / movimiento manual) para tener el flujo de caja 100% completo.
+      🏦 <b>Flujo de caja completo de Mercado Pago</b> (Reporte de Liberaciones): incluye ventas, comisiones,
+      envíos, devoluciones y los <b>retiros al banco</b>. Se excluyen los movimientos internos de reserva
+      (bloqueo/desbloqueo) que se anulan solos. El reporte se genera al pulsar <b>Sincronizar</b> y puede tardar hasta ~2 min.
     </div>
   </div>
 </div>
@@ -153,99 +153,112 @@
   var $ = function(id){ return document.getElementById(id); };
   function getToken(){ try{ return sessionStorage.getItem(KEY) || ""; }catch(e){ return ""; } }
   function setToken(t){ try{ if(t) sessionStorage.setItem(KEY,t); else sessionStorage.removeItem(KEY); }catch(e){} }
+  function auth(){ return { "Authorization":"Bearer "+getToken() }; }
 
-  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); cargar(); }
+  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); cargarUltimo(); }
   function showLogin(){ $("panel").classList.remove("show"); $("loginWrap").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); },50); }
 
-  // ----- Plan de cuentas (clasificación automática) -----
+  // ----- Plan de cuentas (sobre el Reporte de Liberaciones) -----
+  // Solo se cuentan movimientos reales; los reserve_for_* (internos) se excluyen.
+  var MAP = { payment:"ventas", shipping:"envios", refund:"devol", payout:"retiro", mediation:"disputa" };
   var CUENTAS = {
-    tienda:   { label:"Venta tienda (goce.cl)", cls:"good" },
-    ml:       { label:"Venta Mercado Libre",    cls:"ml" },
-    envios_ml:{ label:"Envío Mercado Libre",    cls:"ml" },
-    gasto_susc:{ label:"Gasto (suscripción)",   cls:"cost" },
-    deposito: { label:"Depósito / aporte",      cls:"dep" },
-    devol:    { label:"Devolución / contracargo",cls:"bad" }
+    ventas:  { label:"Ventas",          color:"#8fe3a8" },
+    envios:  { label:"Envíos",          color:"#7fd1e3" },
+    devol:   { label:"Devolución",      color:"#ff7b7b" },
+    retiro:  { label:"Retiro al banco", color:"#F2AA8A" },
+    disputa: { label:"Disputa",         color:"#c9b5e8" }
   };
-  function cuentaDe(m){
-    if(m.estado==="refunded" || m.estado==="charged_back") return "devol";
-    if(m.operacion==="account_fund") return "deposito";        // plata que se agrega a la cuenta
-    if(m.operacion==="recurring_payment") return "gasto_susc"; // suscripciones que pagas (Uber, etc.)
-    var ref=(m.referencia||""), desc=(m.descripcion||"");
-    if(/^GOCE-/i.test(ref) || /^GOCE:/i.test(desc)) return "tienda";
-    if(/marketplace_shipment/i.test(desc)) return "envios_ml";
-    return "ml";
-  }
+  function cuentaDe(x){ return MAP[x.desc] || null; }
   function clp(n){ n=Math.round(n||0); return (n<0?"-$":"$") + Math.abs(n).toLocaleString("es-CL"); }
-  function fecha(s){ try{ var d=new Date(s); return ("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear(); }catch(e){ return s||""; } }
-  var ESTADO = { approved:{t:"Aprobado",c:"#8fe3a8"}, refunded:{t:"Devuelto",c:"#ff7b7b"}, charged_back:{t:"Contracargo",c:"#ff7b7b"}, rejected:{t:"Rechazado",c:"#9aa0a6"}, pending:{t:"Pendiente",c:"#F2AA8A"}, in_process:{t:"En proceso",c:"#F2AA8A"} };
+  function fecha(s){ try{ var d=new Date(s); return ("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear(); }catch(e){ return (s||"").slice(0,10); } }
+
+  function estado(txt, spin){ $("estado").innerHTML = (spin?'<span class="spin"></span>':"") + (txt||""); }
 
   function render(data){
     var movs = data.movimientos || [];
-    var sum = { tienda:0, ml:0, comision:0, devol:0, gasto:0, deposito:0 };
-    movs.forEach(function(m){
-      var cta = cuentaDe(m);
-      if(cta==="devol"){ sum.devol += m.bruto; return; }
-      if(m.estado!=="approved") return;
-      if(cta==="tienda"){ sum.tienda += m.neto; sum.comision += m.comision; }
-      else if(cta==="ml" || cta==="envios_ml"){ sum.ml += m.neto; sum.comision += m.comision; }
-      else if(cta==="gasto_susc"){ sum.gasto += m.bruto; }
-      else if(cta==="deposito"){ sum.deposito += m.bruto; }
-    });
-    var netoVentas = sum.tienda + sum.ml - sum.devol;
+    var counted = movs.filter(cuentaDe);
+    counted.sort(function(a,b){ return new Date(b.fecha) - new Date(a.fecha); });
 
-    // KPIs
+    var ent=0, sal=0, ret=0;
+    counted.forEach(function(x){ ent+=x.credito; sal+=x.debito; if(cuentaDe(x)==="retiro") ret+=x.debito; });
+    var neto = ent - sal;
+
     var cards = [
-      { k:"Venta tienda (goce.cl)", v:clp(sum.tienda), cls:"good" },
-      { k:"Venta Mercado Libre",    v:clp(sum.ml),     cls:"ml" },
-      { k:"Comisiones Mercado Pago",v:clp(sum.comision),cls:"cost" },
-      { k:"Neto por ventas",        v:clp(netoVentas), cls:"" }
+      { k:"Entradas",        v:clp(ent),  cls:"in" },
+      { k:"Salidas",         v:clp(sal),  cls:"out" },
+      { k:"Retiros al banco",v:clp(ret),  cls:"ret" },
+      { k:"Flujo neto",      v:clp(neto), cls:"net "+(neto>=0?"pos":"neg") }
     ];
-    if(sum.gasto>0)    cards.push({ k:"Gastos (suscripciones)", v:clp(sum.gasto), cls:"cost" });
-    if(sum.deposito>0) cards.push({ k:"Depósitos / aportes",    v:clp(sum.deposito), cls:"dep" });
-    if(sum.devol>0)    cards.push({ k:"Devoluciones",           v:clp(sum.devol), cls:"bad" });
     $("cards").innerHTML = cards.map(function(c){
       return '<div class="kpi '+c.cls+'"><div class="k">'+c.k+'</div><div class="v">'+c.v+'</div></div>';
     }).join("");
 
-    // Tabla
-    if(!movs.length){
-      $("rows").innerHTML = '<tr><td colspan="7"><div class="state">No hay movimientos en este período.</div></td></tr>';
+    if(!counted.length){
+      $("tablewrap").style.display="none";
     } else {
-      $("rows").innerHTML = movs.map(function(m){
-        var cta = CUENTAS[cuentaDe(m)] || {label:"Otro",cls:""};
-        var es = ESTADO[m.estado] || {t:m.estado,c:"#9aa0a6"};
-        var off = (m.estado!=="approved") ? " off" : "";
-        return '<tr class="'+off.trim()+'">'
-          + '<td>'+fecha(m.fecha)+'</td>'
-          + '<td><span class="pill" style="background:rgba(255,255,255,.08);color:'+( {good:"#8fe3a8",ml:"#7fd1e3",bad:"#ff7b7b"}[cta.cls]||"#fff")+'">'+cta.label+'</span></td>'
-          + '<td class="desc" title="'+(m.descripcion||"").replace(/"/g,"&quot;")+'">'+(m.descripcion||"")+'</td>'
-          + '<td class="r">'+clp(m.bruto)+'</td>'
-          + '<td class="r mini">'+(m.comision?("-"+clp(m.comision).replace("$","$")):"—")+'</td>'
-          + '<td class="r"><b>'+clp(m.neto)+'</b></td>'
-          + '<td><span style="color:'+es.c+'">'+es.t+'</span></td>'
+      $("tablewrap").style.display="";
+      $("rows").innerHTML = counted.map(function(x){
+        var c = CUENTAS[cuentaDe(x)];
+        var detalle = x.subunidad || x.metodo || "—";
+        return '<tr>'
+          + '<td>'+fecha(x.fecha)+'</td>'
+          + '<td><span class="pill" style="color:'+c.color+'">'+c.label+'</span></td>'
+          + '<td class="mini">'+detalle+'</td>'
+          + '<td class="r" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
+          + '<td class="r" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td>'
           + '</tr>';
       }).join("");
+      $("count").textContent = counted.length + " movimientos";
     }
-    $("count").textContent = movs.length + " movimientos";
-    $("tag").textContent = "Período: últimos " + (data.dias||"?") + " días · " + (data.total||movs.length) + " pagos en Mercado Pago";
+
+    var per = data.begin ? (fecha(data.begin)+" → "+fecha(data.end)) : "";
+    var gen = data.creado ? (" · generado "+fecha(data.creado)) : "";
+    estado("Reporte: " + per + gen, false);
   }
 
-  function cargar(){
-    var t = getToken(); if(!t){ showLogin(); return; }
-    var dias = $("periodo").value;
-    $("rows").innerHTML = '<tr><td colspan="7"><div class="state">Cargando movimientos…</div></td></tr>';
-    $("count").textContent = "";
-    fetch(API + "?action=movimientos&dias=" + dias, { headers:{ "Authorization":"Bearer "+t } })
+  // Al entrar: muestra el último reporte disponible (aunque sea de antes), o invita a sincronizar.
+  function cargarUltimo(){
+    estado("Buscando último reporte…", true);
+    fetch(API + "?action=cf_fetch", { headers: auth() })
       .then(function(r){ if(r.status===401){ setToken(""); showLogin(); throw new Error("401"); } return r.json(); })
-      .then(function(j){ if(j && j.ok){ render(j); } else { $("rows").innerHTML = '<tr><td colspan="7"><div class="state">No se pudo leer Mercado Pago. Intenta de nuevo.</div></td></tr>'; } })
-      .catch(function(e){ if(String(e.message)!=="401"){ $("rows").innerHTML = '<tr><td colspan="7"><div class="state">Error de conexión.</div></td></tr>'; } });
+      .then(function(j){
+        if(j && j.ok && !j.pending && j.movimientos && j.movimientos.length){ render(j); }
+        else { estado("Aún no hay reporte. Pulsa “Sincronizar” para generar tu flujo de caja.", false); }
+      })
+      .catch(function(e){ if(String(e.message)!=="401") estado("No se pudo cargar. Pulsa “Sincronizar”.", false); });
+  }
+
+  // Sincronizar: genera un reporte nuevo y espera a que esté fresco.
+  var syncing = false;
+  function sincronizar(){
+    if(syncing) return; syncing = true;
+    var dias = $("periodo").value;
+    var t0 = Date.now();
+    $("sync").disabled = true;
+    estado("Generando reporte en Mercado Pago… puede tardar hasta ~2 min.", true);
+    fetch(API + "?action=cf_generate", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ dias: dias }) })
+      .then(function(r){ return r.json(); })
+      .then(function(){ setTimeout(function(){ pollFresh(0, t0); }, 6000); })
+      .catch(function(){ estado("Error al pedir el reporte. Intenta de nuevo.", false); $("sync").disabled=false; syncing=false; });
+  }
+  function pollFresh(n, t0){
+    if(n > 26){ estado("El reporte está tardando más de lo normal. Pulsa “Sincronizar” de nuevo en un rato.", false); $("sync").disabled=false; syncing=false; return; }
+    fetch(API + "?action=cf_fetch", { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        var fresh = j && j.ok && !j.pending && j.movimientos && j.movimientos.length
+                 && (!j.creado || (new Date(j.creado).getTime() > (t0 - 90000)));
+        if(fresh){ render(j); $("sync").disabled=false; syncing=false; }
+        else { estado("Generando reporte… ("+((n+1))+") esto puede tardar un momento.", true); setTimeout(function(){ pollFresh(n+1, t0); }, 7000); }
+      })
+      .catch(function(){ setTimeout(function(){ pollFresh(n+1, t0); }, 7000); });
   }
 
   // ----- arranque / login -----
   (function(){
     var t = getToken();
     if(!t){ showLogin(); return; }
-    fetch(API + "?action=check", { headers:{ "Authorization":"Bearer "+t } })
+    fetch(API + "?action=check", { headers: auth() })
       .then(function(r){ if(r.ok){ showPanel(); } else { setToken(""); showLogin(); } })
       .catch(function(){ showLogin(); });
   })();
@@ -265,8 +278,7 @@
       .catch(function(){ btn.disabled=false; btn.textContent="Entrar"; msg.className="msg error"; msg.textContent="Error de conexión."; });
   });
 
-  $("refresh").addEventListener("click", cargar);
-  $("periodo").addEventListener("change", cargar);
+  $("sync").addEventListener("click", sincronizar);
   $("logout").addEventListener("click", function(){ setToken(""); showLogin(); });
 </script>
 </body>
