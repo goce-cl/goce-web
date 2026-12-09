@@ -677,20 +677,17 @@
       if(!x.fecha) return; var d = data[String(x.fecha).slice(0,7)]; if(!d) return;
       var cuenta = cuentaDe(x);
       if(cuenta === "ventas"){
-        d.com += Math.abs(x.comision||0);
-        if(x.credito > 0){
-          var bruto = x.bruto || x.credito;
-          var canal = MAYORISTA[movKey(x)] ? "may" : (x.unidad==="Mercado Libre" ? "ml" : (x.unidad==="Mercado Pago" ? "web" : "otro"));
-          d[canal] += bruto;
-        }
-        if(x.debito > 0) d.devol += x.debito;
+        var com = Math.abs(x.comision||0);
+        var canal = MAYORISTA[movKey(x)] ? "may" : (x.unidad==="Mercado Libre" ? "ml" : (x.unidad==="Mercado Pago" ? "web" : "otro"));
+        d[canal] += (x.credito - x.debito) + com;   // bruto = neto + comisión (cuadra exacto con el resultado)
+        d.com += com;
       } else if(cuenta === "envios"){
-        d.com += Math.abs(x.comision||0);
-        if(x.credito > 0) d.envios += (x.bruto || x.credito);
-        if(x.debito > 0) d.devol += x.debito;
-      } else if(cuenta === "devol"){ d.devol -= (x.credito - x.debito); }
-      else if(cuenta === "disputa"){ d.devol += (x.debito - x.credito); }
-      else if(cuenta === "gasto_mp"){
+        var come = Math.abs(x.comision||0);
+        d.envios += (x.credito - x.debito) + come;
+        d.com += come;
+      } else if(cuenta === "devol" || cuenta === "disputa"){
+        d.devol += -(x.credito - x.debito);   // ajuste: egreso negativo cuando recuperas plata
+      } else if(cuenta === "gasto_mp"){
         var monto = x.debito - x.credito;
         if(monto > 0){ var c = GASTOCAT[movKey(x)] || "Sin clasificar (MP)"; if(c === "Sin clasificar (MP)") d.sinclas += monto; else d.cats[c] = (d.cats[c]||0) + monto; }
       }
