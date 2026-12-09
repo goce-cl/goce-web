@@ -513,5 +513,54 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- Meta Ads: resumen de campañas en vivo (token-gated). Lee META_ACCESS_TOKEN + META_AD_ACCOUNT_ID
+  //     de variables de entorno de Vercel (NUNCA en el código). META_API_VERSION es opcional. ---
+  if (action === "metaads") {
+    const TOK = process.env.META_ACCESS_TOKEN || "";
+    const ACC = String(process.env.META_AD_ACCOUNT_ID || "").replace(/^act_/, "").replace(/[^0-9]/g, "");
+    const VER = String(process.env.META_API_VERSION || "v22.0").replace(/[^v0-9.]/gi, "");
+    if (!TOK || !ACC) { res.status(200).json({ ok: false, error: "sin-token-meta" }); return; }
+    const preset = String((req.query && req.query.preset) || "maximum").replace(/[^a-z0-9_]/gi, "") || "maximum";
+    const base = "https://graph.facebook.com/" + VER + "/act_" + ACC;
+    const tk = "access_token=" + encodeURIComponent(TOK);
+    function actVal(arr, type) { if (!Array.isArray(arr)) return 0; for (let i = 0; i < arr.length; i++) { if (arr[i] && arr[i].action_type === type) return Number(arr[i].value) || 0; } return 0; }
+    try {
+      // 1) campañas: nombre, estado, objetivo, presupuesto (CLP = sin decimales, 1:1)
+      const cr = await fetch(base + "/campaigns?fields=name,effective_status,objective,daily_budget,lifetime_budget&limit=200&" + tk, { signal: AbortSignal.timeout(12000) });
+      const cj = await cr.json();
+      if (cj && cj.error) { res.status(200).json({ ok: false, error: String(cj.error.message || "error-meta").slice(0, 200), code: cj.error.code || 0 }); return; }
+      const camps = Array.isArray(cj.data) ? cj.data : [];
+      // 2) insights por campaña (gasto, impresiones, alcance, clics, ctr, cpc, cpm, frecuencia, acciones)
+      const ir = await fetch(base + "/insights?level=campaign&fields=campaign_id,spend,impressions,reach,clicks,ctr,cpc,cpm,frequency,actions,cost_per_action_type&date_preset=" + preset + "&limit=500&" + tk, { signal: AbortSignal.timeout(15000) });
+      const ij = await ir.json();
+      const ins = {};
+      if (ij && Array.isArray(ij.data)) ij.data.forEach(function (x) { if (x && x.campaign_id) ins[x.campaign_id] = x; });
+      const out = camps.map(function (c) {
+        const m = ins[c.id] || {};
+        return {
+          id: String(c.id),
+          nombre: String(c.name || "").slice(0, 120),
+          estado: String(c.effective_status || ""),
+          objetivo: String(c.objetivo || c.objective || ""),
+          presupuestoDia: Math.round(Number(c.daily_budget) || 0),
+          gasto: Math.round(Number(m.spend) || 0),
+          impresiones: Math.round(Number(m.impressions) || 0),
+          alcance: Math.round(Number(m.reach) || 0),
+          clics: Math.round(Number(m.clicks) || 0),
+          linkClicks: Math.round(actVal(m.actions, "link_click")),
+          compras: Math.round(actVal(m.actions, "purchase") || actVal(m.actions, "omni_purchase")),
+          mensajes: Math.round(actVal(m.actions, "onsite_conversion.messaging_conversation_started_7d")),
+          ctr: Number(m.ctr) || 0,
+          cpc: Math.round(Number(m.cpc) || 0),
+          cpm: Math.round(Number(m.cpm) || 0),
+          frecuencia: Number(m.frequency) || 0,
+          costoLinkClick: Math.round(actVal(m.cost_per_action_type, "link_click"))
+        };
+      });
+      res.status(200).json({ ok: true, cuenta: ACC, preset: preset, campanas: out });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   res.status(400).json({ ok: false, error: "accion-desconocida" });
 };

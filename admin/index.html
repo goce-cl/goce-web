@@ -185,6 +185,25 @@
   .srow .q{font-weight:800}
   @media (max-width:520px){ .prodkpis{grid-template-columns:1fr} }
 
+  /* Meta Ads */
+  .adsel{padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--txt);font-weight:700;font-size:13px;cursor:pointer}
+  .adtot{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:18px}
+  .adtot .prodkpi .v{font-size:24px}
+  .adcard{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:18px;margin-bottom:14px}
+  .adcard .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .adcard .nm{font-weight:800;font-size:16px;line-height:1.25}
+  .adcard .ob{font-size:12px;color:var(--dim);margin-top:3px}
+  .adstate{font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap}
+  .adstate.on{color:#2b8a5b;background:#e9f7ee;border:1px solid #bfe6cf}
+  .adstate.off{color:#8a6d3b;background:#fcf3e3;border:1px solid #efe0bf}
+  .admet{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .admet .m{background:#faf7f2;border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+  .admet .m .k{font-size:11px;color:var(--dim);font-weight:600}
+  .admet .m .v{font-size:18px;font-weight:800;margin-top:3px}
+  .adspend{font-size:22px;font-weight:800}
+  .adspend small{font-size:12px;color:var(--dim);font-weight:600}
+  @media (max-width:640px){ .adtot{grid-template-columns:1fr} .admet{grid-template-columns:1fr 1fr} }
+
   /* controles por fila: canal / mayorista / categoría de gasto */
   .rowctl{margin-top:5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .canaltag{font-size:10px;font-weight:700;color:var(--dim)}
@@ -305,6 +324,7 @@
       <div class="tab" data-tab="planilla">Planilla</div>
       <div class="tab" data-tab="productos">Productos</div>
       <div class="tab" data-tab="socios">Socios</div>
+      <div class="tab" data-tab="metaads">Meta Ads</div>
     </div>
 
     <!-- ---- PANE FLUJO DE CAJA ---- -->
@@ -383,6 +403,28 @@
       <div class="note">
         Cuenta corriente de cada socio. Se alimenta de las transferencias marcadas como <b>aporte</b> o <b>reembolso</b> (en Flujo de caja)
         y de los gastos marcados como <b>"Retiro de socio"</b>. Nada de esto entra a ventas ni a gastos del negocio.
+      </div>
+    </div>
+
+    <!-- ---- PANE META ADS ---- -->
+    <div class="pane" id="pane-metaads">
+      <div class="prodhead">
+        <select class="adsel" id="ads-preset">
+          <option value="maximum">Desde el inicio</option>
+          <option value="last_7d">Últimos 7 días</option>
+          <option value="last_14d">Últimos 14 días</option>
+          <option value="last_30d">Últimos 30 días</option>
+          <option value="this_month">Este mes</option>
+          <option value="last_month">Mes pasado</option>
+        </select>
+        <button class="gadd" id="ads-refresh" style="width:auto;margin:0;padding:12px 18px">↻ Actualizar</button>
+        <span class="mini" id="ads-status"></span>
+      </div>
+      <div id="metaadsBox"></div>
+      <div class="note">
+        Resumen en vivo de tus campañas de <b>Meta Ads</b> (Instagram/Facebook). Así no tienes que entrar a Meta:
+        ves cada publicación, cuánto llevas gastado y sus números clave. <b>CTR</b> = qué % de los que la vieron pincharon;
+        <b>CPC</b> = cuánto cuesta cada clic; <b>Alcance</b> = personas distintas que la vieron.
       </div>
     </div>
 
@@ -1298,14 +1340,100 @@
       .catch(function(){ btn.disabled=false; btn.textContent="Entrar"; msg.className="msg error"; msg.textContent="Error de conexión."; });
   });
 
+  // ===== META ADS =====
+  var METAADS = null;        // último resultado
+  var metaLoading = false;
+  var OBJ = { OUTCOME_TRAFFIC:"Tráfico", OUTCOME_SALES:"Ventas", OUTCOME_ENGAGEMENT:"Interacción",
+    OUTCOME_AWARENESS:"Reconocimiento", OUTCOME_LEADS:"Clientes potenciales", OUTCOME_APP_PROMOTION:"App",
+    LINK_CLICKS:"Tráfico", CONVERSIONS:"Conversiones", POST_ENGAGEMENT:"Interacción", REACH:"Alcance", MESSAGES:"Mensajes" };
+  function objLabel(o){ return OBJ[o] || (o? String(o).replace(/^OUTCOME_/,"").toLowerCase() : "—"); }
+  function pct(n){ n=Number(n)||0; return (Math.round(n*100)/100).toLocaleString("es-CL")+"%"; }
+
+  function cargarMetaAds(){
+    if(metaLoading) return;
+    metaLoading = true;
+    var preset = $("ads-preset") ? $("ads-preset").value : "maximum";
+    $("ads-status").textContent = "Cargando desde Meta…";
+    $("ads-refresh").disabled = true;
+    fetch(API+"?action=metaads&preset="+encodeURIComponent(preset)+"&_="+Date.now(), { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        metaLoading = false; $("ads-refresh").disabled = false;
+        if(!j || !j.ok){
+          METAADS = null;
+          $("ads-status").textContent = "";
+          var err = (j && j.error) || "error";
+          if(err === "sin-token-meta"){
+            $("metaadsBox").innerHTML = '<div class="adcard"><div class="nm">Falta conectar Meta</div>'
+              + '<div class="ob" style="margin-top:8px;line-height:1.5">Aún no están cargadas las llaves de Meta en el servidor '
+              + '(<b>META_ACCESS_TOKEN</b> y <b>META_AD_ACCOUNT_ID</b>). Avísale a tu asistente para dejarlo conectado.</div></div>';
+          } else {
+            $("metaadsBox").innerHTML = '<div class="adcard"><div class="nm">No se pudo cargar</div>'
+              + '<div class="ob" style="margin-top:8px">Meta respondió: '+esc(err)+'</div></div>';
+          }
+          return;
+        }
+        METAADS = j;
+        $("ads-status").textContent = "Actualizado " + new Date().toLocaleString("es-CL",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+        renderMetaAds();
+      })
+      .catch(function(e){
+        metaLoading = false; $("ads-refresh").disabled = false; $("ads-status").textContent = "";
+        $("metaadsBox").innerHTML = '<div class="adcard"><div class="nm">Error de conexión</div></div>';
+      });
+  }
+
+  function renderMetaAds(){
+    if(!METAADS){ $("metaadsBox").innerHTML=""; return; }
+    var cs = (METAADS.campanas||[]).slice().sort(function(a,b){ return (b.gasto||0)-(a.gasto||0); });
+    if(!cs.length){ $("metaadsBox").innerHTML = '<div class="adcard"><div class="nm">Sin campañas en este período</div><div class="ob" style="margin-top:6px">Prueba con otro rango de fechas.</div></div>'; return; }
+    var tGasto=0, tImpr=0, tClics=0, tAlc=0;
+    cs.forEach(function(c){ tGasto+=c.gasto||0; tImpr+=c.impresiones||0; tClics+=c.linkClicks||c.clics||0; tAlc+=c.alcance||0; });
+    var h = '<div class="adtot">'
+      + '<div class="prodkpi"><div class="k">💸 Total gastado</div><div class="v">'+clp(tGasto)+'</div><div class="s">'+cs.length+' campaña'+(cs.length>1?'s':'')+'</div></div>'
+      + '<div class="prodkpi"><div class="k">👁️ Impresiones</div><div class="v">'+tImpr.toLocaleString("es-CL")+'</div><div class="s">'+tAlc.toLocaleString("es-CL")+' personas alcanzadas</div></div>'
+      + '<div class="prodkpi"><div class="k">🖱️ Clics al link</div><div class="v">'+tClics.toLocaleString("es-CL")+'</div><div class="s">'+(tClics?clp(Math.round(tGasto/tClics)):"$0")+' por clic</div></div>'
+      + '</div>';
+    cs.forEach(function(c){
+      var on = c.estado === "ACTIVE";
+      var stCls = on ? "on" : "off";
+      var stTxt = on ? "Activa" : (c.estado==="PAUSED"?"Pausada":(c.estado||"").replace(/_/g," ").toLowerCase());
+      var mets = [
+        ["👁️ Impresiones", (c.impresiones||0).toLocaleString("es-CL")],
+        ["🙋 Alcance", (c.alcance||0).toLocaleString("es-CL")],
+        ["🖱️ Clics al link", (c.linkClicks||0).toLocaleString("es-CL")],
+        ["📊 CTR", pct(c.ctr)],
+        ["💰 Costo x clic", clp(c.cpc||c.costoLinkClick||0)],
+        ["📣 Costo x 1.000 vistas", clp(c.cpm||0)],
+        ["🔁 Frecuencia", (Math.round((c.frecuencia||0)*10)/10).toLocaleString("es-CL")],
+        [ c.compras>0 ? "🛒 Compras" : "📅 Presupuesto/día", c.compras>0 ? (c.compras).toLocaleString("es-CL") : clp(c.presupuestoDia||0) ]
+      ];
+      h += '<div class="adcard"><div class="top"><div>'
+        + '<div class="nm">'+esc(c.nombre)+'</div>'
+        + '<div class="ob">🎯 '+esc(objLabel(c.objetivo))+'</div>'
+        + '</div><div style="text-align:right">'
+        + '<div class="adstate '+stCls+'">'+esc(stTxt)+'</div>'
+        + '<div class="adspend" style="margin-top:8px">'+clp(c.gasto||0)+' <small>gastado</small></div>'
+        + '</div></div>'
+        + '<div class="admet">'
+        + mets.map(function(m){ return '<div class="m"><div class="k">'+m[0]+'</div><div class="v">'+m[1]+'</div></div>'; }).join("")
+        + '</div></div>';
+    });
+    $("metaadsBox").innerHTML = h;
+  }
+
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
     t.addEventListener("click", function(){
       Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(x){ x.classList.remove("on"); });
       Array.prototype.forEach.call(document.querySelectorAll(".pane"), function(x){ x.classList.remove("on"); });
       t.classList.add("on");
-      $("pane-"+t.getAttribute("data-tab")).classList.add("on");
+      var tab = t.getAttribute("data-tab");
+      $("pane-"+tab).classList.add("on");
+      if(tab==="metaads" && !METAADS && !metaLoading) cargarMetaAds();  // carga la primera vez que se abre
     });
   });
+  $("ads-refresh").addEventListener("click", cargarMetaAds);
+  $("ads-preset").addEventListener("change", cargarMetaAds);
   $("sync").addEventListener("click", sincronizar);
   $("buscar").addEventListener("input", function(){ busqueda = this.value; renderFlujo(); });
   $("g-add").addEventListener("click", agregarGasto);
