@@ -903,6 +903,18 @@
       else if(x.unidad==="Mercado Pago") vWeb += net;
       else vOtro += net;
     });
+    // Opción B: comisión + despacho que absorbes (por canal) — se muestra aparte, la venta se ve a precio completo
+    var cpTot=0, cpWeb=0, cpML=0, cpMay=0, cpOtro=0;
+    (REPORTE.movimientos).forEach(function(x){
+      if(cuentaDe(x)!=="ventas") return;
+      if(esTransSocio(x)||esTransferPend(x)) return;
+      var cp = x.costoPlat||0; if(!cp) return;
+      cpTot += cp;
+      if(MAYORISTA[movKey(x)]) cpMay+=cp;
+      else if(x.unidad==="Mercado Libre") cpML+=cp;
+      else if(x.unidad==="Mercado Pago") cpWeb+=cp;
+      else cpOtro+=cp;
+    });
     var retiros = -g.retiro; // retiro neto sale negativo; lo mostramos como salida (no entra al resultado)
     var ajustes = g.devol + g.disputa;
     var resMP = g.ventas + g.envios + ajustes;
@@ -914,14 +926,15 @@
     function row(lab,val,cls,sub){ return '<div class="row'+(sub?" sub":"")+'"><span class="lab">'+lab+'</span><span class="val '+(cls||"")+'">'+val+'</span></div>'; }
     function row2(lab,val){ return '<div class="row sub sub2"><span class="lab">'+lab+'</span><span class="val">'+val+'</span></div>'; }
     var html = '<div class="pnl">';
-    html += row("Resultado por Mercado Pago", clp(resMP), resMP>=0?"pos":"neg");
-    html += row("Ventas (neto)", clp(g.ventas), "", true);
-    if(Math.round(vWeb)!==0) html += row2("🛒 Web", clp(vWeb));
-    if(Math.round(vML)!==0) html += row2("🟡 Mercado Libre", clp(vML));
-    if(Math.round(vMay)!==0) html += row2("🤝 Mayorista", clp(vMay));
-    if(Math.round(vOtro)!==0) html += row2("💸 Otros (transferencias)", clp(vOtro));
+    var vBrutas = g.ventas + cpTot;  // ventas a precio completo (neto + lo absorbido)
+    html += row("Ventas (precio completo)", clp(vBrutas), vBrutas>=0?"pos":"neg");
+    if(Math.round(vWeb+cpWeb)!==0) html += row2("🛒 Web", clp(vWeb+cpWeb));
+    if(Math.round(vML+cpML)!==0) html += row2("🟡 Mercado Libre", clp(vML+cpML));
+    if(Math.round(vMay+cpMay)!==0) html += row2("🤝 Mayorista", clp(vMay+cpMay));
+    if(Math.round(vOtro+cpOtro)!==0) html += row2("💸 Otros (transferencias)", clp(vOtro+cpOtro));
     if(Math.round(g.envios)!==0) html += row("Envíos", clp(g.envios), "", true);
     if(Math.round(ajustes)!==0) html += row("Devoluciones y disputas", clp(ajustes), "", true);
+    html += row("− Comisiones y despacho (ML/MP)", (cpTot?("-"+clp(cpTot)):"$0"), cpTot?"neg":"");
     html += row("− Gastos pagados con MP", (gastosMP?("-"+clp(gastosMP)):"$0"), gastosMP?"neg":"");
     if(pagosPayout>0) html += row("− Pagos a proveedores (vía retiro)", "-"+clp(pagosPayout), "neg");
     html += row("− Gastos fuera de MP", (totalGastos?("-"+clp(totalGastos)):"$0"), totalGastos?"neg":"");
@@ -929,7 +942,7 @@
     html += '</div>';
     var per = REPORTE.begin ? ("Período "+fecha(REPORTE.begin)+" → "+fecha(REPORTE.end)) : "";
     html += '<div class="note">'+per+'. <b>No incluye los retiros al banco</b> ('+clp(retiros)+') porque es tu plata, no un gasto. '
-          + 'Las comisiones de Mercado Pago ('+clp(com)+') ya están descontadas de las ventas.</div>';
+          + 'Las ventas van a precio completo; la comisión de ML/MP y el despacho que absorbes ('+clp(cpTot)+') se muestran en su propia línea.</div>';
     $("pnlBox").innerHTML = html;
   }
 
@@ -1092,10 +1105,10 @@
       var cuenta = cuentaDe(x);
       if(cuenta === "ventas"){
         if(esTransSocio(x)) return;                 // aporte/reembolso de socio no es ingreso
-        var com = Math.abs(x.comision||0);
+        var cp = x.costoPlat!=null ? (Number(x.costoPlat)||0) : Math.abs(x.comision||0);
         var canal = MAYORISTA[movKey(x)] ? "may" : (x.unidad==="Mercado Libre" ? "ml" : (x.unidad==="Mercado Pago" ? "web" : "otro"));
-        d[canal] += (x.credito - x.debito) + com;   // bruto = neto + comisión (cuadra exacto con el resultado)
-        d.com += com;
+        d[canal] += (x.credito - x.debito) + cp;   // precio completo = neto real + comisión/despacho absorbido
+        d.com += cp;
       } else if(cuenta === "envios"){
         var come = Math.abs(x.comision||0);
         d.envios += (x.credito - x.debito) + come;
@@ -1157,7 +1170,7 @@
     if(some(function(d){return d.envios;})) html += fila("Envíos", function(k){ return data[k].envios; });
     html += fila("Total ingresos", function(k){ return per[k].totIng; }, "tot");
     html += sec("Egresos");
-    if(some(function(d){return d.com;})) html += fila("Comisiones de venta", function(k){ return data[k].com; });
+    if(some(function(d){return d.com;})) html += fila("Comisiones y despacho", function(k){ return data[k].com; });
     catList.forEach(function(c){ html += fila(c, function(k){ return data[k].cats[c]||0; }); });
     if(some(function(d){return d.sinclas;})) html += fila("Sin clasificar (MP)", function(k){ return data[k].sinclas; });
     if(some(function(d){return d.devol;})) html += fila("Devoluciones y disputas", function(k){ return data[k].devol; });
@@ -1338,9 +1351,11 @@
       if(c.estado!=="approved") return;              // solo aprobadas (excluye devueltas/rechazadas)
       if(c.tipo==="envio") return;                    // despacho ML: la plata pasa al courier, no es venta
       if(c.tipo==="venta"){
+        var netoR = (c.netoReal!=null) ? c.netoReal : c.neto;   // plata real que te llegó (resta comisión ML/MP + despacho)
         movs.push({ source:c.id, fecha:c.fecha, desc:"payment",
           unidad: c.canal==="ml" ? "Mercado Libre" : "Mercado Pago",
-          credito: c.neto, debito:0, bruto:c.bruto, comision:c.comision,
+          credito: netoR, debito:0, bruto:c.bruto, comision:c.comision,
+          costoPlat: Math.max(0, c.bruto - netoR),            // comisión + despacho que absorbes en esa venta
           descripcion:c.descripcion, canal:c.canal, metodo:c.metodo });
       } else if(c.tipo==="gasto"){
         movs.push({ source:c.id, fecha:c.fecha, desc:"payment", tipo:"gasto_mp",
