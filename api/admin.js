@@ -15,6 +15,7 @@ const crypto = require("crypto");
 const SECRET = process.env.ADMIN_SECRET || "";
 const PASSWORD = process.env.ADMIN_PASSWORD || "";
 const TTL_MS = 7 * 24 * 60 * 60 * 1000; // el token dura 7 días
+const GOCE_ID = "3676522769"; // id de la cuenta MP de GOCE (collector en las ventas)
 
 function sha(s) { return crypto.createHash("sha256").update(String(s)).digest(); }
 
@@ -131,17 +132,31 @@ module.exports = async (req, res) => {
         j.results.forEach(p => {
           const fee = Array.isArray(p.fee_details) ? p.fee_details.reduce((s, f) => s + (Number(f.amount) || 0), 0) : 0;
           const bruto = Math.round(Number(p.transaction_amount) || 0);
+          const desc = p.description || (p.additional_info && p.additional_info.items && p.additional_info.items[0] && p.additional_info.items[0].title) || "Pago";
+          const op = p.operation_type || "";
+          const col = String(p.collector_id || "") === GOCE_ID;   // GOCE cobró = venta; si no, GOCE pagó = gasto
+          // tipo: deposito (plata que entra por transferencia/CCA), venta (GOCE cobra), gasto (GOCE paga)
+          let tipo;
+          if (op === "account_fund") tipo = "deposito";
+          else if (col) tipo = "venta";
+          else tipo = "gasto";
+          // canal de la venta, a partir del formato de la descripción (tienda web usa prefijo "GOCE:")
+          let canal = "";
+          if (tipo === "venta") canal = /^goce/i.test(desc.trim()) ? "web" : (/goce/i.test(desc) ? "ml" : "otro");
           movimientos.push({
             id: String(p.id),
             fecha: p.date_approved || p.date_created,
-            descripcion: p.description || (p.additional_info && p.additional_info.items && p.additional_info.items[0] && p.additional_info.items[0].title) || "Pago",
+            descripcion: desc,
             estado: p.status,
             bruto: bruto,
             comision: Math.round(fee),
             neto: bruto - Math.round(fee),
             metodo: p.payment_method_id || p.payment_type_id || "",
-            operacion: p.operation_type || "",
-            referencia: p.external_reference || ""
+            operacion: op,
+            referencia: p.external_reference || "",
+            tipo: tipo,
+            canal: canal,
+            col: col ? 1 : 0
           });
         });
         offset += 100; guard++;
@@ -253,7 +268,6 @@ module.exports = async (req, res) => {
 
       // Enriquecer las SALIDAS tipo "payment" con el detalle en vivo (/v1/payments/{source})
       // para separar GASTOS (GOCE paga, no es el collector) de VENTAS DEVUELTAS (GOCE cobró).
-      const GOCE_ID = "3676522769";
       const salidas = movimientos.filter(function (x) { return x.desc === "payment" && x.debito > 0 && x.source; }).slice(0, 200);
       await Promise.all(salidas.map(async function (x) {
         try {
