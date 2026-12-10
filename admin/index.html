@@ -1048,12 +1048,15 @@
       var yy = parseInt(mesFlujo.slice(0,4),10), mm = parseInt(mesFlujo.slice(5,7),10);
       begin = new Date(yy, mm-1, 1).getTime(); end = new Date(yy, mm, 0, 23,59,59).getTime();
     } else { begin = new Date(REPORTE.begin).getTime(); end = new Date(REPORTE.end).getTime(); }
-    var nB = Math.max(1, Math.ceil((end-begin)/semana)); if(nB>20) nB=20;
+    var totalMs = Math.max(semana, end-begin);
+    var nB = Math.max(1, Math.min(20, Math.ceil(totalMs/semana)));
+    var bucketMs = totalMs/nB;   // reparte todo el período en <=20 barras (sin amontonar lo reciente)
     var buckets = []; for(var i=0;i<nB;i++) buckets.push(0);
     (REPORTE.movimientos).forEach(function(x){
       if(cuentaDe(x)!=="ventas") return;
+      if(esTransSocio(x)||esTransferPend(x)) return;   // aportes/depósitos sin etiquetar no son venta
       if(mesFlujo && String(x.fecha||"").slice(0,7)!==mesFlujo) return;
-      var idx = Math.floor((new Date(x.fecha).getTime()-begin)/semana);
+      var idx = Math.floor((new Date(x.fecha).getTime()-begin)/bucketMs);
       if(idx<0) idx=0; if(idx>=nB) idx=nB-1;
       buckets[idx] += (x.credito - x.debito);
     });
@@ -1067,7 +1070,7 @@
     var svg = '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="130" preserveAspectRatio="none" style="display:block">'
       + '<defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9e3d"/><stop offset="1" stop-color="#e8740c"/></linearGradient></defs>'
       + '<line x1="0" y1="'+(H-14)+'" x2="'+W+'" y2="'+(H-14)+'" stroke="#eef0f2" stroke-width="1"/>' + bars + '</svg>';
-    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h3>Ventas por semana'+(mesFlujo?" · "+mesLabel(mesFlujo):"")+'</h3><span class="mini">'+nB+' semanas · pasa el mouse para ver cada una</span></div>' + svg;
+    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h3>Ventas en el tiempo'+(mesFlujo?" · "+mesLabel(mesFlujo):"")+'</h3><span class="mini">'+nB+' tramos · pasa el mouse para ver cada uno</span></div>' + svg;
     box.style.display="block";
   }
 
