@@ -232,6 +232,13 @@
   .mayotog.on{color:#fff;background:#7b5bb8;border:1px solid #7b5bb8}
   .catsel{font-size:11px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--txt);cursor:pointer}
   .revtag{font-size:10px;font-weight:700;color:#2b8a5b;background:#e9f7ee;border:1px solid #bfe6cf;border-radius:999px;padding:2px 9px}
+  /* desglose de una venta (comisión/despacho) */
+  .desg{margin-top:5px;font-size:11px;color:var(--dim)}
+  .desg .ver{color:var(--accent);cursor:pointer;margin-left:7px;font-weight:700;text-decoration:underline}
+  .desgbox{margin-top:6px;padding:8px 10px;background:#faf7f2;border:1px solid var(--line);border-radius:8px;max-width:300px;color:var(--txt)}
+  .desgbox .dl{display:flex;justify-content:space-between;gap:14px;padding:1.5px 0}
+  .desgbox .dl.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:5px;font-weight:700}
+  .desgbox .neg{color:var(--err)} .desgbox .pos{color:var(--ok)}
   /* control de transferencias */
   .tctl{flex-wrap:wrap;gap:6px}
   .tsel,.qsel{font-size:11px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--txt);cursor:pointer}
@@ -576,6 +583,53 @@
     try{ var d=new Date(s); return ("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear(); }catch(e){ return s.slice(0,10); } }
   function estado(txt, spin){ $("estado").innerHTML = (spin?'<span class="spin"></span>':"") + (txt||""); }
 
+  // ----- DESGLOSE DE UNA VENTA (comisión + despacho) -----
+  var DESGCACHE = {};
+  // resumen de una línea (siempre visible) + botón "ver desglose" (carga el detalle real al abrir)
+  function desgloseHtml(x, key){
+    if(!x.source || !(x.bruto>0)) return "";                 // solo ventas con pago real de MP/ML
+    var cp = (x.costoPlat!=null) ? (Number(x.costoPlat)||0) : 0;
+    var neto = Math.round(x.credito||0), id = String(x.source);
+    var resumen = cp>0 ? ('💵 '+clp(x.bruto)+' − '+clp(cp)+' comisión/despacho = '+clp(neto)+' neto')
+                       : ('💵 '+clp(x.bruto)+' · sin descuentos');
+    return '<div class="desg"><span>'+resumen+'</span>'
+      + (cp>0 ? '<span class="ver" data-id="'+esc(id)+'" data-k="'+esc(key)+'">ver desglose</span>' : '')
+      + '<div class="desgbox" id="dg-'+esc(key)+'" style="display:none"></div></div>';
+  }
+  function chargeNombre(name, type){
+    name = String(name||""); type = String(type||"");
+    if(/meli_fee/i.test(name) || type==="fee") return "Comisión Mercado Libre";
+    if(/shp_fulfillment/i.test(name)) return "Envío (Full)";
+    if(/shp/i.test(name) || type==="shipping") return "Cargo por envío";
+    return name || "Cargo";
+  }
+  function toggleDesglose(id, key, el){
+    var box = document.getElementById("dg-"+key); if(!box) return;
+    if(box.style.display !== "none"){ box.style.display="none"; el.textContent="ver desglose"; return; }
+    box.style.display="block"; el.textContent="ocultar desglose";
+    if(DESGCACHE[id]){ box.innerHTML = DESGCACHE[id]; return; }
+    box.innerHTML = '<div class="dl">Cargando desglose…</div>';
+    fetch(API + "?action=pay_detail&id=" + encodeURIComponent(id), { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(!d || !d.ok){ box.innerHTML = '<div class="dl">No se pudo cargar el desglose.</div>'; return; }
+        function dl(lab,val,cls){ return '<div class="dl"><span>'+esc(lab)+'</span><span'+(cls?' class="'+cls+'"':'')+'>'+val+'</span></div>'; }
+        var bruto = Math.round(d.bruto||0), neto = Math.round(d.neto_recibido!=null ? d.neto_recibido : bruto);
+        var html = dl("Venta", clp(bruto));
+        var shown = 0;
+        (d.charges_details||[]).forEach(function(c){
+          var net = Math.round(((c.amounts&&c.amounts.original)||0) - ((c.amounts&&c.amounts.refunded)||0));
+          if(net<=0) return; shown += net;
+          html += dl(chargeNombre(c.name, c.type), "-"+clp(net), "neg");
+        });
+        var resto = (bruto - neto) - shown;                  // comisión/cargo no listado en charges (ej: comisión MP web)
+        if(resto > 0){ html += dl("Comisión", "-"+clp(resto), "neg"); }
+        html += dl("Total recibido", clp(neto), "pos").replace('class="dl"','class="dl tot"');
+        DESGCACHE[id] = html; box.innerHTML = html;
+      })
+      .catch(function(){ box.innerHTML = '<div class="dl">Error al cargar el desglose.</div>'; });
+  }
+
   // ----- FLUJO DE CAJA -----
   function renderFlujo(){
     var movs = (REPORTE && REPORTE.movimientos) || [];
@@ -658,6 +712,7 @@
             extraHtml = '<div class="rowctl"><span class="canaltag">🛒 Web</span>'
               + '<span class="mayotog'+(may?" on":"")+'" data-may="'+esc(key)+'">'+(may?"★ Mayorista":"marcar mayorista")+'</span></div>';
           }
+          extraHtml += desgloseHtml(x, key);
         } else if(cuenta === "gasto_mp"){
           var gc = GASTOCAT[key] || "";
           var og = '<option value="">categoría…</option>' + CATS.map(function(c){ return '<option'+(gc===c?" selected":"")+'>'+c+'</option>'; }).join("")
@@ -686,6 +741,9 @@
       });
       Array.prototype.forEach.call(document.querySelectorAll(".mayotog"), function(el){
         el.addEventListener("click", function(){ toggleMayorista(el.getAttribute("data-may")); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".desg .ver"), function(el){
+        el.addEventListener("click", function(){ toggleDesglose(el.getAttribute("data-id"), el.getAttribute("data-k"), el); });
       });
       Array.prototype.forEach.call(document.querySelectorAll(".catsel[data-gc]"), function(el){
         el.addEventListener("change", function(){ setGastocat(el.getAttribute("data-gc"), el.value); });
