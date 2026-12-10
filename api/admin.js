@@ -567,7 +567,11 @@ module.exports = async (req, res) => {
     try {
       const r = await fetch("https://api.mercadopago.com/v1/payments/" + encodeURIComponent(id), { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(8000) });
       const p = await r.json();
-      res.status(200).json({ ok: true, status: p.status, desc: p.description, items: (p.additional_info && p.additional_info.items) || [] });
+      // investigación comisión ML (sin datos del comprador): montos y desglose de cargos/fees
+      const td = p.transaction_details || {};
+      res.status(200).json({ ok: true, status: p.status, desc: p.description, items: (p.additional_info && p.additional_info.items) || [],
+        bruto: p.transaction_amount, neto_recibido: td.net_received_amount, total_pagado: td.total_paid_amount,
+        fee_details: p.fee_details || [], charges_details: p.charges_details || [], money_release: p.money_release_date });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }
