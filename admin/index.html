@@ -247,6 +247,11 @@
   .desgbox .dl{display:flex;justify-content:space-between;gap:14px;padding:1.5px 0}
   .desgbox .dl.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:5px;font-weight:700}
   .desgbox .neg{color:var(--err)} .desgbox .pos{color:var(--ok)}
+  /* ocultar movimiento de prueba / restaurar */
+  .ocultarlink{font-size:10px;color:#c9ced5;cursor:pointer;margin-left:8px;white-space:nowrap}
+  .ocultarlink:hover{color:var(--err);text-decoration:underline}
+  .ocultarlink.restaurar{color:var(--accent);font-weight:700}
+  .rowoculta{opacity:.7}
   /* control de transferencias */
   .tctl{flex-wrap:wrap;gap:6px}
   .tsel,.qsel{font-size:11px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--txt);cursor:pointer}
@@ -542,11 +547,12 @@
   function payoutDe(x){ return (cuentaDe(x)==="retiro") ? (PAYOUTCAT[movKey(x)]||"") : ""; }
   function esPagoPayout(x){ var c=payoutDe(x); return !!c && !esRetiro(c); }       // pago a proveedor (gasto del negocio)
   function esRetiroSocioPayout(x){ return esRetiro(payoutDe(x)); }                  // gasto personal pagado con retiro
+  var OCULTO = {};         // movimientos marcados como prueba/ocultos { clave_movimiento: 1 } — excluidos de TODO el panel
   var filtro = "todos", busqueda = "", mesFlujo = "";
   var FILTROS = [{k:"todos",label:"Todos"},{k:"ventas",label:"Ventas"},{k:"gasto_mp",label:"Gastos"},{k:"retiro",label:"Retiros"},{k:"sinprod",label:"⚠️ Sin clasificar"}];
   function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
-  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarMayorista(); cargarGastocat(); cargarTransfer(); cargarPayoutcat(); cargarUltimo(); }
+  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarMayorista(); cargarGastocat(); cargarTransfer(); cargarPayoutcat(); cargarOculto(); cargarUltimo(); }
   function showLogin(){ $("panel").classList.remove("show"); $("loginWrap").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); },50); }
 
   // ----- Plan de cuentas (solo movimientos reales; se excluyen los reserve_for_*) -----
@@ -641,6 +647,8 @@
 
   // ----- FLUJO DE CAJA -----
   function renderFlujo(){
+    var nOcultos = (REPORTE && REPORTE.ocultos) ? REPORTE.ocultos.length : 0;
+    if(filtro==="ocultas" && nOcultos===0) filtro="todos";   // si ya no quedan ocultos, vuelve a Todos
     var movs = (REPORTE && REPORTE.movimientos) || [];
     var counted = movs.filter(cuentaDe);
     counted.sort(function(a,b){ return new Date(b.fecha) - new Date(a.fecha); });
@@ -672,7 +680,9 @@
     if(!counted.length){ $("tablewrap").style.display="none"; $("movbar").style.display="none"; }
     else {
       $("movbar").style.display="flex";
-      $("chips").innerHTML = FILTROS.map(function(f){
+      var filtrosUI = FILTROS.slice();
+      if(nOcultos>0) filtrosUI.push({k:"ocultas", label:"🗑️ Prueba ("+nOcultos+")"});
+      $("chips").innerHTML = filtrosUI.map(function(f){
         var lab = f.label;
         if(f.k==="sinprod"){ var n=(PROD_RESULT&&PROD_RESULT.sinList)?PROD_RESULT.sinList.length:0; lab = "⚠️ Sin clasificar" + (n>0?(" ("+n+")"):" ✓"); }
         return '<span class="chip'+(filtro===f.k?" on":"")+(f.k==="sinprod"?" chip-sinprod":"")+'" data-f="'+f.k+'">'+lab+'</span>';
@@ -684,8 +694,12 @@
         });
       });
       var q = busqueda.trim().toLowerCase();
-      var vista = counted.filter(function(x){
-        if(filtro==="sinprod"){ if(cuentaDe(x)!=="ventas" || !esSinProducto(x)) return false; }
+      var baseLista = (filtro==="ocultas")
+        ? ((REPORTE&&REPORTE.ocultos)||[]).filter(cuentaDe).slice().sort(function(a,b){ return new Date(b.fecha) - new Date(a.fecha); })
+        : counted;
+      var vista = baseLista.filter(function(x){
+        if(filtro==="ocultas"){ /* mostrar todos los ocultos para restaurar */ }
+        else if(filtro==="sinprod"){ if(cuentaDe(x)!=="ventas" || !esSinProducto(x)) return false; }
         else if(filtro!=="todos" && cuentaDe(x)!==filtro) return false;
         if(q){
           var txt = ((x.tipo==="gasto_mp" && x.gastoNombre)?x.gastoNombre:detalleLabel(x)) + " " + badgeDe(x).label + " " + (NOTAS[movKey(x)]||"") + " " + Math.round(x.credito||0) + " " + Math.round(x.debito||0);
@@ -738,15 +752,21 @@
             + '<optgroup label="Gasto personal">' + CATRETIRO.map(function(c){ return '<option'+(pc===c?" selected":"")+'>'+c+'</option>'; }).join("") + '</optgroup>';
           extraHtml = '<div class="rowctl"><span class="canaltag">🏦 Retiro</span><select class="catsel paysel" data-po="'+esc(key)+'">'+op+'</select></div>';
         }
-        return '<tr><td>'+fecha(x.fecha)+'</td>'
+        var okBtn = (filtro==="ocultas")
+          ? '<span class="ocultarlink restaurar" data-ok="'+esc(key)+'">♻️ restaurar</span>'
+          : '<span class="ocultarlink" data-ok="'+esc(key)+'" title="Marcarla como prueba y ocultarla del panel">🗑️ prueba</span>';
+        return '<tr'+(filtro==="ocultas"?' class="rowoculta"':'')+'><td>'+fecha(x.fecha)+'</td>'
           + '<td><span class="pill" style="color:'+b.color+'">'+b.label+'</span></td>'
-          + '<td class="mini"><div>'+esc(detalle)+'</div>'+notaHtml+extraHtml+'</td>'
+          + '<td class="mini"><div>'+esc(detalle)+'</div>'+notaHtml+' '+okBtn+extraHtml+'</td>'
           + '<td class="r '+(x.credito?"amt":"z")+'" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
           + '<td class="r '+(x.debito?"amt":"z")+'" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td></tr>';
       }).join("") : '<tr><td colspan="5" class="mini" style="padding:18px;text-align:center">Sin resultados para este filtro o búsqueda.</td></tr>';
       $("count").textContent = (filtro==="todos" && !q) ? (counted.length + " movimientos") : (vista.length + " de " + counted.length);
       Array.prototype.forEach.call(document.querySelectorAll(".notaopen"), function(el){
         el.addEventListener("click", function(){ notaEdit = el.getAttribute("data-key"); renderFlujo(); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".ocultarlink"), function(el){
+        el.addEventListener("click", function(){ var k=el.getAttribute("data-ok"); if(el.classList.contains("restaurar")) restaurarMov(k); else ocultarMov(k); });
       });
       Array.prototype.forEach.call(document.querySelectorAll(".mayotog"), function(el){
         el.addEventListener("click", function(){ toggleMayorista(el.getAttribute("data-may")); });
@@ -830,6 +850,24 @@
     renderFlujo(); renderResultado(); renderPlanilla();
     fetch(API + "?action=mayorista_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ mayorista: MAYORISTA }) })
       .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
+  }
+
+  // ----- ocultar movimientos de prueba (quedan fuera de todos los cálculos; se pueden restaurar) -----
+  function cargarOculto(){
+    fetch(API + "?action=oculto_get", { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ OCULTO = (j && j.ok && j.oculto) ? j.oculto : {}; if(COBROS){ construirReporte(); renderAll(); } })
+      .catch(function(){});
+  }
+  function guardarOculto(){
+    return fetch(API + "?action=oculto_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ oculto: OCULTO }) })
+      .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
+  }
+  function ocultarMov(key){
+    OCULTO[key] = 1; construirReporte(); renderAll(); guardarOculto();
+  }
+  function restaurarMov(key){
+    delete OCULTO[key]; construirReporte(); renderAll(); guardarOculto();
   }
 
   // ----- categoría de gastos pagados con MP -----
@@ -1431,8 +1469,11 @@
       }
     });
     (LIBOUT||[]).forEach(function(x){ movs.push(x); });  // payouts: transferencias que enviamos (desc "payout")
+    // separa los marcados como prueba/ocultos: NO entran a ningún cálculo (se guardan aparte para poder restaurarlos)
+    var visibles=[], ocultos=[];
+    movs.forEach(function(x){ if(OCULTO[movKey(x)]) ocultos.push(x); else visibles.push(x); });
     var endMs=Date.now(), beginMs=endMs - dias*86400000;
-    REPORTE = { movimientos:movs, begin:new Date(beginMs).toISOString(), end:new Date(endMs).toISOString(),
+    REPORTE = { movimientos:visibles, ocultos:ocultos, begin:new Date(beginMs).toISOString(), end:new Date(endMs).toISOString(),
       creado:new Date().toISOString(), fuente:"cobros" };
     return REPORTE;
   }

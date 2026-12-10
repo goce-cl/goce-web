@@ -439,6 +439,43 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- ocultos: set de claves de movimiento marcadas como prueba/ocultas (config admin_oculto) ---
+  if (action === "oculto_get") {
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: true, oculto: {} }); return; }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?clave=eq.admin_oculto&select=valor", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(8000) });
+      const rows = await r.json();
+      let oc = {};
+      if (Array.isArray(rows) && rows[0] && rows[0].valor) { try { oc = JSON.parse(rows[0].valor) || {}; } catch (e) {} }
+      res.status(200).json({ ok: true, oculto: (oc && typeof oc === "object") ? oc : {} });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+  if (action === "oculto_save") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(500).json({ ok: false, error: "sin-supabase" }); return; }
+    const src = (body && body.oculto && typeof body.oculto === "object") ? body.oculto : {};
+    const limpio = {};
+    let n = 0;
+    for (const k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      if (n++ >= 3000) break;
+      if (src[k]) limpio[String(k).slice(0, 80)] = 1;
+    }
+    try {
+      const r = await fetch(SB + "/rest/v1/config?on_conflict=clave", {
+        method: "POST",
+        headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify([{ clave: "admin_oculto", valor: JSON.stringify(limpio) }]),
+        signal: AbortSignal.timeout(8000)
+      });
+      res.status(200).json({ ok: r.status < 300, status: r.status });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   // --- categoría de gastos pagados con MP: mapa { clave_movimiento: categoria } (config admin_gastocat) ---
   if (action === "gastocat_get") {
     const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
