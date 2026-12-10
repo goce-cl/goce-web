@@ -138,6 +138,7 @@ module.exports = async (req, res) => {
           // tipo: deposito (plata que entra por transferencia/CCA), venta (GOCE cobra), gasto (GOCE paga)
           let tipo;
           if (op === "account_fund") tipo = "deposito";
+          else if (/^marketplace_shipment/i.test(desc)) tipo = "envio"; // despacho ML: plata de envío que pasa al courier, no es venta
           else if (col) tipo = "venta";
           else tipo = "gasto";
           // canal de la venta, a partir del formato de la descripción (tienda web usa prefijo "GOCE:")
