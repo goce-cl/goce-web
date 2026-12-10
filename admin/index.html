@@ -466,8 +466,8 @@
     <div class="pane" id="pane-socios">
       <div id="sociosBox"></div>
       <div class="note">
-        Cuenta corriente de cada socio. Se alimenta de las transferencias marcadas como <b>aporte</b> o <b>reembolso</b> (en Flujo de caja)
-        y de los gastos marcados como <b>"Retiro de socio"</b>. Nada de esto entra a ventas ni a gastos del negocio.
+        Cuenta corriente de cada socio. Se alimenta de las transferencias marcadas como <b>aporte</b> o <b>reembolso</b> (en Flujo de caja),
+        de los gastos marcados como <b>"Retiro de socio"</b>, y de los <b>gastos fuera de MP</b> según <b>quién los pagó</b> (si los pagó un socio de su bolsillo, cuenta como su aporte y GOCE se lo debe).
       </div>
     </div>
 
@@ -1066,8 +1066,11 @@
   function renderGastos(){
     var rows = GASTOS.slice().sort(function(a,b){ return (b.fecha||"").localeCompare(a.fecha||""); });
     $("g-rows").innerHTML = rows.length ? rows.map(function(x){
+      var porOpts = '<option value="">— ¿quién pagó?</option>' + PERSONAS.map(function(p){ return '<option'+(x.por===p?" selected":"")+'>'+p+'</option>'; }).join("");
       return '<tr><td>'+fecha(x.fecha)+'</td><td class="mini">'+esc(x.categoria||"")+'</td>'
-        + '<td class="mini">'+esc(x.desc||"")+'</td><td class="mini">'+esc(x.por||"")+'</td><td class="r">'+clp(x.monto)+'</td>'
+        + '<td class="mini">'+esc(x.desc||"")+'</td>'
+        + '<td class="mini"><select class="catsel porsel" data-id="'+x.id+'">'+porOpts+'</select></td>'
+        + '<td class="r">'+clp(x.monto)+'</td>'
         + '<td class="r"><button class="gdel" data-id="'+x.id+'">✕</button></td></tr>';
     }).join("") : '<tr><td colspan="6" class="mini" style="padding:18px;text-align:center">Sin gastos registrados aún.</td></tr>';
     var tot = GASTOS.reduce(function(s,x){ return s+(Number(x.monto)||0); },0);
@@ -1077,6 +1080,16 @@
     Array.prototype.forEach.call(document.querySelectorAll(".gdel"), function(b){
       b.addEventListener("click", function(){ borrarGasto(b.getAttribute("data-id")); });
     });
+    Array.prototype.forEach.call(document.querySelectorAll(".porsel"), function(sel){
+      sel.addEventListener("change", function(){ setGastoPor(sel.getAttribute("data-id"), sel.value); });
+    });
+  }
+  // quién pagó un gasto externo → su aporte en Socios (GOCE le debe esa plata)
+  function setGastoPor(id, por){
+    var g = GASTOS.filter(function(x){ return String(x.id)===String(id); })[0]; if(!g) return;
+    if(por) g.por = por; else delete g.por;
+    renderGastos(); renderSocios(); renderPlanilla();
+    guardarGastos().then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar quién pagó.", false); });
   }
 
   // ----- SALDO EN CAJA (ancla manual + movimientos posteriores) -----
@@ -1274,7 +1287,10 @@
         var pd=quienDe(GASTOCAT[movKey(x)]); var md=x.credito-x.debito; if(S[pd] && md>0){ S[pd].retiro-=md; S[pd].anulado+=md; }
       }
     });
-    (GASTOS||[]).forEach(function(gx){ if(esRetiro(gx.categoria)){ var p=quienDe(gx.categoria); if(S[p]) S[p].retiro+=(Number(gx.monto)||0); } });
+    (GASTOS||[]).forEach(function(gx){
+      if(esRetiro(gx.categoria)){ var p=quienDe(gx.categoria); if(S[p]) S[p].retiro+=(Number(gx.monto)||0); } // gasto personal del socio = retiro
+      else if(gx.por && S[gx.por]){ S[gx.por].aporte+=(Number(gx.monto)||0); } // pagó un gasto del negocio de su bolsillo = aporte (GOCE le debe)
+    });
     var h='<div class="socios">';
     PERSONAS.forEach(function(p){
       var s=S[p], deuda=s.retiro - s.reembolso - s.aporte; // sacó − (devolvió + puso); >0 el socio debe, <0 GOCE debe
@@ -1496,7 +1512,7 @@
   function initGastosForm(){
     $("g-cat").innerHTML = CATS.map(function(c){ return '<option>'+c+'</option>'; }).join("")
       + '<option disabled>──────</option>' + CATRETIRO.map(function(c){ return '<option>'+c+'</option>'; }).join("");
-    $("g-por").innerHTML = '<option value="">¿Quién? —</option>' + PERSONAS.map(function(p){ return '<option>'+p+'</option>'; }).join("");
+    $("g-por").innerHTML = '<option value="">¿Quién pagó? —</option>' + PERSONAS.map(function(p){ return '<option'+(p==="Gonzalo"?" selected":"")+'>'+p+'</option>'; }).join("");
     var d = new Date(); $("g-fecha").value = d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
   }
   function agregarGasto(){
