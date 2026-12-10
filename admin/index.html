@@ -496,7 +496,9 @@
   function setToken(t){ try{ if(t) sessionStorage.setItem(KEY,t); else sessionStorage.removeItem(KEY); }catch(e){} }
   function auth(){ return { "Authorization":"Bearer "+getToken() }; }
 
-  var REPORTE = null;      // último reporte (cf_fetch)
+  var REPORTE = null;      // vista unificada { movimientos, begin, end } (se arma con construirReporte)
+  var COBROS = null;       // crudo de Cobros (movimientos en vivo)  → ventas, gastos MP, depósitos
+  var LIBOUT = [];         // de Liberaciones, SOLO las transferencias que enviamos (payout)
   var GASTOS = [];         // gastos externos
   var SALDO = null;        // ancla de saldo { monto, fecha }
   var saldoEdit = false;
@@ -607,17 +609,12 @@
       $("movbar").style.display="flex";
       $("chips").innerHTML = FILTROS.map(function(f){
         var lab = f.label;
-        if(f.k==="sinprod"){ var n=pendientesSinProd(); lab = "⚠️ Sin producto" + (n>0?(" ("+n+")"):(PROD_RESULT?" ✓":"")); }
+        if(f.k==="sinprod"){ var n=(PROD_RESULT&&PROD_RESULT.sinList)?PROD_RESULT.sinList.length:0; lab = "⚠️ Sin clasificar" + (n>0?(" ("+n+")"):" ✓"); }
         return '<span class="chip'+(filtro===f.k?" on":"")+(f.k==="sinprod"?" chip-sinprod":"")+'" data-f="'+f.k+'">'+lab+'</span>';
       }).join("");
       Array.prototype.forEach.call(document.querySelectorAll(".chip"), function(c){
         c.addEventListener("click", function(){
           var k=c.getAttribute("data-f");
-          if(k==="sinprod" && !PROD_RESULT){ // primera vez: escanear ventas para saber cuáles no traen producto
-            estado("Escaneando ventas para detectar las que no traen producto… (~15s)", true);
-            calcularProductos().then(function(){ filtro="sinprod"; renderFlujo(); setEstadoReporte(); });
-            return;
-          }
           filtro=k; renderFlujo();
         });
       });
@@ -805,9 +802,9 @@
     fetch(API + "?action=transfer_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ transfer: TRANSFER }) })
       .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.ok) estado("⚠️ No se pudo guardar.", false); }).catch(function(){});
   }
-  function refrescarTransfer(){ renderFlujo(); renderResultado(); renderPlanilla(); renderSocios(); if(PROD_RESULT) renderProductos(); }
+  function refrescarTransfer(){ renderFlujo(); renderResultado(); renderPlanilla(); renderSocios(); if(REPORTE) calcularProductos(); }
   function setTransferTipo(key, tipo){
-    if(!tipo){ delete TRANSFER[key]; }
+    if(!tipo || tipo==="pendiente"){ delete TRANSFER[key]; }
     else {
       var e = TRANSFER[key] || {}; e.tipo = tipo;
       if(tipo==="venta"){ delete e.quien; if(!e.items) e.items=[]; }
@@ -827,14 +824,17 @@
   }
   function delTransferItem(key, idx){ var e=TRANSFER[key]; if(!e||!e.items) return; e.items.splice(idx,1); refrescarTransfer(); guardarTransfer(); }
   function transferCtl(key, x){
-    var e = TRANSFER[key] || {}, tipo = e.tipo || "venta";
-    var sel = '<select class="tsel" data-k="'+esc(key)+'">'
+    var e = TRANSFER[key] || {}, tipo = e.tipo || (x.deposito ? "pendiente" : "venta");
+    var sel = '<select class="tsel'+(tipo==="pendiente"?" pend":"")+'" data-k="'+esc(key)+'">'
+      + (x.deposito ? '<option value="pendiente"'+(tipo==="pendiente"?" selected":"")+'>❓ ¿Qué fue?</option>' : '')
       + '<option value="venta"'+(tipo==="venta"?" selected":"")+'>🛒 Venta</option>'
       + '<option value="aporte"'+(tipo==="aporte"?" selected":"")+'>💰 Aporte de socio</option>'
       + '<option value="reembolso"'+(tipo==="reembolso"?" selected":"")+'>↩️ Reembolso de socio</option>'
       + '</select>';
     var sub = "";
-    if(tipo==="aporte" || tipo==="reembolso"){
+    if(tipo==="pendiente"){
+      sub = '<span class="pendhint">elige qué fue</span>';
+    } else if(tipo==="aporte" || tipo==="reembolso"){
       var q = e.quien || "Gonzalo";
       sub = '<select class="qsel" data-k="'+esc(key)+'">'+PERSONAS.map(function(p){ return '<option'+(q===p?" selected":"")+'>'+p+'</option>'; }).join("")+'</select>';
     } else {
@@ -858,8 +858,9 @@
 
   // clasificación de un movimiento según TRANSFER / retiros de socio
   function esTransfer(x){ return cuentaDe(x)==="ventas" && x.unidad!=="Mercado Libre" && x.unidad!=="Mercado Pago"; }
-  function transTipo(x){ var e=TRANSFER[movKey(x)]; return (e&&e.tipo)||"venta"; }
+  function transTipo(x){ var e=TRANSFER[movKey(x)]; if(e&&e.tipo) return e.tipo; return x.deposito ? "pendiente" : "venta"; }
   function esTransSocio(x){ if(!esTransfer(x)) return false; var t=transTipo(x); return t==="aporte"||t==="reembolso"; } // no es ingreso
+  function esTransferPend(x){ return esTransfer(x) && transTipo(x)==="pendiente"; } // depósito sin etiquetar: no cuenta hasta clasificarlo
   function esGastoRetiro(x){ return cuentaDe(x)==="gasto_mp" && esRetiro(GASTOCAT[movKey(x)]); }
   // una devolución que comparte source con un gasto = reversa de ese gasto (no es devolución a cliente)
   function gastoSrcSet(){ if(!REPORTE) return {}; if(REPORTE.__gsrc) return REPORTE.__gsrc; var s={}; (REPORTE.movimientos||[]).forEach(function(x){ if(cuentaDe(x)==="gasto_mp" && x.source) s[x.source]=1; }); REPORTE.__gsrc=s; return s; }
@@ -876,7 +877,7 @@
     var g = { ventas:0, envios:0, devol:0, disputa:0, retiro:0, gasto_mp:0 }, com=0;
     (REPORTE.movimientos).forEach(function(x){
       var k=cuentaDe(x); if(!k) return;
-      if(k==="ventas" && esTransSocio(x)) return;      // aporte/reembolso no es ingreso
+      if(k==="ventas" && (esTransSocio(x)||esTransferPend(x))) return;  // aporte/reembolso/depósito sin etiquetar: no es ingreso
       if(k==="gasto_mp" && esGastoRetiro(x)) return;   // retiro de socio no es gasto del negocio
       if(k==="retiro" && (esPagoPayout(x)||esRetiroSocioPayout(x))) return; // pago a proveedor / retiro de socio no son retiro-neutral
       if(k==="devol" && esReversaGasto(x)){            // reversa de un gasto (ej: Uber te devolvió), no es devolución a cliente
@@ -893,7 +894,7 @@
     var vWeb=0, vML=0, vMay=0, vOtro=0;
     (REPORTE.movimientos).forEach(function(x){
       if(cuentaDe(x)!=="ventas") return;
-      if(esTransSocio(x)) return;                       // aporte/reembolso fuera de ventas
+      if(esTransSocio(x)||esTransferPend(x)) return;     // aporte/reembolso/depósito sin etiquetar fuera de ventas
       var net = x.credito - x.debito;
       if(MAYORISTA[movKey(x)]) vMay += net;
       else if(x.unidad==="Mercado Libre") vML += net;
@@ -1162,7 +1163,7 @@
     box.innerHTML = html;
   }
 
-  function renderAll(){ renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderPlanilla(); renderGastos(); renderSocios(); resetProductos(); }
+  function renderAll(){ calcularProductos(); renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderPlanilla(); renderGastos(); renderSocios(); }
 
   // ===== SOCIOS (cuenta corriente) =====
   function renderSocios(){
@@ -1239,78 +1240,46 @@
     }
     return { hot:hot, mild:mild, total:hot+mild };
   }
-  async function calcularProductos(){
-    if(!REPORTE || !REPORTE.movimientos){ $("prod-status").textContent="Primero sincroniza."; return; }
-    var btn=$("prod-calc"); btn.disabled=true;
-    var ventas=REPORTE.movimientos.filter(function(x){ return cuentaDe(x)==="ventas" && x.source; });
-    var ids=Array.from(new Set(ventas.map(function(x){ return x.source; })));
-    var montoDe={}, fechaDe={}, unidadDe={}; ventas.forEach(function(x){ montoDe[x.source]=(montoDe[x.source]||0)+(x.credito-x.debito); if(!fechaDe[x.source]) fechaDe[x.source]=x.fecha; if(!unidadDe[x.source]) unidadDe[x.source]=x.unidad||""; });
-    var apiProd={}, apiHot=0, apiMild=0, apiBot=0, conItems=0, sinList=[], ingresoConItems=0, errores=0, hechos=0;
-    function paint(){ $("prod-status").textContent="Mirando ventas… "+hechos+"/"+ids.length; }
-    paint();
-    async function one(id){
-      try{
-        var r=await fetch("/api/admin?action=pay_detail&id="+encodeURIComponent(id), {headers:auth()});
-        var j=await r.json();
-        if(!j.ok){ errores++; return; }
-        var its=j.items||[];
-        if(!its.length){ sinList.push({ key:"s"+id, monto:(montoDe[id]||0), fecha:(fechaDe[id]||""), unidad:(unidadDe[id]||"") }); return; }
-        conItems++; ingresoConItems += (montoDe[id]||0);
-        its.forEach(function(it){
-          var title=(it.title||"?").trim();
-          var q=parseInt(it.quantity||"1",10)||1;
-          var b=bottlesOf(title), botol=(b.total||1)*q;
-          apiProd[title]=apiProd[title]||{veces:0,bot:0};
-          apiProd[title].veces+=q; apiProd[title].bot+=botol;
-          apiHot+=b.hot*q; apiMild+=b.mild*q; apiBot+=botol;
-        });
-      }catch(e){ errores++; }
-      finally{ hechos++; if(hechos%8===0) paint(); }
-    }
-    var i=0;
-    async function worker(){ while(i<ids.length){ await one(ids[i++]); } }
-    await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
-    var avg = apiBot>0 ? ingresoConItems/apiBot : 0;
+  // INSTANTÁNEO: cuenta botellas leyendo la descripción de cada venta de Cobros (ML y Web traen el producto).
+  function calcularProductos(){
+    if(!REPORTE || !REPORTE.movimientos){ return; }
+    var apiProd={}, apiHot=0, apiMild=0, apiBot=0, conItems=0, sinList=[];
+    REPORTE.movimientos.forEach(function(x){
+      if(cuentaDe(x)!=="ventas") return;
+      var net = x.credito - x.debito;
+      if(x.deposito){
+        // depósito recibido: solo cuenta botellas si lo marcaste "venta" con productos; si está pendiente, a clasificar
+        var e=TRANSFER[movKey(x)];
+        if(e && e.tipo==="venta" && e.items && e.items.length){
+          conItems++;
+          e.items.forEach(function(it){ var d=prodDef(it.p); if(!d) return; var q=it.q||1, bt=(d.mild+d.hot)*q;
+            apiProd[it.p]=apiProd[it.p]||{veces:0,bot:0}; apiProd[it.p].veces+=q; apiProd[it.p].bot+=bt;
+            apiMild+=d.mild*q; apiHot+=d.hot*q; apiBot+=bt; });
+        } else if(!e || e.tipo==="pendiente"){
+          sinList.push({ key:movKey(x), monto:net, fecha:x.fecha, dep:1 });
+        }
+        return;
+      }
+      var b=bottlesOf(x.descripcion||"");
+      if(b.total>0){
+        conItems++;
+        var t=(x.descripcion||"?").trim();
+        apiProd[t]=apiProd[t]||{veces:0,bot:0}; apiProd[t].veces+=1; apiProd[t].bot+=b.total;
+        apiMild+=b.mild; apiHot+=b.hot; apiBot+=b.total;
+      }
+    });
     PROD_RESULT={ _rep:REPORTE, apiProd:apiProd, apiHot:apiHot, apiMild:apiMild, apiBot:apiBot,
-      conItems:conItems, sinList:sinList, avg:avg, totalVentas:ids.length, errores:errores };
-    $("prod-status").textContent=""; btn.disabled=false; btn.textContent="🔄 Recalcular";
+      conItems:conItems, sinList:sinList, totalVentas:conItems, errores:0 };
     renderProductos();
   }
   function renderProductos(){
     var box=$("productosBox"); if(!box) return;
     var R=PROD_RESULT; if(!R){ box.innerHTML=""; return; }
-    // base: lo contado por el detalle de MP/ML
-    var prod={}; for(var k in R.apiProd){ prod[k]={veces:R.apiProd[k].veces, bot:R.apiProd[k].bot}; }
-    var hot=R.apiHot, mild=R.apiMild, totBot=R.apiBot;
-    // merge en vivo de las transferencias clasificadas
-    var estMonto=0, estBot=0, estCount=0, socMonto=0, socCount=0, ventaTfCount=0, estList=[];
-    (R.sinList||[]).forEach(function(s){
-      var e=TRANSFER[s.key], tipo=(e&&e.tipo)||"venta";
-      if(tipo==="aporte" || tipo==="reembolso"){ socMonto+=s.monto; socCount++; return; } // van a Socios, no son venta
-      estList.push(s); // toda venta por transferencia queda en la lista clasificable
-      if(tipo==="venta" && e && e.items && e.items.length){
-        ventaTfCount++;
-        e.items.forEach(function(it){
-          var d=prodDef(it.p); if(!d) return; var q=it.q||1, bt=(d.mild+d.hot)*q;
-          prod[it.p]=prod[it.p]||{veces:0,bot:0}; prod[it.p].veces+=q; prod[it.p].bot+=bt;
-          mild+=d.mild*q; hot+=d.hot*q; totBot+=bt;
-        });
-      } else { // sin producto → se estima
-        estMonto+=s.monto; estCount++;
-      }
-    });
-    // orden fijo por monto (de mayor a menor) para que las filas NO salten al clasificar
-    function estHecha(s){ var e=TRANSFER[s.key]; return !!(e && e.tipo==="venta" && e.items && e.items.length); }
-    estList.sort(function(a,b){ return b.monto-a.monto; });
-    var botEst = R.avg>0 ? Math.round(estMonto/R.avg) : 0;
-    estBot=botEst;
-    var arr=Object.keys(prod).map(function(k){ return {t:k, veces:prod[k].veces, bot:prod[k].bot}; }).sort(function(a,b){ return b.bot-a.bot; });
-    var totalConEst=totBot+estBot;
+    var arr=Object.keys(R.apiProd).map(function(k){ return {t:k, veces:R.apiProd[k].veces, bot:R.apiProd[k].bot}; }).sort(function(a,b){ return b.bot-a.bot; });
     var h='<div class="prodkpis">'
-      + '<div class="prodkpi"><div class="k">Botellas vendidas (contadas)</div><div class="v">'+totBot+'</div><div class="s">'+(R.conItems+ventaTfCount)+' ventas con detalle</div></div>'
-      + '<div class="prodkpi"><div class="k">Total con estimación</div><div class="v">≈ '+totalConEst+'</div><div class="s">+'+estBot+' estimadas de transferencias</div></div>'
+      + '<div class="prodkpi"><div class="k">Botellas vendidas</div><div class="v">'+R.apiBot+'</div><div class="s">'+R.conItems+' ventas con producto</div></div>'
       + '</div>';
-    var sm=mild, sh=hot, st=sm+sh;
+    var sm=R.apiMild, sh=R.apiHot, st=sm+sh;
     if(st>0){ var pm=Math.round(sm/st*100), ph=100-pm;
       h += '<div class="sabor"><h3>Por sabor</h3>'
         + '<div class="sbar"><span style="width:'+pm+'%;background:#d9a400"></span><span style="width:'+ph+'%;background:#c0392b"></span></div>'
@@ -1318,18 +1287,14 @@
         + '<div class="srow"><span class="d" style="background:#c0392b"></span><span class="n">Extra Hot</span><span class="q">'+sh+' ('+ph+'%)</span></div>'
         + '</div>';
     }
-    h += '<div class="tablewrap"><div class="thead"><h3>Productos vendidos</h3><span class="mini">'+R.totalVentas+' ventas</span></div>'
+    h += '<div class="tablewrap"><div class="thead"><h3>Productos vendidos</h3><span class="mini">'+R.conItems+' ventas</span></div>'
       + '<div class="scroll"><table><thead><tr><th>Producto</th><th class="r">Veces</th><th class="r">Botellas</th></tr></thead><tbody>';
     arr.forEach(function(x){ h += '<tr><td class="mini">'+esc(x.t)+'</td><td class="r">'+x.veces+'</td><td class="r"><b>'+x.bot+'</b></td></tr>'; });
     h += '</tbody></table></div></div>';
-    if(estCount>0){
-      h += '<div class="note estnote" style="margin-top:14px">💸 <b>'+estCount+' ventas sin producto</b> ('+clp(estMonto)+') estimadas en <b>≈ '+estBot+' botellas</b> (≈ '+clp(Math.round(R.avg))+'/botella). '
-        + 'Clasifícalas en <b>Flujo de caja</b> → filtro <b>⚠️ Sin producto</b> <button class="irsinprod" type="button">Ir a clasificarlas →</button></div>';
+    var pend=(R.sinList||[]).length;
+    if(pend>0){ var pm2=(R.sinList).reduce(function(s,x){ return s+x.monto; }, 0);
+      h += '<div class="note estnote" style="margin-top:14px">🏦 <b>'+pend+' depósito'+(pend>1?'s':'')+'</b> recibido'+(pend>1?'s':'')+' ('+clp(pm2)+') sin clasificar. Dime si fue venta o aporte en <b>Flujo de caja</b> → filtro <b>⚠️ Sin clasificar</b> <button class="irsinprod" type="button">Ir →</button></div>';
     }
-    if(socCount>0){
-      h += '<div class="note" style="margin-top:8px">↔️ '+socCount+' transferencias ('+clp(socMonto)+') marcadas como <b>aporte/reembolso de socio</b> — no cuentan como venta, van a la pestaña <b>Socios</b>.</div>';
-    }
-    if(R.errores>0){ h += '<div class="note" style="margin-top:8px">⚠️ '+R.errores+' ventas no se pudieron leer.</div>'; }
     box.innerHTML=h;
     var ir=box.querySelector(".irsinprod");
     if(ir) ir.addEventListener("click", function(){
@@ -1360,23 +1325,66 @@
 
   // ----- carga de datos -----
   function periodoDias(){ return ($("periodo") && $("periodo").value) || "90"; }
+  // arma la vista unificada: Cobros (ventas/gastos/depósitos) + Liberaciones (SOLO los payout que enviamos)
+  function construirReporte(){
+    var dias = Number(periodoDias())||90;
+    var movs = [];
+    (COBROS||[]).forEach(function(c){
+      if(c.estado!=="approved") return;              // solo aprobadas (excluye devueltas/rechazadas)
+      if(c.tipo==="envio") return;                    // despacho ML: la plata pasa al courier, no es venta
+      if(c.tipo==="venta"){
+        movs.push({ source:c.id, fecha:c.fecha, desc:"payment",
+          unidad: c.canal==="ml" ? "Mercado Libre" : "Mercado Pago",
+          credito: c.neto, debito:0, bruto:c.bruto, comision:c.comision,
+          descripcion:c.descripcion, canal:c.canal, metodo:c.metodo });
+      } else if(c.tipo==="gasto"){
+        movs.push({ source:c.id, fecha:c.fecha, desc:"payment", tipo:"gasto_mp",
+          credito:0, debito:c.bruto, comision:0,
+          gastoNombre:c.descripcion, descripcion:c.descripcion, metodo:c.metodo });
+      } else if(c.tipo==="deposito"){
+        movs.push({ source:c.id, fecha:c.fecha, desc:"payment", unidad:"",
+          credito:c.bruto, debito:0, descripcion:c.descripcion, deposito:1, metodo:c.metodo });
+      }
+    });
+    (LIBOUT||[]).forEach(function(x){ movs.push(x); });  // payouts: transferencias que enviamos (desc "payout")
+    var endMs=Date.now(), beginMs=endMs - dias*86400000;
+    REPORTE = { movimientos:movs, begin:new Date(beginMs).toISOString(), end:new Date(endMs).toISOString(),
+      creado:new Date().toISOString(), fuente:"cobros" };
+    return REPORTE;
+  }
   function cargarUltimo(){
-    // recordar el período elegido la última vez
     try { var p = localStorage.getItem("goce_periodo"); if(p && $("periodo")) $("periodo").value = p; } catch(e){}
-    estado("Buscando último reporte…", true);
-    fetch(API + "?action=cf_fetch&dias=" + periodoDias(), { headers: auth() })
+    cargarCobros();         // ventas/gastos/depósitos — instantáneo
+    cargarPayouts();        // transferencias enviadas — del último reporte ya generado (si existe)
+  }
+  // Cobros en vivo (instantáneo): ventas, gastos con MP, depósitos
+  function cargarCobros(){
+    estado("Cargando ventas y gastos…", true);
+    fetch(API + "?action=movimientos&dias=" + periodoDias(), { headers: auth() })
       .then(function(r){ if(r.status===401){ setToken(""); showLogin(); throw new Error("401"); } return r.json(); })
       .then(function(j){
-        if(j && j.ok && !j.pending && j.movimientos && j.movimientos.length){ REPORTE=j; renderAll(); setEstadoReporte(); }
-        else { estado("Aún no hay reporte. Pulsa “Sincronizar” para generar tu flujo de caja.", false); }
+        if(j && j.ok && Array.isArray(j.movimientos)){ COBROS=j.movimientos; construirReporte(); renderAll(); setEstadoReporte(); }
+        else { estado("No se pudieron cargar los movimientos. Reintenta.", false); }
       })
-      .catch(function(e){ if(String(e.message)!=="401") estado("No se pudo cargar. Pulsa “Sincronizar”.", false); });
+      .catch(function(e){ if(String(e.message)!=="401") estado("No se pudo cargar. Reintenta.", false); });
+  }
+  // Liberaciones: SOLO los payout (transferencias que enviamos). Si aún no hay reporte generado, queda vacío.
+  function cargarPayouts(){
+    fetch(API + "?action=cf_fetch&dias=" + periodoDias(), { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(j && j.ok && !j.pending && Array.isArray(j.movimientos)){
+          LIBOUT = j.movimientos.filter(function(x){ return x.desc==="payout"; });
+          if(COBROS){ construirReporte(); renderAll(); setEstadoReporte(); }
+        }
+      })
+      .catch(function(){});
   }
   function setEstadoReporte(){
     if(!REPORTE) return;
     var per = REPORTE.begin ? (fecha(REPORTE.begin)+" → "+fecha(REPORTE.end)) : "";
-    var gen = REPORTE.creado ? (" · generado "+fecha(REPORTE.creado)) : "";
-    estado("Reporte: " + per + gen, false);
+    var np = (LIBOUT&&LIBOUT.length) ? "" : " · (para las transferencias que envías, pulsa Sincronizar)";
+    estado("Período: " + per + np, false);
   }
   function cargarGastos(){
     fetch(API + "?action=gastos_list", { headers: auth() })
@@ -1389,31 +1397,31 @@
       .then(function(r){ return r.json(); });
   }
 
-  // ----- sincronizar (genera reporte fresco) -----
+  // ----- sincronizar: refresca Cobros al instante y pide a MP el reporte de transferencias enviadas -----
   var syncing = false;
   function sincronizar(){
     if(syncing) return; syncing = true;
     var dias = $("periodo").value, t0 = Date.now();
     try { localStorage.setItem("goce_periodo", dias); } catch(e){}
-    var multi = Number(dias) > 90;
     $("sync").disabled = true;
-    estado(multi ? "Generando el historial en Mercado Pago (por tramos)… puede tardar unos minutos." : "Generando reporte en Mercado Pago… puede tardar hasta ~2 min.", true);
+    cargarCobros();  // ventas/gastos/depósitos al instante
+    estado("Actualizando las transferencias que envías (puede tardar ~1-2 min)…", true);
     fetch(API + "?action=cf_generate", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ dias: dias }) })
       .then(function(r){ return r.json(); })
-      .then(function(){ setTimeout(function(){ pollFresh(0, t0); }, 6000); })
-      .catch(function(){ estado("Error al pedir el reporte. Intenta de nuevo.", false); $("sync").disabled=false; syncing=false; });
+      .then(function(){ setTimeout(function(){ pollPayouts(0, t0); }, 6000); })
+      .catch(function(){ $("sync").disabled=false; syncing=false; setEstadoReporte(); });
   }
-  function pollFresh(n, t0){
-    var tope = (Number(periodoDias()) > 90) ? 42 : 26; // el historial (2 tramos) puede tardar más
-    if(n > tope){ estado("El reporte está tardando más de lo normal. Pulsa “Sincronizar” de nuevo en un rato.", false); $("sync").disabled=false; syncing=false; return; }
+  function pollPayouts(n, t0){
+    var tope = (Number(periodoDias()) > 90) ? 42 : 26;
+    if(n > tope){ estado("Las transferencias enviadas están tardando. Reintenta en un rato.", false); $("sync").disabled=false; syncing=false; return; }
     fetch(API + "?action=cf_fetch&dias=" + periodoDias(), { headers: auth() })
       .then(function(r){ return r.json(); })
       .then(function(j){
-        var fresh = j && j.ok && !j.pending && j.movimientos && j.movimientos.length && (!j.creado || (new Date(j.creado).getTime() > (t0 - 90000)));
-        if(fresh){ REPORTE=j; renderAll(); setEstadoReporte(); $("sync").disabled=false; syncing=false; }
-        else { estado("Generando reporte… ("+(n+1)+") esto puede tardar un momento.", true); setTimeout(function(){ pollFresh(n+1, t0); }, 7000); }
+        var fresh = j && j.ok && !j.pending && j.creado && (new Date(j.creado).getTime() > (t0 - 90000));
+        if(fresh){ LIBOUT=(j.movimientos||[]).filter(function(x){ return x.desc==="payout"; }); construirReporte(); renderAll(); setEstadoReporte(); $("sync").disabled=false; syncing=false; }
+        else { estado("Generando transferencias enviadas… ("+(n+1)+")", true); setTimeout(function(){ pollPayouts(n+1, t0); }, 7000); }
       })
-      .catch(function(){ setTimeout(function(){ pollFresh(n+1, t0); }, 7000); });
+      .catch(function(){ setTimeout(function(){ pollPayouts(n+1, t0); }, 7000); });
   }
 
   // ----- gastos: form -----
