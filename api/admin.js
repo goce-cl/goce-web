@@ -132,6 +132,8 @@ module.exports = async (req, res) => {
         j.results.forEach(p => {
           const fee = Array.isArray(p.fee_details) ? p.fee_details.reduce((s, f) => s + (Number(f.amount) || 0), 0) : 0;
           const bruto = Math.round(Number(p.transaction_amount) || 0);
+          const td = p.transaction_details || {};
+          const netoReal = (td.net_received_amount != null) ? Math.round(Number(td.net_received_amount)) : null; // neto real (ya resta comisión ML + envío)
           const desc = p.description || (p.additional_info && p.additional_info.items && p.additional_info.items[0] && p.additional_info.items[0].title) || "Pago";
           const op = p.operation_type || "";
           const col = String(p.collector_id || "") === GOCE_ID;   // GOCE cobró = venta; si no, GOCE pagó = gasto
@@ -157,7 +159,8 @@ module.exports = async (req, res) => {
             referencia: p.external_reference || "",
             tipo: tipo,
             canal: canal,
-            col: col ? 1 : 0
+            col: col ? 1 : 0,
+            netoReal: netoReal
           });
         });
         offset += 100; guard++;
