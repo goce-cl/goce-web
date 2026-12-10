@@ -2,10 +2,18 @@
 <html lang="es">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
 <title>GOCE · Admin</title>
 <link rel="icon" type="image/png" href="/favicon.png" />
+<!-- PWA: app instalable en celular -->
+<link rel="manifest" href="/admin/manifest.webmanifest" />
+<meta name="theme-color" content="#e8740c" />
+<link rel="apple-touch-icon" href="/admin/icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="GOCE Admin" />
+<meta name="mobile-web-app-capable" content="yes" />
 <style>
   :root{
     --bg:#f3f4f6; --card:#ffffff; --line:#e4e7eb; --line-soft:#eef0f2;
@@ -376,6 +384,7 @@
         <option value="180">Desde el inicio</option>
       </select>
       <button class="sync" id="sync">↻ Sincronizar</button>
+      <button class="ghost" id="instalar" style="display:none">📲 Instalar app</button>
       <button class="ghost" id="logout">Salir</button>
     </div>
   </div>
@@ -1380,25 +1389,6 @@
     });
   }
   // engancha los controles de transferencia (venta/aporte/producto/mayorista) dentro de un contenedor
-  function bindTransferCtlsEn(root){
-    if(!root) return;
-    Array.prototype.forEach.call(root.querySelectorAll(".tsel"), function(el){
-      el.addEventListener("change", function(){ setTransferTipo(el.getAttribute("data-k"), el.value); });
-    });
-    Array.prototype.forEach.call(root.querySelectorAll(".qsel"), function(el){
-      el.addEventListener("change", function(){ setTransferQuien(el.getAttribute("data-k"), el.value); });
-    });
-    Array.prototype.forEach.call(root.querySelectorAll(".taddbtn"), function(el){
-      el.addEventListener("click", function(){ addTransferItem(el.getAttribute("data-k")); });
-    });
-    Array.prototype.forEach.call(root.querySelectorAll(".tdel"), function(el){
-      el.addEventListener("click", function(){ delTransferItem(el.getAttribute("data-k"), parseInt(el.getAttribute("data-i"),10)); });
-    });
-    Array.prototype.forEach.call(root.querySelectorAll(".mayotog"), function(el){
-      el.addEventListener("click", function(){ toggleMayorista(el.getAttribute("data-may")); });
-    });
-  }
-
   // ----- carga de datos -----
   function periodoDias(){ return ($("periodo") && $("periodo").value) || "90"; }
   // arma la vista unificada: Cobros (ventas/gastos/depósitos) + Liberaciones (SOLO los payout que enviamos)
@@ -1697,6 +1687,27 @@
   $("g-add").addEventListener("click", agregarGasto);
   $("prod-calc").addEventListener("click", calcularProductos);
   $("logout").addEventListener("click", function(){ setToken(""); showLogin(); });
+
+  // ----- PWA: instalación + service worker -----
+  var deferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault(); deferredPrompt = e;
+    var b = $("instalar"); if(b) b.style.display = "";
+  });
+  (function(){
+    var b = $("instalar"); if(!b) return;
+    b.addEventListener("click", function(){
+      if(!deferredPrompt) return;
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function(){ deferredPrompt = null; b.style.display = "none"; });
+    });
+  })();
+  window.addEventListener("appinstalled", function(){ var b=$("instalar"); if(b) b.style.display="none"; deferredPrompt=null; });
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin" }).catch(function(){});
+    });
+  }
 </script>
 </body>
 </html>
