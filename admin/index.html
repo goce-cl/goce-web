@@ -395,8 +395,8 @@
         </div>
       </div>
       <div class="note">
-        🏦 <b>Flujo de caja</b> (Reporte de Liberaciones de MP): cuánta plata entró y salió de tu cuenta, incluidos los
-        <b>retiros al banco</b>. Se excluyen los movimientos internos de reserva. Pulsa <b>Sincronizar</b> para actualizar (~2 min).
+        🏦 <b>Flujo de caja</b>: ventas, gastos y depósitos salen al instante de tus <b>Cobros</b> (fecha real y producto).
+        Las <b>transferencias que envías</b> (pagos a proveedores, retiros) se actualizan al pulsar <b>Sincronizar</b> (~2 min).
       </div>
     </div>
 
@@ -525,7 +525,7 @@
   function esPagoPayout(x){ var c=payoutDe(x); return !!c && !esRetiro(c); }       // pago a proveedor (gasto del negocio)
   function esRetiroSocioPayout(x){ return esRetiro(payoutDe(x)); }                  // gasto personal pagado con retiro
   var filtro = "todos", busqueda = "", mesFlujo = "";
-  var FILTROS = [{k:"todos",label:"Todos"},{k:"ventas",label:"Ventas"},{k:"gasto_mp",label:"Gastos"},{k:"envios",label:"Envíos"},{k:"devol",label:"Devoluciones"},{k:"retiro",label:"Retiros"},{k:"sinprod",label:"⚠️ Sin producto"}];
+  var FILTROS = [{k:"todos",label:"Todos"},{k:"ventas",label:"Ventas"},{k:"gasto_mp",label:"Gastos"},{k:"retiro",label:"Retiros"},{k:"sinprod",label:"⚠️ Sin clasificar"}];
   function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
   function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarMayorista(); cargarGastocat(); cargarTransfer(); cargarPayoutcat(); cargarUltimo(); }
