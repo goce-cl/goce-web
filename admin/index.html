@@ -118,6 +118,8 @@
   tbody tr:hover td{background:#fafbfc}
   th{color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px;background:#fafbfc}
   td.r,th.r{text-align:right}
+  #rows td:nth-child(3){white-space:normal;min-width:150px}  /* la columna Detalle (con selectores) envuelve, así los montos quedan a la vista */
+  #rows td.r{white-space:nowrap}
   .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;background:#f1f3f5}
   .mini{color:var(--dim);font-size:11px}
   .note{margin-top:18px;font-size:12px;color:var(--dim);line-height:1.55;
