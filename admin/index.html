@@ -421,31 +421,6 @@
     <!-- ---- PANE RESULTADO ---- -->
     <div class="pane" id="pane-result">
       <div id="pnlBox"></div>
-
-      <div class="gastos">
-        <h3>Gastos fuera de Mercado Pago</h3>
-        <div class="gform">
-          <input class="in" type="date" id="g-fecha" />
-          <input class="in" type="text" id="g-desc" placeholder="Ej: compra de frascos" />
-          <input class="in" type="number" id="g-monto" placeholder="Monto $" min="0" />
-          <select class="sel" id="g-cat"></select>
-          <select class="sel" id="g-por"></select>
-          <button class="gadd" id="g-add" style="grid-column:1/-1">+ Agregar gasto</button>
-        </div>
-        <div class="tablewrap">
-          <div class="thead"><h3 style="font-size:13px">Gastos registrados</h3><span class="mini" id="g-total"></span></div>
-          <div class="scroll">
-            <table>
-              <thead><tr><th>Fecha</th><th>Categoría</th><th>Detalle</th><th>Por</th><th class="r">Monto</th><th></th></tr></thead>
-              <tbody id="g-rows"></tbody>
-            </table>
-          </div>
-        </div>
-        <div class="note">
-          Acá anotas lo que pagas <b>por fuera de Mercado Pago</b> (miel, ají, frascos, etiquetas, publicidad, sueldos…).
-          Se restan del resultado del período que tengas sincronizado. Solo tú ves esto; no aparece en la web.
-        </div>
-      </div>
     </div>
 
     <!-- ---- PANE PRODUCTOS ---- -->
@@ -467,7 +442,32 @@
       <div id="sociosBox"></div>
       <div class="note">
         Cuenta corriente de cada socio. Se alimenta de las transferencias marcadas como <b>aporte</b> o <b>reembolso</b> (en Flujo de caja),
-        de los gastos marcados como <b>"Retiro de socio"</b>, y de los <b>gastos fuera de MP</b> según <b>quién los pagó</b> (si los pagó un socio de su bolsillo, cuenta como su aporte y GOCE se lo debe).
+        de los gastos marcados como <b>"Retiro de socio"</b>, y de los <b>gastos fuera de MP</b> de abajo según <b>quién los pagó</b> (si los pagó un socio de su bolsillo, cuenta como su aporte y GOCE se lo debe).
+      </div>
+
+      <div class="gastos">
+        <h3>Gastos fuera de Mercado Pago</h3>
+        <div class="gform">
+          <input class="in" type="date" id="g-fecha" />
+          <input class="in" type="text" id="g-desc" placeholder="Ej: compra de frascos" />
+          <input class="in" type="number" id="g-monto" placeholder="Monto $" min="0" />
+          <select class="sel" id="g-cat"></select>
+          <select class="sel" id="g-por"></select>
+          <button class="gadd" id="g-add" style="grid-column:1/-1">+ Agregar gasto</button>
+        </div>
+        <div class="tablewrap">
+          <div class="thead"><h3 style="font-size:13px">Gastos registrados</h3><span class="mini" id="g-total"></span></div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Fecha</th><th>Categoría</th><th>Detalle</th><th>Quién pagó</th><th class="r">Monto</th><th></th></tr></thead>
+              <tbody id="g-rows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="note">
+          Acá anotas lo que pagas <b>por fuera de Mercado Pago</b> (miel, ají, frascos, etiquetas, publicidad, sueldos…).
+          Se restan del resultado del período sincronizado, y según <b>quién pagó</b> cuentan como su aporte arriba. Solo tú ves esto; no aparece en la web.
+        </div>
       </div>
     </div>
 
@@ -1512,7 +1512,7 @@
   function initGastosForm(){
     $("g-cat").innerHTML = CATS.map(function(c){ return '<option>'+c+'</option>'; }).join("")
       + '<option disabled>──────</option>' + CATRETIRO.map(function(c){ return '<option>'+c+'</option>'; }).join("");
-    $("g-por").innerHTML = '<option value="">¿Quién pagó? —</option>' + PERSONAS.map(function(p){ return '<option'+(p==="Gonzalo"?" selected":"")+'>'+p+'</option>'; }).join("");
+    $("g-por").innerHTML = '<option value="">¿Quién pagó? —</option>' + PERSONAS.map(function(p){ return '<option>'+p+'</option>'; }).join("");
     var d = new Date(); $("g-fecha").value = d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
   }
   function agregarGasto(){
