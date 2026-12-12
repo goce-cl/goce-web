@@ -616,57 +616,6 @@ module.exports = async (req, res) => {
     return;
   }
 
-  // --- PRUEBA TEMPORAL: ¿el token de MP puede leer la orden/envío de Mercado Libre (Total a recibir con subsidio)?
-  //     Devuelve SOLO códigos de estado y montos (sin datos del comprador). BORRAR tras la prueba. ---
-  if (action === "ml_probe") {
-    const MP = process.env.MP_ACCESS_TOKEN || "";
-    const id = (req.query && req.query.id) || "";
-    if (!MP || !id) { res.status(200).json({ ok: false, error: "falta token o id" }); return; }
-    const H = { Authorization: "Bearer " + MP };
-    const out = { ok: true, pago: {}, orden: null, envio: null };
-    async function getj(url) {
-      try { const r = await fetch(url, { headers: H, signal: AbortSignal.timeout(8000) }); let j = null; try { j = await r.json(); } catch (e) {} return { status: r.status, j: j }; }
-      catch (e) { return { status: 0, err: String(e.message || e) }; }
-    }
-    try {
-      const pr = await getj("https://api.mercadopago.com/v1/payments/" + encodeURIComponent(id));
-      const p = pr.j || {};
-      const ord = p.order || {};
-      out.pago = { status: pr.status, order_id: ord.id || null, order_type: ord.type || null, net_received: (p.transaction_details || {}).net_received_amount };
-      const oid = ord.id;
-      if (oid) {
-        // 0) merchant_order en Mercado Pago (recurso de MP, no de ML)
-        const mo = await getj("https://api.mercadopago.com/merchant_orders/" + encodeURIComponent(oid));
-        if (mo.j && mo.status === 200) {
-          const m = mo.j;
-          out.merchant_order = { status: mo.status, total_amount: m.total_amount, paid_amount: m.paid_amount,
-            shipping_cost: m.shipping_cost, has_shipments: Array.isArray(m.shipments) ? m.shipments.length : 0,
-            ship_cost: (Array.isArray(m.shipments) && m.shipments[0]) ? m.shipments[0].shipping_option && m.shipments[0].shipping_option.cost : null };
-        } else { out.merchant_order = { status: mo.status, err: (mo.j && mo.j.message) || mo.err || null }; }
-        // 1) orden de Mercado Libre (api.mercadolibre.com) con el MISMO token de MP
-        const o1 = await getj("https://api.mercadolibre.com/orders/" + encodeURIComponent(oid));
-        let shipId = null, items = [];
-        if (o1.j && o1.status === 200) {
-          const o = o1.j;
-          shipId = (o.shipping && o.shipping.id) || null;
-          items = Array.isArray(o.order_items) ? o.order_items.map(function (it) { return { sale_fee: it.sale_fee, quantity: it.quantity, unit_price: it.unit_price }; }) : [];
-          out.orden = { status: o1.status, total_amount: o.total_amount, paid_amount: o.paid_amount, ship_id: shipId, items: items };
-        } else { out.orden = { status: o1.status, err: (o1.j && o1.j.message) || o1.err || null }; }
-        // 2) costos del envío (ahí vive el subsidio "Costo de envío")
-        if (shipId) {
-          const c1 = await getj("https://api.mercadolibre.com/shipments/" + encodeURIComponent(shipId) + "/costs");
-          if (c1.j && c1.status === 200) {
-            const c = c1.j;
-            out.envio = { status: c1.status, gross_amount: c.gross_amount, receiver_cost: (c.receiver && c.receiver.cost),
-              senders: Array.isArray(c.senders) ? c.senders.map(function (s) { return { cost: s.cost, compensation: s.compensation, save: s.save, discounts: s.discounts }; }) : [] };
-          } else { out.envio = { status: c1.status, err: (c1.j && c1.j.message) || c1.err || null }; }
-        }
-      }
-    } catch (e) { out.ok = false; out.error = String(e.message || e); }
-    res.status(200).json(out);
-    return;
-  }
-
   // --- Meta Ads: resumen de campañas en vivo (token-gated). Lee META_ACCESS_TOKEN + META_AD_ACCOUNT_ID
   //     de variables de entorno de Vercel (NUNCA en el código). META_API_VERSION es opcional. ---
   if (action === "metaads") {
