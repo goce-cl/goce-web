@@ -635,6 +635,14 @@ module.exports = async (req, res) => {
       out.pago = { status: pr.status, order_id: ord.id || null, order_type: ord.type || null, net_received: (p.transaction_details || {}).net_received_amount };
       const oid = ord.id;
       if (oid) {
+        // 0) merchant_order en Mercado Pago (recurso de MP, no de ML)
+        const mo = await getj("https://api.mercadopago.com/merchant_orders/" + encodeURIComponent(oid));
+        if (mo.j && mo.status === 200) {
+          const m = mo.j;
+          out.merchant_order = { status: mo.status, total_amount: m.total_amount, paid_amount: m.paid_amount,
+            shipping_cost: m.shipping_cost, has_shipments: Array.isArray(m.shipments) ? m.shipments.length : 0,
+            ship_cost: (Array.isArray(m.shipments) && m.shipments[0]) ? m.shipments[0].shipping_option && m.shipments[0].shipping_option.cost : null };
+        } else { out.merchant_order = { status: mo.status, err: (mo.j && mo.j.message) || mo.err || null }; }
         // 1) orden de Mercado Libre (api.mercadolibre.com) con el MISMO token de MP
         const o1 = await getj("https://api.mercadolibre.com/orders/" + encodeURIComponent(oid));
         let shipId = null, items = [];
