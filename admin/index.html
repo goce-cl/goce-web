@@ -247,6 +247,7 @@
   .desgbox .dl{display:flex;justify-content:space-between;gap:14px;padding:1.5px 0}
   .desgbox .dl.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:5px;font-weight:700}
   .desgbox .neg{color:var(--err)} .desgbox .pos{color:var(--ok)}
+  .submeta{font-size:10px;color:var(--dim);margin-top:1px}
   /* ocultar movimiento de prueba / restaurar */
   .ocultarlink{font-size:10px;color:#c9ced5;cursor:pointer;margin-left:8px;white-space:nowrap}
   .ocultarlink:hover{color:var(--err);text-decoration:underline}
@@ -711,7 +712,13 @@
       REPORTE.movimientos.forEach(function(x){ if(esReversaGasto(x) && x.source) refundSrc[x.source]=(refundSrc[x.source]||0)+(x.credito-x.debito); });
       $("tablewrap").style.display="";
       $("rows").innerHTML = vista.length ? vista.map(function(x){
-        var b = badgeDe(x); var detalle = (x.tipo==="gasto_mp" && x.gastoNombre) ? x.gastoNombre : detalleLabel(x);
+        var b = badgeDe(x);
+        var esVentaRow = cuentaDe(x)==="ventas";
+        // en ventas, el título es el PRODUCTO comprado (descripción); el medio de pago va chico abajo
+        var detalle = (x.tipo==="gasto_mp" && x.gastoNombre) ? x.gastoNombre
+          : (esVentaRow && x.descripcion) ? x.descripcion
+          : detalleLabel(x);
+        var subMeta = (esVentaRow && x.descripcion) ? detalleLabel(x) : "";
         var key = movKey(x), nota = NOTAS[key] || "", notaHtml;
         if(notaEdit === key){
           notaHtml = '<div class="notaedit"><input class="in notain" id="nota-input" value="'+esc(nota)+'" placeholder="Escribe una nota…" maxlength="300" />'
@@ -757,7 +764,7 @@
           : '<span class="ocultarlink" data-ok="'+esc(key)+'" title="Marcarla como prueba y ocultarla del panel">🗑️ prueba</span>';
         return '<tr'+(filtro==="ocultas"?' class="rowoculta"':'')+'><td>'+fecha(x.fecha)+'</td>'
           + '<td><span class="pill" style="color:'+b.color+'">'+b.label+'</span></td>'
-          + '<td class="mini"><div>'+esc(detalle)+'</div>'+notaHtml+' '+okBtn+extraHtml+'</td>'
+          + '<td class="mini"><div>'+esc(detalle)+'</div>'+(subMeta?('<div class="submeta">'+esc(subMeta)+'</div>'):'')+notaHtml+' '+okBtn+extraHtml+'</td>'
           + '<td class="r '+(x.credito?"amt":"z")+'" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
           + '<td class="r '+(x.debito?"amt":"z")+'" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td></tr>';
       }).join("") : '<tr><td colspan="5" class="mini" style="padding:18px;text-align:center">Sin resultados para este filtro o búsqueda.</td></tr>';
