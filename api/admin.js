@@ -616,23 +616,6 @@ module.exports = async (req, res) => {
     return;
   }
 
-  // --- PRUEBA TEMPORAL: volcar el pago crudo SIN datos del comprador, para buscar el subsidio de envío. BORRAR luego. ---
-  if (action === "raw_pay") {
-    const MP = process.env.MP_ACCESS_TOKEN || "";
-    const id = (req.query && req.query.id) || "";
-    if (!MP || !id) { res.status(200).json({ ok: false, error: "falta token o id" }); return; }
-    try {
-      const r = await fetch("https://api.mercadopago.com/v1/payments/" + encodeURIComponent(id), { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(8000) });
-      const p = await r.json();
-      // quitar TODO dato personal del comprador antes de devolver
-      delete p.payer; delete p.card; delete p.metadata;
-      if (p.additional_info) { delete p.additional_info.payer; delete p.additional_info.shipments; }
-      delete p.point_of_interaction; delete p.callback_url; delete p.notification_url;
-      res.status(200).json({ ok: true, pago: p });
-    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
-    return;
-  }
-
   // --- Meta Ads: resumen de campañas en vivo (token-gated). Lee META_ACCESS_TOKEN + META_AD_ACCOUNT_ID
   //     de variables de entorno de Vercel (NUNCA en el código). META_API_VERSION es opcional. ---
   if (action === "metaads") {
