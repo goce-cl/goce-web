@@ -616,6 +616,34 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- PRUEBA TEMPORAL: ¿el token de MP sirve para la API de Mercado Libre y para leer órdenes? BORRAR luego.
+  //     NO devuelve el token; solo el prefijo (APP_USR/ etc.), la cuenta propia y códigos de estado. ---
+  if (action === "ml_whoami") {
+    const MP = process.env.MP_ACCESS_TOKEN || "";
+    if (!MP) { res.status(200).json({ ok: false, error: "sin token" }); return; }
+    const H = { Authorization: "Bearer " + MP };
+    const out = { ok: true, token_prefijo: String(MP).split("-")[0] + "-", largo_token: String(MP).length };
+    async function getj(url) {
+      try { const r = await fetch(url, { headers: H, signal: AbortSignal.timeout(8000) }); let j = null; try { j = await r.json(); } catch (e) {} return { status: r.status, j: j }; }
+      catch (e) { return { status: 0, err: String(e.message || e) }; }
+    }
+    // 1) ¿quién soy en Mercado Libre? (cuenta propia del vendedor)
+    const me = await getj("https://api.mercadolibre.com/users/me");
+    let uid = null;
+    if (me.j && me.status === 200) { uid = me.j.id; out.ml_users_me = { status: me.status, id: me.j.id, nick: me.j.nickname, site: me.j.site_id, tipo: me.j.user_type }; }
+    else { out.ml_users_me = { status: me.status, err: (me.j && me.j.message) || me.err || null }; }
+    // 2) ¿puedo BUSCAR órdenes del vendedor? (esto es lo que necesitaríamos para el "Total a recibir")
+    if (uid) {
+      const os = await getj("https://api.mercadolibre.com/orders/search?seller=" + encodeURIComponent(uid) + "&sort=date_desc&limit=1");
+      out.ml_orders_search = { status: os.status, encontradas: (os.j && os.j.paging && os.j.paging.total) != null ? os.j.paging.total : null, err: (os.status !== 200 && os.j && os.j.message) || null };
+    }
+    // 3) info del token en MP (confirma que como token de MP sí sirve)
+    const mpme = await getj("https://api.mercadopago.com/users/me");
+    out.mp_users_me = { status: mpme.status, id: (mpme.j && mpme.j.id) || null, site: (mpme.j && mpme.j.site_id) || null };
+    res.status(200).json(out);
+    return;
+  }
+
   // --- Meta Ads: resumen de campañas en vivo (token-gated). Lee META_ACCESS_TOKEN + META_AD_ACCOUNT_ID
   //     de variables de entorno de Vercel (NUNCA en el código). META_API_VERSION es opcional. ---
   if (action === "metaads") {
