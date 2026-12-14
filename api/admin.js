@@ -16,6 +16,8 @@ const SECRET = process.env.ADMIN_SECRET || "";
 const PASSWORD = process.env.ADMIN_PASSWORD || "";
 const TTL_MS = 7 * 24 * 60 * 60 * 1000; // el token dura 7 días
 const GOCE_ID = "3676522769"; // id de la cuenta MP de GOCE (collector en las ventas)
+// Clave PÚBLICA VAPID para Web Push (no es secreta; la privada va en env VAPID_PRIVATE_KEY).
+const VAPID_PUBLIC = "BD2-KaBwkekI841YAwKEHKq3hiwuHAITb0s78Th3P1mj6LkeXUBMZl9GCXR1gQVVV5kXijeUqrbMzjRhuU1rPpo";
 
 function sha(s) { return crypto.createHash("sha256").update(String(s)).digest(); }
 
@@ -85,6 +87,28 @@ function parseReleaseCSV(text) {
   return out;
 }
 
+// Helpers de config privada en Supabase (tabla config: {clave, valor}). Devuelven/guardan el string crudo.
+async function sbGet(clave) {
+  const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (!SB || !KEY) return null;
+  const r = await fetch(SB + "/rest/v1/config?clave=eq." + encodeURIComponent(clave) + "&select=valor",
+    { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(8000) });
+  const rows = await r.json();
+  if (Array.isArray(rows) && rows[0] && rows[0].valor != null) return rows[0].valor;
+  return null;
+}
+async function sbSet(clave, valor) {
+  const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (!SB || !KEY) return false;
+  const r = await fetch(SB + "/rest/v1/config?on_conflict=clave", {
+    method: "POST",
+    headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
+    body: JSON.stringify([{ clave: clave, valor: String(valor) }]),
+    signal: AbortSignal.timeout(8000)
+  });
+  return r.status < 300;
+}
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const action = (req.query && req.query.action) || "";
@@ -106,8 +130,146 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- notify: "vigilante" que revisa MP, detecta movimientos nuevos y manda push.
+  //     Autenticado por CLAVE SECRETA en ?key= (lo dispara un cron externo cada ~5 min),
+  //     NO por token de usuario. Estado en Supabase (admin_push_state) para no repetir avisos. ---
+  if (action === "notify") {
+    const KEYQ = (req.headers && req.headers["x-notify-key"]) || (req.query && req.query.key) || "";
+    const NK = process.env.NOTIFY_KEY || "";
+    if (!NK || String(KEYQ) !== NK) { res.status(401).json({ ok: false, error: "no-auth" }); return; }
+    const MP = process.env.MP_ACCESS_TOKEN || "";
+    const VPRIV = process.env.VAPID_PRIVATE_KEY || "";
+    if (!MP || !VPRIV) { res.status(200).json({ ok: false, error: "sin-config" }); return; }
+    try {
+      // 1) traer pagos recientes (ventana amplia de 2 días para no perder nada si el cron se atrasa)
+      const begin = new Date(Date.now() - 2 * 86400000), end = new Date();
+      const url = "https://api.mercadopago.com/v1/payments/search"
+        + "?sort=date_created&criteria=desc&range=date_created"
+        + "&begin_date=" + encodeURIComponent(begin.toISOString())
+        + "&end_date=" + encodeURIComponent(end.toISOString())
+        + "&limit=100&offset=0";
+      const r = await fetch(url, { headers: { Authorization: "Bearer " + MP }, signal: AbortSignal.timeout(12000) });
+      const j = await r.json();
+      const results = (j && Array.isArray(j.results)) ? j.results : [];
+      // 2) estado: ids ya avisados
+      let state = {};
+      try { const raw = await sbGet("admin_push_state"); if (raw) state = JSON.parse(raw) || {}; } catch (e) {}
+      const seenSet = {}; (Array.isArray(state.ids) ? state.ids : []).forEach(id => { seenSet[id] = 1; });
+      const firstRun = !state.init;
+      const allIds = [], nuevos = [];
+      results.forEach(p => {
+        const id = String(p.id);
+        allIds.push(id);
+        if (seenSet[id]) return;
+        if (String(p.status) !== "approved") return;        // solo movimientos confirmados
+        const desc = p.description || (p.additional_info && p.additional_info.items && p.additional_info.items[0] && p.additional_info.items[0].title) || "Movimiento";
+        const op = p.operation_type || "";
+        const col = String(p.collector_id || "") === GOCE_ID;
+        let tipo;
+        if (op === "account_fund") tipo = "deposito";
+        else if (/^marketplace_shipment/i.test(desc)) tipo = "envio";
+        else if (col) tipo = "venta";
+        else tipo = "gasto";
+        if (tipo === "envio") return;                        // despacho interno, no se avisa
+        const td = p.transaction_details || {};
+        const bruto = Math.round(Number(p.transaction_amount) || 0);
+        const neto = (td.net_received_amount != null) ? Math.round(Number(td.net_received_amount)) : bruto;
+        let canal = "";
+        if (tipo === "venta") canal = /^goce/i.test(desc.trim()) ? "Web" : (/goce/i.test(desc) ? "Mercado Libre" : "");
+        nuevos.push({ id, tipo, desc: String(desc).slice(0, 80), bruto, neto, canal });
+      });
+      // 3) primera corrida: NO avisar todo el histórico, solo fijar el punto de partida
+      if (firstRun) {
+        await sbSet("admin_push_state", JSON.stringify({ init: 1, ids: allIds.slice(0, 300) }));
+        res.status(200).json({ ok: true, baseline: true, vistos: allIds.length });
+        return;
+      }
+      // 4) enviar push por cada movimiento nuevo
+      let enviados = 0;
+      if (nuevos.length) {
+        let subsObj = {};
+        try { const raw = await sbGet("admin_push_subs"); if (raw) subsObj = JSON.parse(raw) || {}; } catch (e) {}
+        const keys = Object.keys(subsObj), subs = keys.map(k => subsObj[k]).filter(Boolean);
+        if (subs.length) {
+          const webpush = require("web-push");
+          webpush.setVapidDetails("mailto:goce.salsas@gmail.com", VAPID_PUBLIC, VPRIV);
+          const clp = n => "$" + Math.round(n).toLocaleString("es-CL");
+          const muertos = {};
+          for (const n of nuevos) {
+            let title, bodytxt;
+            if (n.tipo === "venta") { title = "🍯 Nueva venta" + (n.canal ? " · " + n.canal : ""); bodytxt = n.desc + " · " + clp(n.neto); }
+            else if (n.tipo === "deposito") { title = "💰 Depósito recibido"; bodytxt = clp(n.bruto); }
+            else { title = "🧾 Gasto / pago"; bodytxt = n.desc + " · " + clp(n.bruto); }
+            const payload = JSON.stringify({ title, body: bodytxt });
+            for (const s of subs) {
+              try { await webpush.sendNotification(s, payload); enviados++; }
+              catch (err) { if (err && (err.statusCode === 410 || err.statusCode === 404)) muertos[s.endpoint] = 1; }
+            }
+          }
+          if (Object.keys(muertos).length) {   // limpiar suscripciones vencidas
+            const limpio = {};
+            keys.forEach(k => { const ep = (subsObj[k] && subsObj[k].endpoint) || k; if (!muertos[ep]) limpio[k] = subsObj[k]; });
+            await sbSet("admin_push_subs", JSON.stringify(limpio));
+          }
+        }
+      }
+      // 5) marcar como vistos los movimientos actuales
+      await sbSet("admin_push_state", JSON.stringify({ init: 1, ids: allIds.slice(0, 300) }));
+      res.status(200).json({ ok: true, nuevos: nuevos.length, enviados });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   // --- de aquí en adelante, todo exige token válido ---
   if (!verifyToken(bearer(req))) { res.status(401).json({ ok: false, error: "no-auth" }); return; }
+
+  // --- push_subscribe: guarda la suscripción del navegador para mandarle notificaciones ---
+  if (action === "push_subscribe") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const sub = body.sub;
+    if (!sub || !sub.endpoint) { res.status(400).json({ ok: false, error: "sin-sub" }); return; }
+    try {
+      let subs = {};
+      try { const raw = await sbGet("admin_push_subs"); if (raw) subs = JSON.parse(raw) || {}; } catch (e) {}
+      subs[sub.endpoint] = { endpoint: sub.endpoint, keys: sub.keys || {}, label: String(body.label || "").slice(0, 40), ts: Date.now() };
+      const ks = Object.keys(subs); if (ks.length > 50) delete subs[ks[0]]; // tope defensivo
+      const okk = await sbSet("admin_push_subs", JSON.stringify(subs));
+      res.status(200).json({ ok: okk });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
+  // --- push_unsubscribe: quita una suscripción (al desactivar notificaciones) ---
+  if (action === "push_unsubscribe") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const ep = body.endpoint || "";
+    try {
+      let subs = {};
+      try { const raw = await sbGet("admin_push_subs"); if (raw) subs = JSON.parse(raw) || {}; } catch (e) {}
+      if (ep && subs[ep]) delete subs[ep];
+      const okk = await sbSet("admin_push_subs", JSON.stringify(subs));
+      res.status(200).json({ ok: okk });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
+  // --- push_test: manda una notificación de prueba a todos los dispositivos registrados ---
+  if (action === "push_test") {
+    const VPRIV = process.env.VAPID_PRIVATE_KEY || "";
+    if (!VPRIV) { res.status(200).json({ ok: false, error: "sin-vapid" }); return; }
+    try {
+      let subsObj = {};
+      try { const raw = await sbGet("admin_push_subs"); if (raw) subsObj = JSON.parse(raw) || {}; } catch (e) {}
+      const subs = Object.keys(subsObj).map(k => subsObj[k]).filter(Boolean);
+      const webpush = require("web-push");
+      webpush.setVapidDetails("mailto:goce.salsas@gmail.com", VAPID_PUBLIC, VPRIV);
+      const payload = JSON.stringify({ title: "🔔 Notificaciones activas", body: "Te avisaré de cada movimiento nuevo de GOCE." });
+      let enviados = 0;
+      for (const s of subs) { try { await webpush.sendNotification(s, payload); enviados++; } catch (e) {} }
+      res.status(200).json({ ok: true, subs: subs.length, enviados });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
 
   // --- movimientos: trae los pagos (cobros) de Mercado Pago en vivo ---
   if (action === "movimientos") {

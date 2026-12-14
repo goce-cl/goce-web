@@ -1,7 +1,7 @@
 /* GOCE Admin — service worker (PWA offline shell).
    OJO privacidad/seguridad: NUNCA se cachea /api/ (datos token-gated del negocio).
    Solo se cachea el "cascarón" (HTML + íconos + manifest) para que abra sin conexión. */
-const CACHE = "goce-admin-v2";
+const CACHE = "goce-admin-v3";
 const SHELL = [
   "/admin",
   "/admin/manifest.webmanifest",
@@ -56,4 +56,30 @@ self.addEventListener("fetch", function(e){
       })
     );
   }
+});
+
+// ----- Notificaciones push (avisos de movimientos de GOCE) -----
+self.addEventListener("push", function(e){
+  var data = { title: "GOCE", body: "Nuevo movimiento" };
+  try { if(e.data) data = e.data.json(); } catch(err){ try{ data.body = e.data.text(); }catch(e2){} }
+  var title = data.title || "GOCE";
+  var opts = {
+    body: data.body || "",
+    icon: "/admin/icons/icon-192.png",
+    badge: "/admin/icons/icon-192.png",
+    tag: data.tag || undefined,          // mismo tag = se agrupan en vez de apilar
+    data: { url: "/admin" }
+  };
+  e.waitUntil(self.registration.showNotification(title, opts));
+});
+
+self.addEventListener("notificationclick", function(e){
+  e.notification.close();
+  var target = (e.notification.data && e.notification.data.url) || "/admin";
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(list){
+      for(var i=0;i<list.length;i++){ if(list[i].url.indexOf("/admin")>-1 && "focus" in list[i]) return list[i].focus(); }
+      if(self.clients.openWindow) return self.clients.openWindow(target);
+    })
+  );
 });

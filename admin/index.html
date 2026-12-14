@@ -391,6 +391,7 @@
       </select>
       <button class="sync" id="sync">↻ Sincronizar</button>
       <button class="ghost" id="instalar" style="display:none">📲 Instalar app</button>
+      <button class="ghost" id="notis">🔔 Activar avisos</button>
       <button class="ghost" id="logout">Salir</button>
     </div>
   </div>
@@ -1782,9 +1783,65 @@
   window.addEventListener("appinstalled", function(){ var b=$("instalar"); if(b) b.style.display="none"; deferredPrompt=null; });
   if("serviceWorker" in navigator){
     window.addEventListener("load", function(){
-      navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin" }).catch(function(){});
+      navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin" })
+        .then(function(){ estadoNotis(); }).catch(function(){});
     });
   }
+
+  // ----- Notificaciones push (avisos de movimientos) -----
+  var VAPID_PUBLIC = "BD2-KaBwkekI841YAwKEHKq3hiwuHAITb0s78Th3P1mj6LkeXUBMZl9GCXR1gQVVV5kXijeUqrbMzjRhuU1rPpo";
+  function urlB64ToUint8(base64){
+    var pad = "=".repeat((4 - base64.length % 4) % 4);
+    var b64 = (base64 + pad).replace(/-/g,"+").replace(/_/g,"/");
+    var raw = atob(b64), arr = new Uint8Array(raw.length);
+    for(var i=0;i<raw.length;i++) arr[i] = raw.charCodeAt(i);
+    return arr;
+  }
+  function isStandalone(){
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  }
+  function setNotisBtn(state){
+    var b = $("notis"); if(!b) return;
+    if(state==="on"){ b.textContent = "🔔 Avisos activos"; b.disabled = false; }
+    else if(state==="wait"){ b.textContent = "… activando"; b.disabled = true; }
+    else { b.textContent = "🔔 Activar avisos"; b.disabled = false; }
+  }
+  function estadoNotis(){
+    try{
+      if(!("serviceWorker" in navigator) || !("PushManager" in window)){ var b=$("notis"); if(b) b.style.display="none"; return; }
+      navigator.serviceWorker.ready.then(function(reg){
+        reg.pushManager.getSubscription().then(function(sub){ setNotisBtn(sub ? "on" : "off"); });
+      });
+    }catch(e){}
+  }
+  function activarNotis(){
+    var esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if(esIOS && !isStandalone()){
+      alert("📲 En iPhone primero instala el panel:\n\n1. Toca Compartir ⬆️ abajo en Safari\n2. \"Agregar a pantalla de inicio\"\n3. Abre GOCE desde ese ícono\n4. Y ahí activas los avisos 🔔");
+      return;
+    }
+    if(!("serviceWorker" in navigator) || !("PushManager" in window)){ alert("Este navegador no soporta notificaciones push."); return; }
+    setNotisBtn("wait");
+    Notification.requestPermission().then(function(perm){
+      if(perm !== "granted"){ alert("No diste permiso de notificaciones. Actívalo en los ajustes del navegador para recibir avisos."); setNotisBtn("off"); return; }
+      navigator.serviceWorker.ready.then(function(reg){
+        return reg.pushManager.getSubscription().then(function(sub){
+          if(sub) return sub;
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(VAPID_PUBLIC) });
+        });
+      }).then(function(sub){
+        var payload = { sub: (sub.toJSON ? sub.toJSON() : sub), label: (navigator.platform||"") };
+        return fetch(API+"?action=push_subscribe", { method:"POST", headers: Object.assign({"Content-Type":"application/json"}, auth()), body: JSON.stringify(payload) });
+      }).then(function(r){ return r.json(); }).then(function(j){
+        if(j && j.ok){
+          setNotisBtn("on");
+          fetch(API+"?action=push_test", { headers: auth() }).catch(function(){});
+          alert("¡Listo! 🔔 Avisos activados. Te mandé una notificación de prueba para confirmar.");
+        } else { setNotisBtn("off"); alert("No se pudo guardar la suscripción. Intenta de nuevo."); }
+      }).catch(function(e){ setNotisBtn("off"); alert("No se pudieron activar los avisos: "+(e && e.message || e)); });
+    });
+  }
+  (function(){ var b=$("notis"); if(b) b.addEventListener("click", activarNotis); })();
 </script>
 </body>
 </html>
