@@ -523,6 +523,7 @@
   var REPORTE = null;      // vista unificada { movimientos, begin, end } (se arma con construirReporte)
   var COBROS = null;       // crudo de Cobros (movimientos en vivo)  → ventas, gastos MP, depósitos
   var LIBOUT = [];         // de Liberaciones, SOLO las transferencias que enviamos (payout)
+  var ENVIOSML = [];       // de Liberaciones, filas "shipping": subsidio de envío de ML que SÍ recibes (no viene en el neto del pago)
   var GASTOS = [];         // gastos externos
   var SALDO = null;        // ancla de saldo { monto, fecha }
   var saldoEdit = false;
@@ -560,7 +561,7 @@
   var MAP = { payment:"ventas", shipping:"envios", refund:"devol", payout:"retiro", mediation:"disputa" };
   var CUENTAS = {
     ventas:   { label:"Ventas",          color:"#138a4a" },
-    envios:   { label:"Envíos",          color:"#2b7fae" },
+    envios:   { label:"Subsidio envío",  color:"#2b7fae" },
     devol:    { label:"Devolución",      color:"#d64545" },
     retiro:   { label:"Retiro al banco", color:"#c76a1f" },
     disputa:  { label:"Disputa",         color:"#7b5bb8" },
@@ -713,10 +714,10 @@
       $("tablewrap").style.display="";
       $("rows").innerHTML = vista.length ? vista.map(function(x){
         var b = badgeDe(x);
-        var esVentaRow = cuentaDe(x)==="ventas";
+        var cuentaRow = cuentaDe(x), esVentaRow = cuentaRow==="ventas";
         // en ventas, el título es el PRODUCTO comprado (descripción); el medio de pago va chico abajo
         var detalle = (x.tipo==="gasto_mp" && x.gastoNombre) ? x.gastoNombre
-          : (esVentaRow && x.descripcion) ? x.descripcion
+          : ((esVentaRow || cuentaRow==="envios") && x.descripcion) ? x.descripcion
           : detalleLabel(x);
         var subMeta = (esVentaRow && x.descripcion) ? detalleLabel(x) : "";
         var key = movKey(x), nota = NOTAS[key] || "", notaHtml;
@@ -1044,7 +1045,7 @@
     if(Math.round(vML+cpML)!==0) html += row2("🟡 Mercado Libre", clp(vML+cpML));
     if(Math.round(vMay+cpMay)!==0) html += row2("🤝 Mayorista", clp(vMay+cpMay));
     if(Math.round(vOtro+cpOtro)!==0) html += row2("💸 Otros (transferencias)", clp(vOtro+cpOtro));
-    if(Math.round(g.envios)!==0) html += row("Envíos", clp(g.envios), "", true);
+    if(Math.round(g.envios)!==0) html += row("+ Subsidio de envío (ML)", clp(g.envios), g.envios>=0?"pos":"neg", true);
     if(Math.round(ajustes)!==0) html += row("Devoluciones y disputas", clp(ajustes), "", true);
     html += row("− Comisiones y despacho (ML/MP)", (cpTot?("-"+clp(cpTot)):"$0"), cpTot?"neg":"");
     html += row("− Gastos pagados con MP", (gastosMP?("-"+clp(gastosMP)):"$0"), gastosMP?"neg":"");
@@ -1054,7 +1055,9 @@
     html += '</div>';
     var per = REPORTE.begin ? ("Período "+fecha(REPORTE.begin)+" → "+fecha(REPORTE.end)) : "";
     html += '<div class="note">'+per+'. <b>No incluye los retiros al banco</b> ('+clp(retiros)+') porque es tu plata, no un gasto. '
-          + 'Las ventas van a precio completo; la comisión de ML/MP y el despacho que absorbes ('+clp(cpTot)+') se muestran en su propia línea.</div>';
+          + 'Las ventas van a precio completo; la comisión de ML/MP y el despacho ('+clp(cpTot)+') se muestran en su propia línea.'
+          + (Math.round(g.envios)>0 ? ' El <b>subsidio de envío</b> que ML te reembolsa ('+clp(g.envios)+') se suma aparte (aparece al liberarse la venta).' : '')
+          + '</div>';
     $("pnlBox").innerHTML = html;
   }
 
@@ -1476,6 +1479,7 @@
       }
     });
     (LIBOUT||[]).forEach(function(x){ movs.push(x); });  // payouts: transferencias que enviamos (desc "payout")
+    (ENVIOSML||[]).forEach(function(x){ movs.push(x); }); // subsidio de envío de ML (desc "shipping") — ingreso que no viene en el neto del pago
     // separa los marcados como prueba/ocultos: NO entran a ningún cálculo (se guardan aparte para poder restaurarlos)
     var visibles=[], ocultos=[];
     movs.forEach(function(x){ if(OCULTO[movKey(x)]) ocultos.push(x); else visibles.push(x); });
@@ -1500,13 +1504,22 @@
       })
       .catch(function(e){ if(String(e.message)!=="401") estado("No se pudo cargar. Reintenta.", false); });
   }
-  // Liberaciones: SOLO los payout (transferencias que enviamos). Si aún no hay reporte generado, queda vacío.
+  // Del reporte de Liberaciones, saca las filas "shipping" (subsidio de envío de ML que SÍ recibes, pero NO viene en el
+  // neto del pago). Les pone una descripción clara según si netean a favor (subsidio) o en contra (cargo).
+  function extraeEnviosML(movs){
+    return (movs||[]).filter(function(x){ return x.desc==="shipping"; }).map(function(x){
+      x.descripcion = ((Number(x.credito)||0) >= (Number(x.debito)||0)) ? "Subsidio de envío Mercado Libre" : "Cargo de envío Mercado Libre";
+      return x;
+    });
+  }
+  // Liberaciones: los payout (transferencias que enviamos) + las filas shipping (subsidio de envío). Vacío si no hay reporte.
   function cargarPayouts(){
     fetch(API + "?action=cf_fetch&dias=" + periodoDias(), { headers: auth() })
       .then(function(r){ return r.json(); })
       .then(function(j){
         if(j && j.ok && !j.pending && Array.isArray(j.movimientos)){
           LIBOUT = j.movimientos.filter(function(x){ return x.desc==="payout"; });
+          ENVIOSML = extraeEnviosML(j.movimientos);
           if(COBROS){ construirReporte(); renderAll(); setEstadoReporte(); }
         }
       })
@@ -1550,7 +1563,7 @@
       .then(function(r){ return r.json(); })
       .then(function(j){
         var fresh = j && j.ok && !j.pending && j.creado && (new Date(j.creado).getTime() > (t0 - 90000));
-        if(fresh){ LIBOUT=(j.movimientos||[]).filter(function(x){ return x.desc==="payout"; }); construirReporte(); renderAll(); setEstadoReporte(); $("sync").disabled=false; syncing=false; }
+        if(fresh){ LIBOUT=(j.movimientos||[]).filter(function(x){ return x.desc==="payout"; }); ENVIOSML=extraeEnviosML(j.movimientos); construirReporte(); renderAll(); setEstadoReporte(); $("sync").disabled=false; syncing=false; }
         else { estado("Generando transferencias enviadas… ("+(n+1)+")", true); setTimeout(function(){ pollPayouts(n+1, t0); }, 7000); }
       })
       .catch(function(){ setTimeout(function(){ pollPayouts(n+1, t0); }, 7000); });
