@@ -517,8 +517,11 @@
   var API = "/api/admin";
   var KEY = "goce_admin_token";
   var $ = function(id){ return document.getElementById(id); };
-  function getToken(){ try{ return sessionStorage.getItem(KEY) || ""; }catch(e){ return ""; } }
-  function setToken(t){ try{ if(t) sessionStorage.setItem(KEY,t); else sessionStorage.removeItem(KEY); }catch(e){} }
+  // Sesión persistente: se guarda en localStorage (sobrevive al cerrar la app) y se auto-renueva
+  // en cada entrada (ver "check"). Solo pide la clave si pasan +7 días sin abrir. Limpia la vieja
+  // ubicación temporal (sessionStorage) por si quedó algo de antes.
+  function getToken(){ try{ return localStorage.getItem(KEY) || sessionStorage.getItem(KEY) || ""; }catch(e){ return ""; } }
+  function setToken(t){ try{ if(t){ localStorage.setItem(KEY,t); } else { localStorage.removeItem(KEY); } sessionStorage.removeItem(KEY); }catch(e){} }
   function auth(){ return { "Authorization":"Bearer "+getToken() }; }
 
   var REPORTE = null;      // vista unificada { movimientos, begin, end } (se arma con construirReporte)
@@ -1596,7 +1599,8 @@
     var t = getToken();
     if(!t){ showLogin(); return; }
     fetch(API + "?action=check", { headers: auth() })
-      .then(function(r){ if(r.ok){ showPanel(); } else { setToken(""); showLogin(); } })
+      .then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
+      .then(function(res){ if(res.ok){ if(res.j && res.j.token) setToken(res.j.token); showPanel(); } else { setToken(""); showLogin(); } })
       .catch(function(){ showLogin(); });
   })();
 

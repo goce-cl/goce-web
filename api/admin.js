@@ -124,9 +124,11 @@ module.exports = async (req, res) => {
     return;
   }
 
-  // --- check (¿el token sigue válido?) ---
+  // --- check (¿el token sigue válido?) — si lo es, entrega uno fresco (renovación deslizante:
+  //     mientras entres al menos una vez cada 7 días, no vuelves a poner la clave) ---
   if (action === "check") {
-    res.status(verifyToken(bearer(req)) ? 200 : 401).json({ ok: verifyToken(bearer(req)) });
+    const ok = verifyToken(bearer(req));
+    res.status(ok ? 200 : 401).json(ok ? { ok: true, token: issueToken() } : { ok: false });
     return;
   }
 
