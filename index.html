@@ -711,7 +711,8 @@
   .contacto-lead{font-family:var(--cond);font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--crema)}
 
   /* ---- Pie de página ---- */
-  .footer{background:linear-gradient(rgba(6,45,100,.45),rgba(6,45,100,.45)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;color:var(--crema);text-shadow:0 2px 14px rgba(0,30,70,.35);text-align:center;padding:60px 20px 120px;position:relative;z-index:2}
+  .footer{background:linear-gradient(rgba(6,45,100,.45),rgba(6,45,100,.45)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;color:var(--crema);text-shadow:0 2px 14px rgba(0,30,70,.35);text-align:center;padding:60px 20px 40px;position:relative;z-index:2}
+  body:has(.cart-fab:not([hidden])) .footer{padding-bottom:110px}
   .footer nav{display:flex;justify-content:center;align-items:center;gap:clamp(16px,4vw,52px);flex-wrap:wrap}
   .footer a{font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(18px,2.4vw,28px);
     color:var(--crema);text-decoration:none}
