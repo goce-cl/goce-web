@@ -748,6 +748,7 @@
   .v-foto.izq:hover,.v-foto.izq.abierta{transform:rotate(-7deg) translateY(10px) scale(1.04);z-index:3}
   .v-foto.der:hover,.v-foto.der.abierta{transform:rotate(7deg) translateY(10px) scale(1.04);z-index:3}
   .v-foto.centro:hover,.v-foto.centro.abierta{transform:translateY(-36px) scale(1.03);z-index:3}
+  .v-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
   .v-info{position:absolute;left:0;right:0;bottom:0;padding:14px 16px 16px;background:rgba(184,4,4,.94);text-align:left;
     display:flex;flex-direction:column;gap:5px;transform:translateY(101%);transition:transform .4s cubic-bezier(.2,.8,.2,1);text-shadow:none}
   .v-info b{font-family:var(--cond);font-weight:800;text-transform:uppercase;font-size:clamp(16px,1.5vw,19px);letter-spacing:.02em;line-height:1}
@@ -904,6 +905,7 @@
     <p class="v-texto">Miel, habanero, cacho de cabra ahumado y un toque de ajo. Una salsa dulce, picante y adictiva, pensada para los gozadores que echan salsa sin vergüenza. Pruébala con pizza, pollo, hamburguesas, sándwiches y donde te lleve tu imaginación.</p>
     <div class="v-collage">
       <a class="v-foto izq" href="#productos" data-ir="suave" aria-label="Hot Honey Original">
+        <img class="v-img" src="vitrina/original.jpg" alt="Hot Honey Original sobre la mesa junto a una pizza" loading="lazy" />
         <span class="v-info">
           <b>Hot Honey Original</b>
           <span>Picor suave. Perfecta para los que están empezando con el picante y quieren probar cosas nuevas.</span>
