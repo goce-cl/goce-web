@@ -765,6 +765,31 @@
   .v-foto:hover .v-info,.v-foto.abierta .v-info{transform:none}
   .resalta{animation:resalta 1.4s ease}
   @keyframes resalta{0%,100%{box-shadow:0 0 0 0 rgba(255,243,227,0)}30%{box-shadow:0 0 0 8px rgba(255,243,227,.95)}}
+  /* ---- Stickers de Enrique, Gonzalo, botellas y pizza en la historia ---- */
+  .historia{overflow:hidden}
+  .historia h2,.historia-body,.historia-cierre{position:relative;z-index:2}
+  .historia-body{position:relative}
+  .historia-body p{position:relative;z-index:2}
+  .h-stickers{position:absolute;top:-70px;bottom:-50px;left:50%;width:min(1560px,100vw);transform:translateX(-50%);z-index:1;pointer-events:none}
+  .hs{position:absolute;height:auto;filter:drop-shadow(0 14px 20px rgba(0,30,70,.35));pointer-events:auto;
+    opacity:0;transform:scale(.6) rotate(var(--r));transition:opacity .5s ease,transform .7s cubic-bezier(.3,1.5,.5,1)}
+  .historia.visto .hs{opacity:1;transform:scale(1) rotate(var(--r))}
+  .historia.visto .hs:hover{transform:scale(1.08) rotate(calc(var(--r) * -1))}
+  .hs-cara1   {--r:-10deg;width:clamp(150px,14vw,230px);left:3%;top:0;transition-delay:.05s}
+  .hs-pizza   {--r:-6deg; width:clamp(160px,15vw,250px);left:9%;top:42%;transition-delay:.3s}
+  .hs-original{--r:12deg; width:clamp(90px,8vw,135px);right:19%;top:0;transition-delay:.18s}
+  .hs-cara2   {--r:9deg;  width:clamp(150px,14vw,230px);right:2%;top:10%;transition-delay:.55s}
+  .hs-extrahot{--r:-14deg;width:clamp(90px,8vw,135px);right:14%;top:50%;transition-delay:.42s}
+  @media (max-width:1100px){
+    .h-stickers{position:relative;top:auto;bottom:auto;left:auto;transform:none;width:auto;height:118vw;max-height:620px;max-width:520px;margin:34px auto 0}
+    .hs-cara1   {width:40%;left:0;top:0}
+    .hs-original{width:25%;right:6%;top:2%}
+    .hs-pizza   {width:46%;left:27%;top:30%;z-index:2}
+    .hs-extrahot{width:25%;left:4%;top:50%}
+    .hs-cara2   {width:42%;right:0;top:57%}
+    .historia-cierre{margin-top:30px}
+  }
+  @media (prefers-reduced-motion:reduce){.hs{transition:none;opacity:1;transform:rotate(var(--r))}}
   /* ---- Avión con cartel sobre el cielo de Nuestras salsas ---- */
   .avion{position:relative;width:min(1100px,96vw);margin:10px auto 40px;aspect-ratio:2172/724;pointer-events:none}
   .avion-vuelo{position:absolute;inset:0;transform:translateX(110vw);transition:transform 2.6s cubic-bezier(.2,.7,.25,1)}
@@ -1053,6 +1078,13 @@
       <p>Después de decenas de pruebas mezclando miel, habanero y otros ingredientes, llegamos a nuestra propia versión de Hot Honey: una salsa dulce, picante y adictiva, pensada para acompañar mucho más que una pizza.</p>
       <p>Lo que comenzó como un experimento entre Enrique y Gonzalo rápidamente se convirtió en GOCE. Repartimos nuestras primeras botellas, escuchamos opiniones, ajustamos la receta una y otra vez y construimos el producto junto a quienes se atrevieron a probarlo desde el comienzo.</p>
       <p>Hoy seguimos experimentando, creando y buscando nuevas formas de hacer que la comida sea un poco más entretenida.</p>
+      <div class="h-stickers" aria-hidden="true">
+        <img class="hs hs-cara1" src="historia/cara1.png" alt="" loading="lazy" />
+        <img class="hs hs-original" src="historia/original.png" alt="" loading="lazy" />
+        <img class="hs hs-pizza" src="historia/pizza.png" alt="" loading="lazy" />
+        <img class="hs hs-extrahot" src="historia/extrahot.png" alt="" loading="lazy" />
+        <img class="hs hs-cara2" src="historia/cara2.png" alt="" loading="lazy" />
+      </div>
     </div>
     <p class="historia-cierre reveal"><b>GOCE.</b> Pruébalo con todo.</p>
   </section>
@@ -1761,6 +1793,14 @@
       if(!ev.target.closest('.v-foto')) document.querySelectorAll('.v-foto.abierta').forEach(function(o){ o.classList.remove('abierta'); });
     });
 
+
+    // ---- Stickers de la historia: aparecen al llegar a la sección ----
+    (function(){
+      var hi = document.querySelector('.historia'); if(!hi) return;
+      if(!('IntersectionObserver' in window)){ hi.classList.add('visto'); return; }
+      var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ hi.classList.add('visto'); io.disconnect(); } }); }, {threshold:0.15});
+      io.observe(hi);
+    })();
     // ---- Avión: entra volando desde la derecha cuando aparece en pantalla ----
     (function(){
       var av = document.querySelector('.avion'); if(!av) return;
