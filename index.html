@@ -715,9 +715,9 @@
   #cortina{position:fixed;z-index:9000;background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;display:none;justify-content:center;align-items:flex-start;
     box-sizing:border-box;overflow:hidden;pointer-events:none}
   #cortina.on{display:flex;pointer-events:auto}
-  #cortina.anim{transition:top .6s cubic-bezier(.75,0,.2,1),left .6s cubic-bezier(.75,0,.2,1),width .6s cubic-bezier(.75,0,.2,1),height .6s cubic-bezier(.75,0,.2,1)}
-  #cortina.anim.vuelta{transition-duration:.85s}
-  #cortina img{display:block;height:auto}
+  #cortina.anim,#cortina.anim img{transition:top .7s cubic-bezier(.75,0,.2,1),left .7s cubic-bezier(.75,0,.2,1),width .7s cubic-bezier(.75,0,.2,1),height .7s cubic-bezier(.75,0,.2,1)}
+  #cortina.anim.vuelta,#cortina.anim.vuelta img{transition-duration:.85s}
+  #cortina img{display:block;height:auto;position:absolute}
   /* Pestaña del logo grande arriba del todo; se achica al bajar */
   .nav-logo,.nav-logo img{transition:padding .5s cubic-bezier(.2,.8,.2,1),width .5s cubic-bezier(.2,.8,.2,1)}
   .nav.top .nav-logo{padding:26px 34px 30px}
@@ -1609,24 +1609,26 @@
     var cortina = document.getElementById('cortina'), ocupada = false;
     function rectLogo(){ var l = document.querySelector('.nav-logo'); return l ? l.getBoundingClientRect() : null; }
     function ponerEn(r){ cortina.style.top=r.top+'px'; cortina.style.left=r.left+'px'; cortina.style.width=r.width+'px'; cortina.style.height=r.height+'px'; }
+    // El logo de la cortina crece al centro (como en la apertura) y vuelve a la pestaña
+    function logoGrande(){ var w = Math.min(window.innerWidth*0.42, 180); return {w:w, top:(window.innerHeight-w)/2, left:(window.innerWidth-w)/2}; }
+    function ponerImg(t,l,w){ var ci = cortina.querySelector('img'); ci.style.top=t+'px'; ci.style.left=l+'px'; ci.style.width=w+'px'; }
     function cubrir(listo){
       var r = rectLogo(), img = document.querySelector('.nav-logo img');
-      if(!r || !cortina){ listo(); return; }
+      if(!r || !cortina || !img){ listo(); return; }
       var ri = img.getBoundingClientRect();
-      var ci = cortina.querySelector('img'); ci.style.width = ri.width+'px';
-      cortina.style.paddingTop = (ri.top - r.top)+'px';
-      cortina.classList.remove('anim','vuelta'); ponerEn(r); cortina.classList.add('on');
+      cortina.classList.remove('anim','vuelta'); ponerEn(r); ponerImg(ri.top-r.top, ri.left-r.left, ri.width); cortina.classList.add('on');
       void cortina.offsetWidth;
       cortina.classList.add('anim');
       ponerEn({top:0,left:0,width:window.innerWidth,height:window.innerHeight});
-      setTimeout(listo, 650);
+      var g = logoGrande(); ponerImg(g.top, g.left, g.w);
+      setTimeout(listo, 750);
     }
     function descubrir(){
       onScroll();
       requestAnimationFrame(function(){
         var r = rectLogo(), img = document.querySelector('.nav-logo img');
-        if(img){ var ri = img.getBoundingClientRect(); cortina.querySelector('img').style.width = ri.width+'px'; cortina.style.paddingTop = (ri.top - r.top)+'px'; }
-        cortina.classList.add('vuelta'); if(r) ponerEn(r);
+        cortina.classList.add('vuelta');
+        if(r && img){ var ri = img.getBoundingClientRect(); ponerEn(r); ponerImg(ri.top-r.top, ri.left-r.left, ri.width); }
         setTimeout(function(){ cortina.classList.remove('on','anim','vuelta'); ocupada = false; }, 900);
       });
     }
@@ -1643,7 +1645,7 @@
             window.scrollTo({top: Math.max(0,y), behavior: 'instant'});
             if(dest) dest.querySelectorAll('.reveal').forEach(function(e){ e.classList.remove('in'); void e.offsetWidth; setTimeout(function(){ e.classList.add('in'); }, 500); });
             if(history.replaceState) history.replaceState(null, '', href.length > 1 ? href : location.pathname);
-            setTimeout(descubrir, 120);
+            setTimeout(descubrir, 380);
           } else {
             location.href = href;   // otra página (Recetas): la cortina tapa mientras carga
           }
