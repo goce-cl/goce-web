@@ -1164,7 +1164,7 @@
       <img class="abeja a2" src="abejas/abeja2.png" alt="" aria-hidden="true" />
       <img class="abeja a4" src="abejas/abeja4.png" alt="" aria-hidden="true" />
       <img class="abeja a5" src="abejas/abeja5.png" alt="" aria-hidden="true" />
-      <button class="cta" onclick="document.getElementById('productos').scrollIntoView({behavior:'smooth'})">
+      <button class="cta" onclick="location.href = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'index.html?productos' : '/productos'">
         <span class="glass-distort"></span>
         <span class="glass-tint"></span>
         <span class="glass-edge"></span>
@@ -1183,7 +1183,6 @@
         <span class="v-info">
           <b>Hot Honey Original</b>
           <span>Picor suave. Perfecta para los que están empezando con el picante y quieren probar cosas nuevas.</span>
-          <em class="v-ir">Ver producto</em>
         </span>
       </a>
       <a class="v-foto centro" href="#productos" data-ir="pack" aria-label="Pack Gozador">
@@ -1191,7 +1190,6 @@
         <span class="v-info">
           <b>Pack Gozador</b>
           <span>Una Original y una Extra Hot. El equilibrio perfecto entre lo dulce y lo picante, para tener las dos siempre a mano. El mejor regalo para cualquier gozador.</span>
-          <em class="v-ir">Ver pack</em>
         </span>
       </a>
       <a class="v-foto der" href="#productos" data-ir="extrahot" aria-label="Hot Honey Extra Hot">
@@ -1199,7 +1197,6 @@
         <span class="v-info">
           <b>Hot Honey Extra Hot</b>
           <span>Picor fuerte. Los mismos ingredientes, con más fuego. Para los que saben lo que quieren y le echan a todo.</span>
-          <em class="v-ir">Ver producto</em>
         </span>
       </a>
     </div>
