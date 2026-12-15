@@ -635,11 +635,28 @@
   .hero .tagline{font-family:var(--cond);font-weight:600;font-size:clamp(17px,2.4vw,24px);text-transform:uppercase;letter-spacing:.06em;opacity:1}
 
   /* ---- Botones tipo cinta ---- */
-  .cta{background:var(--cafe)!important;color:var(--crema)!important;border:0!important;border-radius:0!important;
-    box-shadow:none!important;font-family:var(--cond)!important;font-weight:800!important;text-transform:uppercase;
-    letter-spacing:.03em;line-height:1;font-size:clamp(24px,2.6vw,32px)!important;padding:22px 64px!important;margin-top:6px;
-    clip-path:polygon(0 0,100% 0,91% 50%,100% 100%,0 100%,9% 50%);transition:background .25s ease,color .25s ease,transform .25s ease}
-  .cta:hover{background:var(--crema)!important;color:var(--cafe)!important;padding:22px 64px!important;transform:scale(1.04)}
+  /* Botón con borde y sombra sólida, rodeado de abejas que lo apuntan */
+  .cta-wrap{position:relative;display:inline-block;margin:14px 0 10px}
+  .cta{background:var(--miel)!important;color:var(--cafe)!important;border:4px solid var(--cafe)!important;border-radius:14px!important;
+    box-shadow:9px 9px 0 var(--cafe)!important;font-family:var(--cond)!important;font-weight:800!important;text-transform:uppercase;
+    letter-spacing:.04em;line-height:1;font-size:clamp(26px,2.8vw,36px)!important;padding:22px 52px!important;clip-path:none!important;
+    transition:transform .15s ease,box-shadow .15s ease,background .2s ease;position:relative;z-index:2}
+  .cta:hover{background:#F2BC52!important;padding:22px 52px!important;transform:translate(3px,3px);box-shadow:6px 6px 0 var(--cafe)!important}
+  .cta:active{transform:translate(9px,9px);box-shadow:0 0 0 var(--cafe)!important}
+  .abeja{position:absolute;z-index:1;height:auto;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.25));
+    animation:zumbido 2.4s ease-in-out infinite;transition:translate .35s ease}
+  .abeja.a1{width:86px;left:-118px;top:4px;--r:0deg}
+  .abeja.a3{width:62px;left:-70px;top:-74px;--r:24deg;animation-delay:-.6s}
+  .abeja.a6{width:66px;left:14%;bottom:-74px;--r:-28deg;animation-delay:-1.2s}
+  .abeja.a2{width:86px;right:-116px;top:-6px;--r:0deg;animation-delay:-.3s}
+  .abeja.a4{width:66px;right:-46px;bottom:-72px;--r:26deg;animation-delay:-1.6s}
+  .abeja.a5{width:58px;right:4%;top:-66px;--r:-26deg;animation-delay:-.9s}
+  @keyframes zumbido{0%,100%{transform:rotate(var(--r)) translate(0,0)}25%{transform:rotate(var(--r)) translate(3px,-4px)}50%{transform:rotate(var(--r)) translate(-2px,2px)}75%{transform:rotate(var(--r)) translate(2px,3px)}}
+  .cta-wrap:hover .a1,.cta-wrap:hover .a3{translate:12px 6px}
+  .cta-wrap:hover .a2,.cta-wrap:hover .a5{translate:-12px 6px}
+  .cta-wrap:hover .a6{translate:8px -10px}
+  .cta-wrap:hover .a4{translate:-8px -10px}
+  @media (prefers-reduced-motion:reduce){.abeja{animation:none;transform:rotate(var(--r))}}
   .cta .glass-distort,.cta .glass-tint,.cta .glass-edge{display:none}
   .hero-news{border-radius:0!important;font-family:var(--cond);text-transform:uppercase;letter-spacing:.05em;font-size:15.5px;
     padding:12px 30px!important;box-shadow:none!important;clip-path:polygon(0 0,100% 0,95% 50%,100% 100%,0 100%,5% 50%);border:0!important}
@@ -736,7 +753,12 @@
     .hero{padding-top:150px}
     .hero-side{display:none}
     .productos .mega-bg{top:120px}
-    .cta,.cta:hover{padding:18px 48px!important;font-size:22px!important}
+    .cta,.cta:hover{padding:16px 34px!important;font-size:24px!important}
+    .abeja.a1{width:58px;left:-64px;top:10px}
+    .abeja.a2{width:58px;right:-62px;top:0}
+    .abeja.a3,.abeja.a5{display:none}
+    .abeja.a6{width:52px;bottom:-62px}
+    .abeja.a4{width:52px;right:-20px;bottom:-60px}
     .footer .f-logo{order:-1;flex-basis:100%;justify-content:center;background:none}
     .footer .f-logo img{background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;padding:10px 12px;width:64px;box-sizing:content-box}
   }
@@ -812,12 +834,20 @@
       <span class="row">El picante</span> <span class="row">es puro goce</span>
     </h1>
     <p class="tagline">no una prueba de valentía</p>
-    <button class="cta" onclick="document.getElementById('productos').scrollIntoView({behavior:'smooth'})">
-      <span class="glass-distort"></span>
-      <span class="glass-tint"></span>
-      <span class="glass-edge"></span>
-      <span class="glass-label">Quiero probar</span>
-    </button>
+    <div class="cta-wrap">
+      <img class="abeja a1" src="abejas/abeja1.png" alt="" aria-hidden="true" />
+      <img class="abeja a3" src="abejas/abeja3.png" alt="" aria-hidden="true" />
+      <img class="abeja a6" src="abejas/abeja6.png" alt="" aria-hidden="true" />
+      <img class="abeja a2" src="abejas/abeja2.png" alt="" aria-hidden="true" />
+      <img class="abeja a4" src="abejas/abeja4.png" alt="" aria-hidden="true" />
+      <img class="abeja a5" src="abejas/abeja5.png" alt="" aria-hidden="true" />
+      <button class="cta" onclick="document.getElementById('productos').scrollIntoView({behavior:'smooth'})">
+        <span class="glass-distort"></span>
+        <span class="glass-tint"></span>
+        <span class="glass-edge"></span>
+        <span class="glass-label">Quiero probar</span>
+      </button>
+    </div>
   </main>
 
   <!-- ====== SECCIÓN DE VENTA ====== -->
