@@ -861,10 +861,24 @@
   .vit.sin-stock .vit-avisame{display:flex}
   .productos.cargando-stock .vit-comprar{opacity:.4;pointer-events:none}
   @media (max-width:860px){
-    .vit{grid-template-columns:1fr;margin:24px auto 56px}
-    .compra{flex-direction:column;align-items:stretch}
-    .iconos{gap:8px;justify-content:space-between}
-    .ico{width:72px}.ico b{width:54px;height:54px}
+    .vit{grid-template-columns:1fr;margin:14px auto 40px;gap:10px}
+    .orbita{width:min(300px,80vw)}
+    .orbita .chip span{font-size:11px;padding:6px 10px}
+    .selector{margin-top:8px;gap:6px}
+    .selector button{font-size:13px;padding:5px 12px 5px 5px;gap:6px}
+    .selector button i{width:18px;height:18px}
+    .vit-der .kicker{height:28px}.vit-der .kicker img{height:28px}
+    .vit-der h3{font-size:38px;margin:4px 0 6px}
+    .vit-der .desc{font-size:15px;line-height:1.4}
+    .iconos{gap:6px;justify-content:space-between;margin:14px 0 12px}
+    .ico{width:66px;font-size:10px;gap:5px}.ico b{width:44px;height:44px}.ico b svg{width:22px;height:22px}
+    .compra{flex-direction:row;align-items:center;gap:12px;margin-top:4px}
+    .precio{font-size:34px;white-space:nowrap}.precio s{font-size:15px;margin-left:4px}
+    .precio-sub{font-size:12px}
+    .botones{min-width:0;flex:1;gap:8px}
+    .vbtn{font-size:14px;padding:5px 5px 5px 14px;gap:8px;white-space:nowrap}
+    .vbtn em{width:32px;height:32px;font-size:16px}
+    .vbtn.sec{padding:9px 12px}
   }
   /* ---- Avión con cartel sobre el cielo de Nuestras salsas ---- */
   .avion{position:relative;width:min(1100px,96vw);margin:0 auto 18px;aspect-ratio:2172/410;pointer-events:none}
