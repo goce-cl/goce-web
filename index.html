@@ -735,22 +735,20 @@
   .v-kicker{font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.03em;font-size:clamp(22px,2.4vw,30px);margin:0 0 26px}
   .v-texto{font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.01em;line-height:1.18;
     font-size:clamp(20px,2.2vw,28px);max-width:860px;margin:0 auto 70px}
-  .v-collage{position:relative;display:flex;justify-content:center;align-items:center;max-width:1100px;margin:0 auto;height:clamp(380px,40vw,560px)}
-  .v-foto{position:absolute;display:block;width:clamp(220px,27vw,340px);aspect-ratio:3/4;border-radius:26px;overflow:hidden;
-    box-shadow:0 18px 40px rgba(0,30,70,.35);transition:transform .45s cubic-bezier(.2,.8,.2,1),z-index 0s;text-decoration:none}
-  .v-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:12% 10%;box-sizing:border-box}
-  .v-foto.izq{background:#fff;left:calc(50% - clamp(220px,27vw,340px)*1.38);transform:rotate(-14deg) translateY(30px);z-index:1}
-  .v-foto.der{background:#fff;right:calc(50% - clamp(220px,27vw,340px)*1.38);transform:rotate(14deg) translateY(30px);z-index:1}
-  .v-foto.centro{background:#fff;left:50%;transform:translateX(-50%) translateY(-24px);z-index:2;width:clamp(250px,31vw,390px)}
-  .v-foto.centro .par1{width:60%;left:2%;padding:14% 0}
-  .v-foto.centro .par2{width:60%;left:38%;padding:14% 0}
-  .v-foto.izq:hover{transform:rotate(-10deg) translateY(10px) scale(1.04);z-index:3}
-  .v-foto.der:hover{transform:rotate(10deg) translateY(10px) scale(1.04);z-index:3}
-  .v-foto.centro:hover{transform:translateX(-50%) translateY(-34px) scale(1.03)}
-  .v-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;width:118px;height:118px;border-radius:50%;
-    background:var(--cafe);color:var(--crema);display:flex;align-items:center;justify-content:center;text-align:center;line-height:1;
-    font-family:var(--cond);font-weight:800;text-transform:uppercase;font-size:22px;text-shadow:none;transition:all .3s ease;box-shadow:0 6px 18px rgba(0,0,0,.25)}
-  .v-foto:hover .v-badge{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  .v-collage{position:relative;display:flex;justify-content:center;align-items:center;gap:0;max-width:900px;margin:0 auto;padding:10px 0 30px}
+  .v-foto{position:relative;display:block;width:clamp(250px,30vw,380px);aspect-ratio:3/4;border-radius:26px;overflow:hidden;background:#fff;
+    box-shadow:0 18px 40px rgba(0,30,70,.35);transition:transform .45s cubic-bezier(.2,.8,.2,1);text-decoration:none;color:var(--crema)}
+  .v-foto.izq{transform:rotate(-7deg) translateX(18px);z-index:1}
+  .v-foto.der{transform:rotate(7deg) translateX(-18px) translateY(34px);z-index:2}
+  .v-foto.izq:hover,.v-foto.izq.abierta{transform:rotate(-3deg) translateX(10px) scale(1.04);z-index:3}
+  .v-foto.der:hover,.v-foto.der.abierta{transform:rotate(3deg) translateX(-10px) translateY(24px) scale(1.04);z-index:3}
+  .v-info{position:absolute;left:0;right:0;bottom:0;padding:22px 22px 24px;background:rgba(184,4,4,.94);text-align:left;
+    display:flex;flex-direction:column;gap:8px;transform:translateY(101%);transition:transform .4s cubic-bezier(.2,.8,.2,1);text-shadow:none}
+  .v-info b{font-family:var(--cond);font-weight:800;text-transform:uppercase;font-size:clamp(20px,2vw,26px);letter-spacing:.02em;line-height:1}
+  .v-info span{font-family:var(--body);font-size:15px;line-height:1.4}
+  .v-ir{align-self:flex-start;font-style:normal;font-family:var(--cond);font-weight:800;text-transform:uppercase;font-size:14px;letter-spacing:.05em;
+    background:var(--crema);color:var(--cafe);padding:8px 16px;border-radius:999px;margin-top:4px}
+  .v-foto:hover .v-info,.v-foto.abierta .v-info{transform:none}
   .resalta{animation:resalta 1.4s ease}
   @keyframes resalta{0%,100%{box-shadow:0 0 0 0 rgba(255,243,227,0)}30%{box-shadow:0 0 0 8px rgba(255,243,227,.95)}}
   /* ---- Cortina al elegir una sección del menú: la pestaña del logo crece hasta tapar todo y vuelve ---- */
@@ -781,15 +779,19 @@
     .cta,.cta:hover{padding:16px 34px!important;font-size:24px!important}
     .vitrina{padding:70px 18px 80px}
     .v-texto{margin-bottom:44px}
-    .v-collage{height:calc(56vw * 4 / 3 + 40px)}
-    .v-foto{width:46vw;border-radius:18px}
-    .v-foto.centro{width:56vw;transform:translateX(-50%) translateY(-10px)}
-    .v-foto.izq{left:-5vw;right:auto;transform:rotate(-12deg) translateY(24px)}
-    .v-foto.der{right:-5vw;left:auto;transform:rotate(12deg) translateY(24px)}
-    .v-foto.izq:hover{transform:rotate(-12deg) translateY(24px)}
-    .v-foto.der:hover{transform:rotate(12deg) translateY(24px)}
-    .v-foto.centro:hover{transform:translateX(-50%) translateY(-10px)}
-    .v-badge{width:84px;height:84px;font-size:16px}
+    .v-foto{width:52vw;border-radius:18px}
+    .v-foto.izq{transform:rotate(-6deg) translateX(10px)}
+    .v-foto.der{transform:rotate(6deg) translateX(-10px) translateY(26px)}
+    .v-foto.izq:hover{transform:rotate(-6deg) translateX(10px)}
+    .v-foto.der:hover{transform:rotate(6deg) translateX(-10px) translateY(26px)}
+    .v-foto:hover .v-info{transform:translateY(101%)}
+    .v-foto.izq.abierta{transform:rotate(-2deg) translateX(6px) scale(1.05)}
+    .v-foto.der.abierta{transform:rotate(2deg) translateX(-6px) translateY(20px) scale(1.05)}
+    .v-foto.abierta .v-info{transform:none}
+    .v-info{padding:12px 12px 14px;gap:5px}
+    .v-info b{font-size:15px}
+    .v-info span{font-size:11.5px;line-height:1.35}
+    .v-ir{font-size:11px;padding:6px 11px}
     .abeja.a1{width:58px;left:-64px;top:10px}
     .abeja.a2{width:58px;right:-62px;top:0}
     .abeja.a3,.abeja.a5{display:none}
@@ -892,14 +894,19 @@
     <p class="v-kicker">Hot honey chileno</p>
     <p class="v-texto">Miel, habanero, cacho de cabra ahumado y un toque de ajo. Una salsa dulce, picante y adictiva, pensada para los gozadores que echan salsa sin vergüenza. Pruébala con pizza, pollo, hamburguesas, sándwiches y donde te lleve tu imaginación.</p>
     <div class="v-collage">
-      <a class="v-foto izq" href="#productos" data-ir="suave" aria-label="Ver Hot Honey Original">
-        <span class="v-badge">Original</span>
+      <a class="v-foto izq" href="#productos" data-ir="suave" aria-label="Hot Honey Original">
+        <span class="v-info">
+          <b>Hot Honey Original</b>
+          <span>Picor suave. Perfecta para los que están empezando con el picante y quieren probar cosas nuevas.</span>
+          <em class="v-ir">Ver producto</em>
+        </span>
       </a>
-      <a class="v-foto centro" href="#productos" data-ir="pack" aria-label="Ver Pack Gozador">
-        <span class="v-badge">Ver pack</span>
-      </a>
-      <a class="v-foto der" href="#productos" data-ir="extrahot" aria-label="Ver Hot Honey Extra Hot">
-        <span class="v-badge">Extra Hot</span>
+      <a class="v-foto der" href="#productos" data-ir="extrahot" aria-label="Hot Honey Extra Hot">
+        <span class="v-info">
+          <b>Hot Honey Extra Hot</b>
+          <span>Picor fuerte. Los mismos ingredientes, con más fuego. Para los que saben lo que quieren y le echan a todo.</span>
+          <em class="v-ir">Ver producto</em>
+        </span>
       </a>
     </div>
   </section>
@@ -1686,15 +1693,27 @@
     }
 
 
-    // ---- Vitrina: cada foto lleva a su producto ----
+    // ---- Vitrina: en computador la descripción sale al pasar el mouse y el clic lleva al producto;
+    //      en celular el primer toque muestra la descripción y "Ver producto" lleva al producto ----
+    var sinHover = window.matchMedia && window.matchMedia('(hover: none)').matches;
+    function irAProducto(a){
+      var t = document.querySelector('[data-prod="'+a.getAttribute('data-ir')+'"]');
+      if(!t) return;
+      t.scrollIntoView({behavior:'smooth', block:'center'});
+      t.classList.remove('resalta'); void t.offsetWidth; t.classList.add('resalta');
+    }
     document.querySelectorAll('.v-foto').forEach(function(a){
       a.addEventListener('click', function(ev){
         ev.preventDefault();
-        var t = document.querySelector('[data-prod="'+a.getAttribute('data-ir')+'"]');
-        if(!t) return;
-        t.scrollIntoView({behavior:'smooth', block:'center'});
-        t.classList.remove('resalta'); void t.offsetWidth; t.classList.add('resalta');
+        if(sinHover && !a.classList.contains('abierta') && !ev.target.closest('.v-ir')){
+          document.querySelectorAll('.v-foto.abierta').forEach(function(o){ o.classList.remove('abierta'); });
+          a.classList.add('abierta'); return;
+        }
+        irAProducto(a);
       });
+    });
+    document.addEventListener('click', function(ev){
+      if(!ev.target.closest('.v-foto')) document.querySelectorAll('.v-foto.abierta').forEach(function(o){ o.classList.remove('abierta'); });
     });
     // ---- Cortina del menú ----
     var cortina = document.getElementById('cortina'), ocupada = false;
