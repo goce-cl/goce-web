@@ -1067,7 +1067,20 @@
     try{ let s=sessionStorage.getItem('goce_sid'); if(!s){ s=Date.now().toString(36)+Math.random().toString(36).slice(2,8); sessionStorage.setItem('goce_sid',s);} return s; }
     catch(e){ return 'nosession'; }
   }
+
+  // ===== MODO PRUEBA: fuera de goce.cl (vistas previas de Vercel, archivo local) no se
+  // cobra ni se guardan datos reales. En goce.cl esto no hace nada. =====
+  const MODO_PRUEBA = !/(^|\.)goce\.cl$/.test(location.hostname);
+  function bloqueoPrueba(){ alert('Versión de prueba: aquí no se hacen compras ni registros reales. Para comprar entra a goce.cl'); return false; }
+  if (MODO_PRUEBA) document.addEventListener('DOMContentLoaded', function(){
+    var b = document.createElement('div');
+    b.textContent = 'VERSIÓN DE PRUEBA · no es el sitio real · las compras están desactivadas';
+    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#2a1006;color:#F2AA8A;font:800 12px/1 system-ui,sans-serif;letter-spacing:.06em;text-align:center;padding:7px 10px;pointer-events:none';
+    document.body.appendChild(b);
+  });
+
   function track(evento, detalle){
+    if (MODO_PRUEBA) return;
     // Google Analytics (GA4) — cuenta el evento. page_view lo registra GA solo,
     // así que no lo reenviamos para no duplicarlo.
     try{ if(window.gtag && evento !== 'page_view'){ gtag('event', evento, detalle ? { detalle: detalle } : {}); } }catch(e){}
@@ -1176,6 +1189,7 @@
     return parts.join(',');
   }
   async function pagar(e){
+    if (MODO_PRUEBA) { e.preventDefault(); return bloqueoPrueba(); }
     e.preventDefault();
     if(cartCount() <= 0) return false;
     const f = document.getElementById('checkoutForm');
@@ -1232,6 +1246,7 @@
     showEspera(); modal.classList.add('open'); document.body.style.overflow='hidden';
   }
   async function handleEspera(e){
+    if (MODO_PRUEBA) { e.preventDefault(); return bloqueoPrueba(); }
     e.preventDefault();
     const btn = document.querySelector('#esperaForm .submit');
     const salsa = document.getElementById('e-salsa').value;
@@ -1262,6 +1277,7 @@
   document.addEventListener('keydown', e=>{ if(e.key==='Escape' && modal.classList.contains('open')) closeModal(); });
 
   async function handleSubmit(e){
+    if (MODO_PRUEBA) { e.preventDefault(); return bloqueoPrueba(); }
     e.preventDefault();
     const btn = document.querySelector('#joinForm .submit');
     const data = {
