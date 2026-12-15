@@ -782,8 +782,9 @@
   .reel:hover{transform:translateY(-8px) rotate(-1.5deg);box-shadow:0 22px 40px rgba(90,40,0,.36)}
   .reel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .reel-ph{position:absolute;left:0;right:0;bottom:16px;font-family:var(--cond);font-weight:800;text-transform:uppercase;font-size:13px;letter-spacing:.05em;color:var(--crema);opacity:.8}
-  .reel-play{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,243,227,.92)}
-  .reel-play::after{content:"";position:absolute;left:21px;top:16px;border-style:solid;border-width:11px 0 11px 17px;border-color:transparent transparent transparent var(--cafe)}
+  .reel-play{position:absolute;right:10px;bottom:10px;width:36px;height:36px;border-radius:50%;background:rgba(255,243,227,.92);box-shadow:0 3px 10px rgba(0,0,0,.3)}
+  .reel:not(:has(img)) .reel-play{right:auto;bottom:auto;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px}
+  .reel-play::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-35%,-50%);border-style:solid;border-width:8px 0 8px 12px;border-color:transparent transparent transparent var(--cafe)}
   .reels-cta{display:inline-block;margin-top:8px;background:var(--cafe);color:var(--crema);border:3px solid var(--cafe);border-radius:14px;text-decoration:none;
     font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(18px,1.9vw,24px);padding:16px 36px;transition:transform .15s ease,background .2s ease}
   .reels-cta:hover{background:var(--cafe-2);transform:scale(1.04)}
@@ -1831,7 +1832,15 @@
     // Para agregar un reel: guarda la portada (vertical, 1080x1920) en la carpeta "reels"
     // y suma una línea con su archivo y el link del reel. El orden de la lista es el del carrusel.
     var RECETAS_REELS = [
-      // { portada: 'reels/pizza-pepperoni.jpg', link: 'https://www.instagram.com/reel/XXXX/', nombre: 'Pizza pepperoni' },
+      { portada: 'reels/01-camembert.jpg', link: 'https://www.instagram.com/reel/DdojvGWuksU/', nombre: 'Camembert con miel picante' },
+      { portada: 'reels/02-hot-honey-mustard.jpg', link: 'https://www.instagram.com/reel/DfaK2-kuNDE/', nombre: 'Hot honey mustard' },
+      { portada: 'reels/03-malaya.jpg', link: 'https://www.instagram.com/reel/Dg0Q_c7OgOV/', nombre: 'Malaya con miel picante' },
+      { portada: 'reels/04-michelada.jpg', link: 'https://www.instagram.com/reel/De_-Zb-x5L6/', nombre: 'Michelada a la GOCE' },
+      { portada: 'reels/05-cono-vainilla.jpg', link: 'https://www.instagram.com/reel/DfpWcY2OtlQ/', nombre: 'Cono de vainilla con GOCE' },
+      { portada: 'reels/06-pollo-frito.jpg', link: 'https://www.instagram.com/reel/DfFMv6Mub50/', nombre: 'Pollo frito con miel picante' },
+      { portada: 'reels/07-hot-honey-soya.jpg', link: 'https://www.instagram.com/reel/DexFyJiOEi1/', nombre: 'Hot honey con soya' },
+      { portada: 'reels/08-pan-palta-huevo.jpg', link: 'https://www.instagram.com/reel/DdEzO59O9_8/', nombre: 'Pan con palta y huevo' },
+      { portada: 'reels/09-cabritas.jpg', link: 'https://www.instagram.com/reel/Dd60UPyOavQ/', nombre: 'Cabritas con hot honey' },
     ];
     (function(){
       var pista = document.querySelector('.reels-pista'); if(!pista) return;
