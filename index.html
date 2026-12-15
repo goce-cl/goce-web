@@ -824,10 +824,11 @@
     font:800 clamp(12px,1.3vw,15px) var(--cond);text-transform:uppercase;letter-spacing:.04em;padding:8px 14px;border-radius:999px;box-shadow:0 6px 16px rgba(0,30,70,.25)}
   .orbita .centro{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
   .orbita .circulo{position:absolute;inset:24%;border-radius:50%;background:var(--miel);box-shadow:inset 0 -10px 0 var(--miel-2)}
-  .orbita .centro img{position:relative;height:80%;width:auto;filter:drop-shadow(0 18px 20px rgba(0,30,70,.35))}
-  .orbita .centro.doble img{height:64%}
-  .orbita .centro.doble img:first-child{transform:rotate(-8deg) translateX(14%)}
-  .orbita .centro.doble img:last-child{transform:rotate(8deg) translateX(-14%)}
+  .orbita .centro img{position:relative;height:62%;width:auto;filter:drop-shadow(0 18px 20px rgba(0,30,70,.35))}
+  .orbita .centro.doble img{height:56%}
+  .orbita .centro.doble{gap:4%}
+  .orbita .centro.doble img:first-child{transform:rotate(-6deg)}
+  .orbita .centro.doble img:last-child{transform:rotate(6deg)}
   .selector{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
   .selector button{display:flex;align-items:center;gap:8px;font:700 15px var(--cond);text-transform:uppercase;letter-spacing:.04em;
     background:transparent;color:var(--crema);border:1.5px solid rgba(255,243,227,.6);border-radius:999px;padding:7px 16px 7px 7px;cursor:pointer}
@@ -1865,7 +1866,7 @@
       };
       function fos(ns){ return ns.map(function(n){ return '<img src="fosforo'+n+'.png" alt="Picor '+(n>1?'fuerte':'bajo')+'" />'; }).join(''); }
       var PACKS = [
-        { id:'pack', btn:'1 + 1', dot:'mix', fos:[], nombre:'Pack Gozador', imgs:[IMG.duo],
+        { id:'pack', btn:'1 + 1', dot:'mix', fos:[], nombre:'Pack Gozador', imgs:[IMG.o,IMG.e],
           desc:'Llévate las dos salsas: 1 Original y 1 Extra Hot. Para probar los dos niveles y decidir cuál es la tuya.',
           chips:['1 Original','1 Extra Hot','10% de descuento','2 botellas','Para compartir','100% natural'],
           iconos:[[ICO.dos,'2 botellas'],[ICO.pct,'10% dcto.'],[ICO.natural,'100% natural'],[ICO.chile,'Hecho en Chile']],
