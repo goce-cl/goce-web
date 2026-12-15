@@ -710,6 +710,14 @@
   @keyframes introFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
   body.intro-on{overflow:hidden}
   @media (prefers-reduced-motion:reduce){ #intro{display:none} }
+
+  /* ---- Cortina al elegir una sección del menú: la pestaña del logo crece hasta tapar todo y vuelve ---- */
+  #cortina{position:fixed;z-index:9000;background:var(--cafe);display:none;justify-content:center;align-items:flex-start;
+    box-sizing:border-box;overflow:hidden;pointer-events:none}
+  #cortina.on{display:flex;pointer-events:auto}
+  #cortina.anim{transition:top .6s cubic-bezier(.75,0,.2,1),left .6s cubic-bezier(.75,0,.2,1),width .6s cubic-bezier(.75,0,.2,1),height .6s cubic-bezier(.75,0,.2,1)}
+  #cortina.anim.vuelta{transition-duration:.85s}
+  #cortina img{display:block;height:auto}
   /* Pestaña del logo grande arriba del todo; se achica al bajar */
   .nav-logo,.nav-logo img{transition:padding .5s cubic-bezier(.2,.8,.2,1),width .5s cubic-bezier(.2,.8,.2,1)}
   .nav.top .nav-logo{padding:26px 34px 30px}
@@ -736,6 +744,7 @@
 </head>
 <body class="intro-on">
   <div id="intro" aria-hidden="true"><img src="logo-goce.png" alt="" /></div>
+  <div id="cortina" aria-hidden="true"><img src="logo-goce.png" alt="" /></div>
 
   <!-- ====== VIDEO DE FONDO ======
        Reemplaza el src por tu propio video (mismo archivo en la carpeta o una URL).
@@ -1595,6 +1604,54 @@
       setTimeout(function(){ document.body.classList.remove('intro-on'); revelarPortada(); }, 2050);
       setTimeout(function(){ intro.classList.add('done'); setTimeout(function(){ intro.remove(); }, 400); }, 2250);
     }
+
+    // ---- Cortina del menú ----
+    var cortina = document.getElementById('cortina'), ocupada = false;
+    function rectLogo(){ var l = document.querySelector('.nav-logo'); return l ? l.getBoundingClientRect() : null; }
+    function ponerEn(r){ cortina.style.top=r.top+'px'; cortina.style.left=r.left+'px'; cortina.style.width=r.width+'px'; cortina.style.height=r.height+'px'; }
+    function cubrir(listo){
+      var r = rectLogo(), img = document.querySelector('.nav-logo img');
+      if(!r || !cortina){ listo(); return; }
+      var ri = img.getBoundingClientRect();
+      var ci = cortina.querySelector('img'); ci.style.width = ri.width+'px';
+      cortina.style.paddingTop = (ri.top - r.top)+'px';
+      cortina.classList.remove('anim','vuelta'); ponerEn(r); cortina.classList.add('on');
+      void cortina.offsetWidth;
+      cortina.classList.add('anim');
+      ponerEn({top:0,left:0,width:window.innerWidth,height:window.innerHeight});
+      setTimeout(listo, 650);
+    }
+    function descubrir(){
+      onScroll();
+      requestAnimationFrame(function(){
+        var r = rectLogo(), img = document.querySelector('.nav-logo img');
+        if(img){ var ri = img.getBoundingClientRect(); cortina.querySelector('img').style.width = ri.width+'px'; cortina.style.paddingTop = (ri.top - r.top)+'px'; }
+        cortina.classList.add('vuelta'); if(r) ponerEn(r);
+        setTimeout(function(){ cortina.classList.remove('on','anim','vuelta'); ocupada = false; }, 900);
+      });
+    }
+    var sinAnimMenu = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('.nav a, .footer nav a').forEach(function(a){
+      a.addEventListener('click', function(ev){
+        if(sinAnimMenu || ocupada || !cortina) return;
+        var href = a.getAttribute('href') || '';
+        ev.preventDefault(); ocupada = true;
+        cubrir(function(){
+          if(href.charAt(0) === '#'){
+            var dest = href.length > 1 ? document.querySelector(href) : null;
+            var y = dest ? dest.getBoundingClientRect().top + window.scrollY - 60 : 0;
+            window.scrollTo({top: Math.max(0,y), behavior: 'instant'});
+            if(dest) dest.querySelectorAll('.reveal').forEach(function(e){ e.classList.remove('in'); void e.offsetWidth; setTimeout(function(){ e.classList.add('in'); }, 500); });
+            if(history.replaceState) history.replaceState(null, '', href.length > 1 ? href : location.pathname);
+            setTimeout(descubrir, 120);
+          } else {
+            location.href = href;   // otra página (Recetas): la cortina tapa mientras carga
+          }
+        });
+      });
+    });
+    // Si el usuario vuelve atrás desde Recetas, que no quede la cortina puesta
+    window.addEventListener('pageshow', function(e){ if(e.persisted && cortina){ cortina.classList.remove('on','anim','vuelta'); ocupada = false; } });
     if(!('IntersectionObserver' in window)){ document.querySelectorAll('.reveal').forEach(function(e){ e.classList.add('in'); }); return; }
     var io = new IntersectionObserver(function(entries){
       entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
