@@ -818,16 +818,16 @@
   @media (prefers-reduced-motion:reduce){.hs{transition:none;opacity:1;transform:rotate(var(--r))}}
   /* ---- Avión con cartel sobre el cielo de Nuestras salsas ---- */
   .avion{position:relative;width:min(1100px,96vw);margin:10px auto 40px;aspect-ratio:2172/724;pointer-events:none}
-  .avion-vuelo{position:absolute;inset:0;transform:translateX(110vw);transition:transform 2.6s cubic-bezier(.2,.7,.25,1)}
-  .avion.en-vuelo .avion-vuelo{transform:none;animation:flotar 4s ease-in-out 2.6s infinite}
-  @keyframes flotar{0%,100%{translate:0 0}50%{translate:0 -10px}}
+  .avion-vuelo{position:absolute;inset:0;transform:translateX(calc(50vw + 60%))}
+  .avion.en-vuelo .avion-vuelo{animation:cruzar 16s linear infinite}
+  @keyframes cruzar{0%{transform:translateX(calc(50vw + 60%)) translateY(0)}25%{transform:translateX(calc(25vw + 30%)) translateY(-10px)}50%{transform:translateX(0) translateY(0)}75%{transform:translateX(calc(-25vw - 30%)) translateY(-10px)}100%{transform:translateX(calc(-50vw - 60%)) translateY(0)}}
   .avion img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 14px 18px rgba(0,30,70,.25))}
   .avion-texto{position:absolute;left:42%;right:5.5%;top:32%;bottom:32%;display:flex;flex-direction:column;align-items:center;justify-content:center;
     text-align:center;color:var(--cafe);text-shadow:none;line-height:1;}
   .avion-texto span{font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.03em;font-size:clamp(11px,1.9vw,24px)}
   .avion-texto b{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(22px,4.6vw,60px);margin-top:.12em;
     background:var(--cafe);color:var(--crema);padding:.06em .3em .02em}
-  @media (prefers-reduced-motion:reduce){.avion-vuelo{transform:none;transition:none}.avion.en-vuelo .avion-vuelo{animation:none}}
+  @media (prefers-reduced-motion:reduce){.avion-vuelo{transform:none}.avion.en-vuelo .avion-vuelo{animation:none}}
   /* ---- Cortina al elegir una sección del menú: la pestaña del logo crece hasta tapar todo y vuelve ---- */
   #cortina{position:fixed;z-index:9000;background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;display:none;justify-content:center;align-items:flex-start;
     box-sizing:border-box;overflow:hidden;pointer-events:none}
@@ -1879,6 +1879,14 @@
       if(!('IntersectionObserver' in window)){ av.classList.add('en-vuelo'); return; }
       var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ av.classList.add('en-vuelo'); io.disconnect(); } }); }, {threshold:0.3});
       io.observe(av);
+    })();
+    // ---- "Hot honey" de fondo: parte justo bajo la línea de "Nuestras salsas" ----
+    (function(){
+      var sec = document.querySelector('.productos'); if(!sec) return;
+      var mb = sec.querySelector('.mega-bg'), h = sec.querySelector('h2'); if(!mb || !h) return;
+      function ubicar(){ mb.style.top = (h.offsetTop + h.offsetHeight) + 'px'; }
+      ubicar(); window.addEventListener('resize', ubicar); window.addEventListener('load', ubicar);
+      if(document.fonts && document.fonts.ready) document.fonts.ready.then(ubicar);
     })();
     // ---- Cortina del menú ----
     var cortina = document.getElementById('cortina'), ocupada = false;
