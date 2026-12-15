@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
+<script>if(/^\/productos\/(packs|salsas)\/?$/.test(location.pathname)) document.write('<base href="/">');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>GOCE — Hot Honey Chileno | Miel Picante Artesanal</title>
 <meta name="description" content="GOCE es Hot Honey hecho en Chile: miel con el picante justo para transformar pizza, pollo, quesos, tostadas y más. Despacho a todo Chile. El picante es puro goce." />
@@ -944,6 +945,71 @@
     .t-oferta{top:8px;left:8px;font-size:11px}
     .t-agotado{top:8px;right:8px;font-size:11px}
   }
+  /* ---- Página de cada tipo de venta (packs / salsas), estilo galería + panel ---- */
+  .ficha{display:none}
+  body.pg-ficha .tienda{display:none!important}
+  body.pg-ficha .ficha{display:grid;grid-template-columns:1.05fr 1fr;min-height:100vh;background:var(--crema);color:var(--cafe);padding-top:64px}
+  body.modo-prueba.pg-ficha .ficha{padding-top:90px}
+  .ficha>*{min-width:0}
+  .f-galeria{background:#fff;border-right:3px solid var(--cafe);padding:28px 28px 28px 110px;display:flex;flex-direction:column;gap:16px;position:sticky;top:64px;align-self:start;height:calc(100vh - 64px)}
+  .f-principal{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+  .f-img{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px}
+  .f-flecha{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:2px solid var(--cafe);background:var(--crema);color:var(--cafe);font-size:22px;cursor:pointer;z-index:2}
+  .f-prev{left:0}.f-next{right:0}
+  .f-cont{position:absolute;bottom:4px;left:0;font:700 14px var(--cond);letter-spacing:.08em}
+  .f-miniaturas{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+  .f-miniaturas button{flex:0 0 auto;width:64px;height:64px;border-radius:10px;border:2px solid transparent;padding:0;background:#f4ece0;cursor:pointer;overflow:hidden}
+  .f-miniaturas button img{width:100%;height:100%;object-fit:cover}
+  .f-miniaturas button.on{border-color:var(--cafe)}
+  .f-info{background:var(--miel);padding:46px clamp(22px,4vw,60px) 60px}
+  .f-migas{font:700 14px var(--cond);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px}
+  .f-migas a{color:var(--cafe)}
+  .f-nombre{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(44px,5.6vw,78px);line-height:.92}
+  .f-fos{display:flex;gap:12px;align-items:center;background:var(--cafe);border-radius:999px;padding:6px 14px;width:max-content;margin-top:14px}
+  .f-fos img{height:26px;width:auto}
+  .f-fos:empty{display:none}
+  .f-desc{font:500 17px/1.5 'Barlow',sans-serif;margin:16px 0 22px;max-width:560px;color:#5a1a10}
+  .f-lbl{font:800 14px var(--cond);letter-spacing:.14em;text-transform:uppercase;margin-bottom:8px}
+  .f-ops{display:flex;flex-wrap:wrap;gap:8px}
+  .f-ops button{font:800 16px var(--cond);text-transform:uppercase;letter-spacing:.05em;background:transparent;color:var(--cafe);border:2px solid var(--cafe);border-radius:999px;padding:9px 18px;cursor:pointer}
+  .f-ops button.on{background:var(--cafe);color:var(--crema)}
+  .f-compra{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:24px 0 14px;background:var(--crema);border:2px solid var(--cafe);border-radius:16px;padding:14px 18px}
+  .f-precio{font-family:var(--display);font-size:40px;line-height:1}
+  .f-precio s{font:700 18px var(--cond);opacity:.6;margin-left:8px}
+  .f-nota{font:700 14px var(--cond);letter-spacing:.04em;margin-top:4px}
+  .f-cant{display:flex;align-items:center;gap:6px;border:2px solid var(--cafe);border-radius:999px;padding:4px}
+  .f-cant button{width:36px;height:36px;border-radius:50%;border:0;background:var(--cafe);color:var(--crema);font-size:20px;cursor:pointer}
+  .f-n{min-width:28px;text-align:center;font:800 20px var(--cond)}
+  .f-agregar,.f-avisa{width:100%;font:800 20px var(--cond);text-transform:uppercase;letter-spacing:.06em;border-radius:999px;padding:16px;cursor:pointer}
+  .f-agregar{background:var(--cafe);color:var(--crema);border:2px solid var(--cafe)}
+  .f-avisa{display:none;background:transparent;color:var(--cafe);border:2px solid var(--cafe)}
+  .f-agotado-txt{display:none;font:700 15px var(--cond);margin-top:8px;text-align:center}
+  .ficha.agotado .f-agregar,.ficha.agotado .f-cant{display:none}
+  .ficha.agotado .f-avisa,.ficha.agotado .f-agotado-txt{display:block}
+  .productos.cargando-stock ~ .ficha .f-agregar{opacity:.4;pointer-events:none}
+  .f-acordeon{margin-top:28px;border-top:2px solid var(--cafe)}
+  .f-acordeon details{border-bottom:2px solid var(--cafe);padding:14px 0}
+  .f-acordeon summary{font:800 18px var(--cond);text-transform:uppercase;letter-spacing:.06em;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+  .f-acordeon summary::after{content:'+';font-size:22px;line-height:1}
+  .f-acordeon details[open] summary::after{content:'\2212'}
+  .f-acordeon p,.f-acordeon ul{font:500 16px/1.5 'Barlow',sans-serif;margin-top:10px;color:#5a1a10}
+  .f-acordeon ul{padding-left:18px}
+  .f-volver{display:inline-block;margin-top:24px;font:800 16px var(--cond);text-transform:uppercase;letter-spacing:.06em;color:var(--cafe)}
+  @media (max-width:860px){
+    body.pg-ficha .ficha{grid-template-columns:1fr;padding-top:56px}
+    body.modo-prueba.pg-ficha .ficha{padding-top:96px}
+    .f-galeria{position:relative;top:0;height:auto;border-right:0;border-bottom:3px solid var(--cafe);padding:14px 14px 12px}
+    .f-principal{height:min(92vw,440px);flex:none}
+    .f-flecha{width:38px;height:38px;font-size:18px}
+    .f-miniaturas button{width:52px;height:52px}
+    .f-info{padding:22px 16px 40px}
+    .f-desc{font-size:15px;margin:12px 0 16px}
+    .f-ops button{font-size:14px;padding:7px 13px}
+    .f-compra{margin:16px 0 10px;padding:10px 12px}
+    .f-precio{font-size:32px}.f-precio s{font-size:15px}
+    .f-agregar,.f-avisa{font-size:18px;padding:14px}
+    .f-acordeon{margin-top:20px}
+  }
   /* ---- Avión con cartel sobre el cielo de Nuestras salsas ---- */
   .avion{position:relative;width:min(1100px,96vw);margin:0 auto 18px;aspect-ratio:2172/410;pointer-events:none}
   .avion-vuelo{position:absolute;inset:0;transform:translateX(calc(50vw + 60%))}
@@ -1023,6 +1089,12 @@
     /* goce.cl/productos usa esta misma página (mismo carrito y pago) mostrando solo la tienda */
     window.PG_PRODUCTOS = /^\/productos\/?$/.test(location.pathname) || /[?&]productos\b/.test(location.search);
     if(window.PG_PRODUCTOS){ document.body.classList.add('pg-productos'); document.title = 'Productos | GOCE Hot Honey'; }
+    /* Página de cada tipo de venta: goce.cl/productos/packs y goce.cl/productos/salsas */
+    (function(){
+      var m = location.pathname.match(/^\/productos\/(packs|salsas)\/?$/), q = location.search.match(/[?&]ficha=(packs|salsas)\b/);
+      window.PG_FICHA = m ? m[1] : (q ? q[1] : null);
+      if(window.PG_FICHA){ document.body.classList.add('pg-productos','pg-ficha'); document.title = (window.PG_FICHA==='packs' ? 'Packs' : 'Salsas') + ' | GOCE Hot Honey'; }
+    })();
   </script>
   <div id="intro" aria-hidden="true"><img src="favicon.png" alt="" /></div>
   <div id="cortina" aria-hidden="true"><img src="favicon.png" alt="" /></div>
@@ -1222,6 +1294,49 @@
 
   <!-- ====== HISTORIA ====== -->
   <!-- ====== REELS DE RECETAS (se llenan desde la lista RECETAS_REELS más abajo) ====== -->
+  <section class="ficha" id="ficha">
+    <div class="f-galeria">
+      <div class="f-principal">
+        <button type="button" class="f-flecha f-prev" aria-label="Foto anterior">&larr;</button>
+        <img class="f-img" src="" alt="" />
+        <button type="button" class="f-flecha f-next" aria-label="Foto siguiente">&rarr;</button>
+        <span class="f-cont"></span>
+      </div>
+      <div class="f-miniaturas"></div>
+    </div>
+    <div class="f-info">
+      <nav class="f-migas"><a href="/productos">Productos</a> / <span class="f-tipo"></span></nav>
+      <h1 class="f-nombre"></h1>
+      <div class="f-fos"></div>
+      <p class="f-desc"></p>
+      <div class="f-opciones">
+        <div class="f-lbl"></div>
+        <div class="f-ops"></div>
+      </div>
+      <div class="f-compra">
+        <div class="f-precio-box">
+          <div class="f-precio"></div>
+          <div class="f-nota"></div>
+        </div>
+        <div class="f-cant" aria-label="Cantidad">
+          <button type="button" class="f-menos" aria-label="Menos">&minus;</button>
+          <span class="f-n">1</span>
+          <button type="button" class="f-mas" aria-label="Más">+</button>
+        </div>
+      </div>
+      <button type="button" class="f-agregar">Agregar al carrito</button>
+      <button type="button" class="f-avisa">Avísame cuando vuelva</button>
+      <p class="f-agotado-txt">Por ahora está agotado.</p>
+      <div class="f-acordeon">
+        <details open><summary>Detalles</summary><div class="f-detalles"></div></details>
+        <details><summary>Ingredientes</summary><p>Miel multifloral infusionada con ají cacho de cabra ahumado, habanero, ajo y vinagre de manzana.</p></details>
+        <details><summary>Échale a</summary><p>Pizza, pollo frito, ensaladas, quesos, hamburguesas y tostadas.</p></details>
+        <details><summary>Envío</summary><p>Despacho a todo Chile según tu región (desde $4.200), o retiro gratis en Bicka Café, Vitacura. Lleva 2 o más botellas y ahorra 10%.</p></details>
+      </div>
+      <a class="f-volver" href="/productos">&larr; Ver todos los productos</a>
+    </div>
+  </section>
+
   <section class="tienda" id="tienda" aria-label="Productos">
     <header class="t-head">
       <h1>Productos</h1>
@@ -2081,6 +2196,7 @@
             + '<div class="t-det">'+p.det+'</div>'
             + '<div class="t-pie"><div class="t-precio">'+p.precio+'<s>'+p.antes+'</s></div>'
             + '<button type="button" class="t-add">Agregar</button><button type="button" class="t-avisa">Avísame</button></div></div>';
+          el.querySelectorAll('.t-foto, .t-nom').forEach(function(z){ z.style.cursor='pointer'; z.onclick = function(){ location.href = window.fichaUrl(p.id); }; });
           var b = el.querySelector('.t-add');
           b.onclick = function(){ p.add(); b.textContent = 'Agregado'; clearTimeout(b._t); b._t = setTimeout(function(){ b.textContent = 'Agregar'; }, 1400); };
           el.querySelector('.t-avisa').onclick = function(){ abrirEspera(p.espera); };
@@ -2089,8 +2205,75 @@
       }
       document.querySelectorAll('.t-tabs button').forEach(function(b){ b.onclick = function(){ fTipo = b.dataset.f; document.querySelectorAll('.t-tabs button').forEach(function(x){ x.classList.toggle('on', x===b); }); pintarTienda(); }; });
       document.querySelectorAll('.t-picor button').forEach(function(b){ b.onclick = function(){ fPicor = b.dataset.p; document.querySelectorAll('.t-picor button').forEach(function(x){ x.classList.toggle('on', x===b); }); pintarTienda(); }; });
+      // ---- Página de cada tipo de venta ----
+      function fotos(k){ var a=[]; for(var i=1;i<=9;i++) a.push('fotos/'+k+'/0'+i+'.jpg'); return a; }
+      var FICHAS = {
+        packs:{ tipo:'Packs', lbl:'Elige tu pack', ops:[
+          { id:'pack', btn:'1 + 1', fotos:fotos('pack'), det:['1 Hot Honey Original + 1 Hot Honey Extra Hot','2 botellas de 355 g','10% de descuento incluido'] },
+          { id:'packsuave', btn:'2 Originales', fotos:fotos('original'), det:['2 Hot Honey Original','2 botellas de 355 g','10% de descuento incluido'] },
+          { id:'packextra', btn:'2 Extra Hot', fotos:fotos('extrahot'), det:['2 Hot Honey Extra Hot','2 botellas de 355 g','10% de descuento incluido'] } ] },
+        salsas:{ tipo:'Salsas', lbl:'Elige tu salsa', ops:[
+          { id:'suave', btn:'Original', fotos:fotos('original'), det:['1 botella de 355 g','Precio de lanzamiento'] },
+          { id:'extrahot', btn:'Extra Hot', fotos:fotos('extrahot'), det:['1 botella de 355 g','Más habanero que la Original','Precio de lanzamiento'] } ] }
+      };
+      window.fichaUrl = function(id){
+        var tipo = /^pack/.test(id) ? 'packs' : 'salsas';
+        return (location.protocol === 'file:' || /^(127\.0\.0\.1|localhost)$/.test(location.hostname)) ? 'index.html?ficha='+tipo+'&op='+id : '/productos/'+tipo+'?op='+id;
+      };
+      var fichaRefrescar = function(){};
+      (function(){
+        var F = window.PG_FICHA && FICHAS[window.PG_FICHA]; if(!F) return;
+        var root = document.getElementById('ficha'); if(!root) return;
+        var todos = PRODS.reduce(function(o,p){ o[p.id]=p; return o; }, {});
+        var opId = (location.search.match(/[?&]op=([a-z]+)/)||[])[1];
+        var idx = Math.max(0, F.ops.findIndex(function(o){ return o.id === opId; }));
+        var foto = 0, cant = 1;
+        root.querySelector('.f-tipo').textContent = F.tipo;
+        root.querySelector('.f-lbl').textContent = F.lbl;
+        var ops = root.querySelector('.f-ops');
+        F.ops.forEach(function(o,i){ var b=document.createElement('button'); b.type='button'; b.textContent=o.btn; b.onclick=function(){ elegir(i); }; ops.appendChild(b); });
+        function verFoto(i){
+          var o = F.ops[idx]; foto = (i + o.fotos.length) % o.fotos.length;
+          var im = root.querySelector('.f-img'); im.src = o.fotos[foto]; im.alt = todos[o.id].nombre;
+          root.querySelector('.f-cont').textContent = (foto+1)+' / '+o.fotos.length;
+          [].forEach.call(root.querySelectorAll('.f-miniaturas button'), function(b,j){ b.classList.toggle('on', j===foto); });
+        }
+        function elegir(i){
+          idx = i; cant = 1; var o = F.ops[i], p = todos[o.id];
+          [].forEach.call(ops.children, function(b,j){ b.classList.toggle('on', j===i); });
+          root.querySelector('.f-nombre').textContent = p.nombre;
+          root.querySelector('.f-fos').innerHTML = fos(p.fos);
+          var v = (PACKS.concat(SALSAS)).filter(function(x){ return x.id===o.id; })[0];
+          root.querySelector('.f-desc').textContent = v ? v.desc : '';
+          root.querySelector('.f-precio').innerHTML = p.precio+' <s>'+p.antes+'</s>';
+          root.querySelector('.f-nota').textContent = p.oferta ? '10% de descuento' : 'Lleva 2 o más y ahorra 10%';
+          root.querySelector('.f-detalles').innerHTML = '<ul>'+o.det.map(function(d){ return '<li>'+d+'</li>'; }).join('')+'</ul>';
+          var mins = root.querySelector('.f-miniaturas'); mins.innerHTML = '';
+          o.fotos.forEach(function(src,j){ var b=document.createElement('button'); b.type='button'; b.setAttribute('aria-label','Foto '+(j+1)); b.innerHTML='<img src="'+src+'" alt="" loading="lazy" />'; b.onclick=function(){ verFoto(j); }; mins.appendChild(b); });
+          root.querySelector('.f-n').textContent = cant;
+          verFoto(0); estado();
+          try{ var u = new URL(location.href); u.searchParams.set('op', o.id); history.replaceState(null, '', u.pathname + u.search); }catch(e){}
+        }
+        function estado(){ root.classList.toggle('agotado', todos[F.ops[idx].id].disp() <= 0); }
+        fichaRefrescar = estado;
+        root.querySelector('.f-prev').onclick = function(){ verFoto(foto-1); };
+        root.querySelector('.f-next').onclick = function(){ verFoto(foto+1); };
+        // deslizar con el dedo en la foto
+        var x0 = null, pr = root.querySelector('.f-principal');
+        pr.addEventListener('touchstart', function(e){ x0 = e.touches[0].clientX; }, {passive:true});
+        pr.addEventListener('touchend', function(e){ if(x0===null) return; var dx = e.changedTouches[0].clientX - x0; if(Math.abs(dx)>40) verFoto(foto + (dx<0?1:-1)); x0 = null; });
+        root.querySelector('.f-menos').onclick = function(){ cant = Math.max(1, cant-1); root.querySelector('.f-n').textContent = cant; };
+        root.querySelector('.f-mas').onclick = function(){ cant = Math.min(6, cant+1); root.querySelector('.f-n').textContent = cant; };
+        var ba = root.querySelector('.f-agregar');
+        ba.onclick = function(){
+          var p = todos[F.ops[idx].id]; for(var k=0;k<cant;k++) p.add();
+          ba.textContent = 'Agregado'; clearTimeout(ba._t); ba._t = setTimeout(function(){ ba.textContent = 'Agregar al carrito'; }, 1400);
+        };
+        root.querySelector('.f-avisa').onclick = function(){ abrirEspera(todos[F.ops[idx].id].espera); };
+        elegir(idx);
+      })();
       pintarTienda();
-      window.vitrinasStock = function(){ vits.forEach(function(v){ v.stock(); }); pintarTienda(); };
+      window.vitrinasStock = function(){ vits.forEach(function(v){ v.stock(); }); pintarTienda(); fichaRefrescar(); };
       // Desde la vitrina de fotos de arriba: elegir el producto y bajar a él
       window.vitrinaIr = function(id){
         for(var k=0;k<vits.length;k++){
@@ -2207,7 +2390,7 @@
       });
     }
     var sinAnimMenu = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(window.PG_PRODUCTOS){
+    if(window.PG_PRODUCTOS || window.PG_FICHA){
       document.querySelectorAll('.nav a, .footer nav a').forEach(function(a){
         var h = a.getAttribute('href') || '';
         if(h.charAt(0) === '#') a.setAttribute('href', '/' + h);

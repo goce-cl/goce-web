@@ -28,6 +28,15 @@
       ]
     },
     {
+      "source": "/productos/(packs|salsas)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/recetas",
       "headers": [
         {
@@ -84,6 +93,14 @@
     },
     {
       "source": "/productos/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/productos/packs",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/productos/salsas",
       "destination": "/index.html"
     }
   ]
