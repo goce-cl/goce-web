@@ -2196,8 +2196,8 @@
       var FICHAS = {
         packs:{ tipo:'Packs', lbl:'Elige tu pack', ops:[
           { id:'pack', btn:'1 + 1', fotos:fotos('pack'), det:['1 Hot Honey Original + 1 Hot Honey Extra Hot','2 botellas de 355 g','10% de descuento incluido'] },
-          { id:'packsuave', btn:'2 Originales', fotos:fotos('original'), det:['2 Hot Honey Original','2 botellas de 355 g','10% de descuento incluido'] },
-          { id:'packextra', btn:'2 Extra Hot', fotos:fotos('extrahot'), det:['2 Hot Honey Extra Hot','2 botellas de 355 g','10% de descuento incluido'] } ] },
+          { id:'packsuave', btn:'2 Originales', fotos:['fotos/original/doble.jpg'].concat(fotos('original').slice(1)), det:['2 Hot Honey Original','2 botellas de 355 g','10% de descuento incluido'] },
+          { id:'packextra', btn:'2 Extra Hot', fotos:['fotos/extrahot/doble.jpg'].concat(fotos('extrahot').slice(1)), det:['2 Hot Honey Extra Hot','2 botellas de 355 g','10% de descuento incluido'] } ] },
         salsas:{ tipo:'Salsas', lbl:'Elige tu salsa', ops:[
           { id:'suave', btn:'Original', fotos:fotos('original'), det:['1 botella de 355 g','Precio de lanzamiento'] },
           { id:'extrahot', btn:'Extra Hot', fotos:fotos('extrahot'), det:['1 botella de 355 g','Más habanero que la Original','Precio de lanzamiento'] } ] }
