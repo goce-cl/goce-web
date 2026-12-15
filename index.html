@@ -672,10 +672,7 @@
 
   /* ---- Productos: fondo miel, palabra gigante detrás ---- */
   .productos{background:linear-gradient(rgba(6,45,100,.30),rgba(6,45,100,.30)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;color:var(--crema);padding:44px 18px 110px;overflow:hidden}
-  .productos .mega-bg{position:absolute;left:50%;top:150px;transform:translateX(-50%);white-space:nowrap;pointer-events:none;
-    font-family:var(--display);text-transform:uppercase;color:var(--crema);font-size:clamp(120px,24vw,360px);line-height:.85;z-index:0;opacity:.16}
   .productos>*{position:relative;z-index:1}
-  .productos .mega-bg{position:absolute;z-index:0}
   .productos h2{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--crema);text-shadow:0 2px 14px rgba(0,30,70,.35);
     font-size:clamp(52px,10vw,130px);line-height:.92;margin-bottom:14px}
   .productos .lead{color:var(--crema);text-shadow:0 2px 10px rgba(0,30,70,.4);font-family:var(--cond);font-weight:600;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(16px,2vw,21px)}
@@ -852,7 +849,6 @@
     .nav-logo img{width:44px}
     .hero{padding-top:150px}
     .hero-side{display:none}
-    .productos .mega-bg{top:120px}
     .cta,.cta:hover{padding:16px 34px!important;font-size:24px!important}
     .vitrina{padding:40px 18px 36px}
     .v-texto{margin-bottom:44px}
@@ -1003,7 +999,6 @@
 
   <!-- ====== SECCIÓN DE VENTA ====== -->
   <section class="productos cargando-stock" id="productos">
-    <div class="mega-bg" aria-hidden="true">Hot honey</div>
     <div class="avion" aria-label="El picante no es el infierno... es el paraíso.">
       <div class="avion-vuelo">
         <img src="avion/avion.png" alt="" aria-hidden="true" />
@@ -1879,14 +1874,6 @@
       if(!('IntersectionObserver' in window)){ av.classList.add('en-vuelo'); return; }
       var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ av.classList.add('en-vuelo'); io.disconnect(); } }); }, {threshold:0.3});
       io.observe(av);
-    })();
-    // ---- "Hot honey" de fondo: parte justo bajo la línea de "Nuestras salsas" ----
-    (function(){
-      var sec = document.querySelector('.productos'); if(!sec) return;
-      var mb = sec.querySelector('.mega-bg'), h = sec.querySelector('h2'); if(!mb || !h) return;
-      function ubicar(){ mb.style.top = (h.offsetTop + h.offsetHeight) + 'px'; }
-      ubicar(); window.addEventListener('resize', ubicar); window.addEventListener('load', ubicar);
-      if(document.fonts && document.fonts.ready) document.fonts.ready.then(ubicar);
     })();
     // ---- Cortina del menú ----
     var cortina = document.getElementById('cortina'), ocupada = false;
