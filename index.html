@@ -608,12 +608,12 @@
   .nav{position:fixed;top:0;left:0;right:0;z-index:8;height:64px;display:flex;align-items:center;justify-content:space-between;
     padding:0 clamp(14px,3vw,34px);transition:background .3s ease,box-shadow .3s ease}
   body.modo-prueba .nav{top:26px}
-  .nav.scrolled{background:var(--crema);box-shadow:0 1px 0 rgba(58,28,13,.12)}
+  .nav.scrolled{background:linear-gradient(rgba(6,45,100,.18),rgba(6,45,100,.18)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;box-shadow:0 2px 12px rgba(0,30,70,.25)}
   .nav-side{display:flex;gap:clamp(14px,2.6vw,38px)}
   .nav a.nl{font-family:var(--cond);font-weight:700;text-transform:uppercase;letter-spacing:.04em;
     font-size:clamp(13px,1.5vw,18px);color:var(--crema);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent;transition:color .3s,border-color .2s}
   .nav a.nl:hover{border-color:currentColor}
-  .nav.scrolled a.nl{color:var(--cafe)}
+  .nav.scrolled a.nl{color:var(--crema);text-shadow:0 2px 14px rgba(0,30,70,.35)}
   .nav-logo{position:absolute;left:50%;top:0;transform:translateX(-50%);background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;
     padding:14px 18px 16px;display:flex;flex-direction:column;align-items:center;gap:8px;
     box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -690,13 +690,13 @@
   .agotado-banner{background:linear-gradient(rgba(6,45,100,.42),rgba(6,45,100,.42)),#1F7FCC url(cielo.jpg) center top/540px auto repeat!important;border:0!important}
 
   /* ---- Historia: crema + titular gigante ---- */
-  .historia{background:var(--crema);color:var(--cafe);padding:100px 22px 110px}
-  .historia h2{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--cafe);
+  .historia{background:linear-gradient(rgba(6,45,100,.30),rgba(6,45,100,.30)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;color:var(--crema);text-shadow:0 2px 14px rgba(0,30,70,.35);padding:100px 22px 110px}
+  .historia h2{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--crema);
     font-size:clamp(40px,7.4vw,98px);line-height:.95;max-width:1100px;margin-bottom:48px}
-  .historia-body p{color:var(--cafe);opacity:.9;font-weight:400}
-  .historia-cierre{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--cafe);
+  .historia-body p{color:var(--crema);opacity:1;font-weight:500}
+  .historia-cierre{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--crema);
     font-size:clamp(54px,12vw,170px);line-height:.9;margin-top:60px}
-  .historia-cierre b{color:var(--durazno-2);font-weight:400}
+  .historia-cierre b{color:var(--miel);font-weight:400}
 
   /* ---- Contacto ---- */
   .contacto{background:linear-gradient(rgba(6,45,100,.30),rgba(6,45,100,.30)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;text-shadow:0 2px 14px rgba(0,30,70,.35);border-top:0;padding:90px 22px 100px}
@@ -704,14 +704,14 @@
   .contacto-lead{font-family:var(--cond);font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--durazno)}
 
   /* ---- Pie de página ---- */
-  .footer{background:var(--crema);color:var(--cafe);text-align:center;padding:60px 20px 120px;position:relative;z-index:2}
+  .footer{background:linear-gradient(rgba(6,45,100,.45),rgba(6,45,100,.45)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;color:var(--crema);text-shadow:0 2px 14px rgba(0,30,70,.35);text-align:center;padding:60px 20px 120px;position:relative;z-index:2}
   .footer nav{display:flex;justify-content:center;align-items:center;gap:clamp(16px,4vw,52px);flex-wrap:wrap}
   .footer a{font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(18px,2.4vw,28px);
-    color:var(--cafe);text-decoration:none}
-  .footer a:hover{color:var(--durazno-2)}
-  .footer .f-logo{background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;padding:10px 12px;display:inline-flex}
+    color:var(--crema);text-decoration:none}
+  .footer a:hover{color:var(--miel)}
+  .footer .f-logo{background:var(--crema);padding:10px 12px;display:inline-flex}
   .footer .f-logo img{width:58px;height:auto;display:block}
-  .footer hr{border:0;border-top:1px solid rgba(58,28,13,.25);max-width:760px;margin:34px auto 22px}
+  .footer hr{border:0;border-top:1px solid rgba(255,243,227,.45);max-width:760px;margin:34px auto 22px}
   .footer .f-legal{font-family:var(--cond);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:14px;opacity:.75}
 
 
@@ -760,7 +760,7 @@
     .abeja.a6{width:52px;bottom:-62px}
     .abeja.a4{width:52px;right:-20px;bottom:-60px}
     .footer .f-logo{order:-1;flex-basis:100%;justify-content:center;background:none}
-    .footer .f-logo img{background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;padding:10px 12px;width:64px;box-sizing:content-box}
+    .footer .f-logo img{background:var(--crema);padding:10px 12px;width:64px;box-sizing:content-box}
   }
 </style>
 </head>
