@@ -813,6 +813,57 @@
     .historia-cierre{margin-top:30px}
   }
   @media (prefers-reduced-motion:reduce){.hs{transition:none;opacity:1;transform:rotate(var(--r))}}
+  /* ---- Encuentra tu salsa: vitrinas con etiquetas girando (packs y salsas) ---- */
+  .vit{max-width:1180px;margin:34px auto 70px;display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:center;text-align:left}
+  .vit-izq{display:flex;flex-direction:column;align-items:center}
+  .orbita{position:relative;width:min(470px,86vw);aspect-ratio:1}
+  .orbita .anillo{position:absolute;inset:8%;border:1.5px solid rgba(255,243,227,.55);border-radius:50%}
+  .orbita .giro{position:absolute;inset:8%}
+  .orbita .chip{position:absolute;left:50%;top:50%;width:0;height:0}
+  .orbita .chip span{position:absolute;left:0;top:0;display:block;transform:translate(-50%,-50%);white-space:nowrap;background:var(--crema);color:var(--cafe);
+    font:800 clamp(12px,1.3vw,15px) var(--cond);text-transform:uppercase;letter-spacing:.04em;padding:8px 14px;border-radius:999px;box-shadow:0 6px 16px rgba(0,30,70,.25)}
+  .orbita .centro{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  .orbita .circulo{position:absolute;inset:24%;border-radius:50%;background:var(--miel);box-shadow:inset 0 -10px 0 var(--miel-2)}
+  .orbita .centro img{position:relative;height:72%;width:auto;filter:drop-shadow(0 18px 20px rgba(0,30,70,.35))}
+  .orbita .centro.doble img{height:64%}
+  .orbita .centro.doble img:first-child{transform:rotate(-8deg) translateX(14%)}
+  .orbita .centro.doble img:last-child{transform:rotate(8deg) translateX(-14%)}
+  .selector{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
+  .selector button{display:flex;align-items:center;gap:8px;font:700 15px var(--cond);text-transform:uppercase;letter-spacing:.04em;
+    background:transparent;color:var(--crema);border:1.5px solid rgba(255,243,227,.6);border-radius:999px;padding:7px 16px 7px 7px;cursor:pointer}
+  .selector button i{width:24px;height:24px;border-radius:50%;background:var(--miel);display:block;border:2px solid var(--crema)}
+  .selector button i.extra{background:var(--cafe)}
+  .selector button i.mix{background:linear-gradient(90deg,var(--miel) 50%,var(--cafe) 50%)}
+  .selector button.on{background:var(--crema);color:var(--cafe);border-color:var(--crema)}
+  .vit-der .kicker{display:flex;gap:18px;align-items:center;height:40px}
+  .vit-der .kicker img{height:40px;width:auto}
+  .vit-der h3{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--crema);font-size:clamp(40px,5.4vw,72px);line-height:.95;margin:8px 0 12px;text-shadow:0 2px 14px rgba(0,30,70,.3)}
+  .vit-der .desc{color:var(--crema);font:500 17px/1.5 'Barlow',sans-serif;max-width:520px;text-shadow:0 1px 8px rgba(0,30,70,.35)}
+  .iconos{display:flex;gap:26px;margin:26px 0 22px;flex-wrap:wrap}
+  .ico{display:flex;flex-direction:column;align-items:center;gap:8px;width:82px;text-align:center;color:var(--crema);font:800 12px/1.15 var(--cond);letter-spacing:.08em;text-transform:uppercase}
+  .ico b{width:62px;height:62px;border-radius:50%;background:var(--cafe);display:flex;align-items:center;justify-content:center;border:2px solid var(--crema)}
+  .ico b svg{width:28px;height:28px;stroke:var(--crema);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .compra{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-top:10px;color:var(--crema)}
+  .precio-lbl{font:800 12px var(--cond);letter-spacing:.2em;text-transform:uppercase;opacity:.85}
+  .precio{font-family:var(--display);font-size:clamp(44px,5vw,60px);line-height:1}
+  .precio s{font-family:var(--cond);font-weight:700;font-size:22px;opacity:.7;margin-left:8px}
+  .precio-sub{font:600 14px var(--cond);letter-spacing:.04em;opacity:.85;margin-top:4px}
+  .desc-pct{display:inline-block;background:var(--miel);color:var(--cafe);font:800 13px var(--cond);padding:2px 9px;border-radius:999px;margin-top:6px}
+  .botones{display:flex;flex-direction:column;gap:12px;min-width:250px}
+  .vbtn{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;font:800 18px var(--cond);letter-spacing:.05em;text-transform:uppercase;
+    border-radius:999px;padding:8px 8px 8px 24px;background:var(--crema);color:var(--cafe);border:2px solid var(--crema)}
+  .vbtn em{font-style:normal;width:40px;height:40px;border-radius:50%;background:var(--cafe);color:var(--crema);display:flex;align-items:center;justify-content:center;font-size:20px}
+  .vbtn.sec{background:transparent;color:var(--crema);justify-content:center;padding:14px 24px;border-color:rgba(255,243,227,.6)}
+  .vit .vit-avisame{display:none}
+  .vit.sin-stock .vit-comprar{display:none}
+  .vit.sin-stock .vit-avisame{display:flex}
+  .productos.cargando-stock .vit-comprar{opacity:.4;pointer-events:none}
+  @media (max-width:860px){
+    .vit{grid-template-columns:1fr;margin:24px auto 56px}
+    .compra{flex-direction:column;align-items:stretch}
+    .iconos{gap:8px;justify-content:space-between}
+    .ico{width:72px}.ico b{width:54px;height:54px}
+  }
   /* ---- Avión con cartel sobre el cielo de Nuestras salsas ---- */
   .avion{position:relative;width:min(1100px,96vw);margin:0 auto 18px;aspect-ratio:2172/410;pointer-events:none}
   .avion-vuelo{position:absolute;inset:0;transform:translateX(calc(50vw + 60%))}
@@ -1013,10 +1064,10 @@
         <div class="avion-texto"><span>El picante no es el infierno...</span><b>Es el paraíso.</b></div>
       </div>
     </div>
-    <h2 class="reveal">Nuestras salsas</h2>
+    <h2 class="reveal">Encuentra tu salsa</h2>
     <p class="lead">Miel picante infusionada, hecha en Chile. Elige tu nivel de goce</p>
     <p class="promo-linea">Lleva <b>2 o más</b> y ahorra <b>10%</b> · Envío a todo Chile según tu región <span>(desde $4.200)</span></p>
-    <p class="stock-cargando">⏳ Verificando disponibilidad…</p>
+    <p class="stock-cargando">Verificando disponibilidad…</p>
 
     <div class="agotado-banner" id="agotadoBanner" hidden>
       <b>¡Nos quedamos sin stock!</b>
@@ -1024,76 +1075,53 @@
       <button type="button" onclick="abrirEspera('')">Avísame cuando vuelva</button>
     </div>
 
-    <div class="pack-card" data-prod="pack">
-      <div class="pack-badge">OFERTA</div>
-      <div class="pack-photos">
-        <img src="suave.png" alt="Original" /><img src="extrahot.png" alt="Hot Honey Extra Hot" />
+    <div class="vit" id="vitPacks">
+      <div class="vit-izq">
+        <div class="orbita"><div class="anillo"></div><div class="circulo"></div><div class="centro"></div><div class="giro"></div></div>
+        <div class="selector"></div>
       </div>
-      <div class="pack-body">
-        <h3>Pack Gozador</h3>
-        <p class="pack-desc">Llévate las 2 salsas: 1 Original + 1 Extra Hot</p>
-        <p class="pack-price"><s>$19.980</s> <b>$17.982</b></p>
-        <div class="pack-free">10% de descuento <span class="save">ahorras $1.998</span></div>
-        <div class="pack-free-sub">+ envío según tu región (desde $4.200)</div>
-        <div class="sold-tag">Agotado</div>
-        <button type="button" class="pack-add" onclick="addPack()">Agregar al carrito</button>
-        <button class="avisame" type="button" onclick="abrirEspera('')">Avísame cuando vuelva</button>
+      <div class="vit-der">
+        <div class="kicker"></div>
+        <h3></h3>
+        <p class="desc"></p>
+        <div class="iconos"></div>
+        <div class="compra">
+          <div>
+            <div class="precio-lbl">Precio</div>
+            <div class="precio"></div>
+            <div class="desc-pct">-10%</div>
+            <div class="precio-sub"></div>
+          </div>
+          <div class="botones">
+            <button type="button" class="vbtn vit-comprar">Comprar <em>&rarr;</em></button>
+            <button type="button" class="vbtn sec vit-avisame">Avísame cuando vuelva</button>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div class="pack-card" data-prod="packsuave">
-      <div class="pack-badge">OFERTA</div>
-      <div class="pack-photos">
-        <img src="suave.png" alt="Original" /><img src="suave.png" alt="Original" />
+    <div class="vit" id="vitSalsas">
+      <div class="vit-izq">
+        <div class="orbita"><div class="anillo"></div><div class="circulo"></div><div class="centro"></div><div class="giro"></div></div>
+        <div class="selector"></div>
       </div>
-      <div class="pack-body">
-        <h3>Pack Doble Original</h3>
-        <p class="pack-desc">Llévate 2 Hot Honey Original</p>
-        <p class="pack-price"><s>$19.980</s> <b>$17.982</b></p>
-        <div class="pack-free">10% de descuento <span class="save">ahorras $1.998</span></div>
-        <div class="pack-free-sub">+ envío según tu región (desde $4.200)</div>
-        <div class="sold-tag">Agotado</div>
-        <button type="button" class="pack-add" onclick="addPackSuave()">Agregar al carrito</button>
-        <button class="avisame" type="button" onclick="abrirEspera('suave')">Avísame cuando vuelva</button>
-      </div>
-    </div>
-
-    <div class="cards">
-
-      <div class="card" data-prod="suave">
-        <img class="foto" src="suave.png" alt="Hot Honey Original" />
-        <h3>Hot Honey Original</h3>
-        <div class="spice"><img src="fosforo1.png" alt="Picor bajo" /></div>
-        <div class="grams">355 g de miel</div>
-        <p class="card-desc">Miel infusionada con habanero, cacho de cabra, ajo y vinagre de manzana. Perfecta para los que están descubriendo el picante y quieren probar cosas nuevas.</p>
-        <div class="price"><s>$11.990</s> $9.990</div>
-        <div class="price-tag">Precio de lanzamiento</div>
-        <div class="sold-tag">Agotado</div>
-        <div class="stepper">
-          <button type="button" class="step-btn" onclick="setCart('suave',-1)">–</button>
-          <span class="step-n" data-qty>0</span>
-          <button type="button" class="step-btn" onclick="setCart('suave',1)">+</button>
+      <div class="vit-der">
+        <div class="kicker"></div>
+        <h3></h3>
+        <p class="desc"></p>
+        <div class="iconos"></div>
+        <div class="compra">
+          <div>
+            <div class="precio-lbl">Precio</div>
+            <div class="precio"></div>
+            <div class="precio-sub"></div>
+          </div>
+          <div class="botones">
+            <button type="button" class="vbtn vit-comprar">Comprar <em>&rarr;</em></button>
+            <button type="button" class="vbtn sec vit-avisame">Avísame cuando vuelva</button>
+          </div>
         </div>
-        <button class="avisame" type="button" onclick="abrirEspera('suave')">Avísame cuando vuelva</button>
       </div>
-
-      <div class="card" data-prod="extrahot">
-        <img class="foto" src="extrahot.png" alt="Hot Honey Extra Hot" />
-        <h3>Hot Honey Extra Hot</h3>
-        <div class="spice"><img src="fosforo4.png" alt="Picor fuerte" /></div>
-        <div class="grams">355 g de miel</div>
-        <p class="card-desc">Mismos ingredientes que la Original, pero con más fuego. Para los que les gusta el picante, saben lo que quieren y le echan a todo.</p>
-        <div class="price"><s>$11.990</s> $9.990</div>
-        <div class="price-tag">Precio de lanzamiento</div>
-        <div class="sold-tag">Agotado</div>
-        <div class="stepper">
-          <button type="button" class="step-btn" onclick="setCart('extrahot',-1)">–</button>
-          <span class="step-n" data-qty>0</span>
-          <button type="button" class="step-btn" onclick="setCart('extrahot',1)">+</button>
-        </div>
-        <button class="avisame" type="button" onclick="abrirEspera('extrahot')">Avísame cuando vuelva</button>
-      </div>
-
     </div>
 
     <p class="pay">Pago seguro con Mercado Pago</p>
@@ -1398,6 +1426,14 @@
     renderCart();
   }
 
+  // Botón del Pack Doble Extra Hot = 2 Extra Hot
+  function addPackExtra(){
+    cart.extrahot = Math.min((cart.extrahot||0)+2, maxFor('extrahot'));
+    trackOnce('add_to_cart', 'combo-extra');
+    renderCart();
+  }
+  function packExtraAvail(){ const e=STOCK.extrahot; if(!e) return 999; return Math.floor(e.stock/2); }
+
   // --- Carga el stock (vía /api/stock, mismo dominio) y pinta badges ---
   function aplicarStock(data){
     if(!data || !data.ok || !data.stock) return;
@@ -1416,6 +1452,7 @@
     const todoAgotado = (sStk!==null && sStk<=0) && (eStk!==null && eStk<=0);
     const banner = document.getElementById('agotadoBanner');
     if(banner) banner.hidden = !todoAgotado;
+    if(window.vitrinasStock) window.vitrinasStock();
     renderCart();
   }
   (async function(){
@@ -1813,10 +1850,118 @@
     }
 
 
+    // ---- Encuentra tu salsa: vitrinas de packs y salsas ----
+    (function(){
+      var IMG = { o:'suave.png', e:'extrahot.png' };
+      var ICO = {
+        peso:'<svg viewBox="0 0 24 24"><path d="M6 8h12l2 12H4z"/><circle cx="12" cy="5" r="2"/></svg>',
+        natural:'<svg viewBox="0 0 24 24"><path d="M5 19c0-8 6-13 15-14-1 9-6 15-14 15"/><path d="M5 19l7-7"/></svg>',
+        chile:'<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>',
+        dos:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="7" height="13" rx="2"/><rect x="14" y="7" width="7" height="13" rx="2"/><path d="M5 7V4h3v3M16 7V4h3v3"/></svg>',
+        pct:'<svg viewBox="0 0 24 24"><path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>'
+      };
+      function fos(ns){ return ns.map(function(n){ return '<img src="fosforo'+n+'.png" alt="Picor '+(n>1?'fuerte':'bajo')+'" />'; }).join(''); }
+      var PACKS = [
+        { id:'pack', btn:'1 + 1', dot:'mix', fos:[], nombre:'Pack Gozador', imgs:[IMG.o,IMG.e],
+          desc:'Llévate las dos salsas: 1 Original y 1 Extra Hot. Para probar los dos niveles y decidir cuál es la tuya.',
+          chips:['1 Original','1 Extra Hot','10% de descuento','2 botellas','Para compartir','100% natural'],
+          iconos:[[ICO.dos,'2 botellas'],[ICO.pct,'10% dcto.'],[ICO.natural,'100% natural'],[ICO.chile,'Hecho en Chile']],
+          precio:'$17.982', antes:'$19.980', sub:'', add:function(){ addPack(); }, disp:function(){ return packAvail(); }, espera:'' },
+        { id:'packsuave', btn:'2 Originales', dot:'', fos:[1], nombre:'Pack Doble Original', imgs:[IMG.o,IMG.o],
+          desc:'Llévate 2 Hot Honey Original. Para los que ya encontraron su salsa y no quieren quedarse sin.',
+          chips:['2 Originales','10% de descuento','2 botellas','Habanero','Para compartir','100% natural'],
+          iconos:[[ICO.dos,'2 botellas'],[ICO.pct,'10% dcto.'],[ICO.natural,'100% natural'],[ICO.chile,'Hecho en Chile']],
+          precio:'$17.982', antes:'$19.980', sub:'', add:function(){ addPackSuave(); }, disp:function(){ return packSuaveAvail(); }, espera:'suave' },
+        { id:'packextra', btn:'2 Extra Hot', dot:'extra', fos:[4], nombre:'Pack Doble Extra Hot', imgs:[IMG.e,IMG.e],
+          desc:'Llévate 2 Hot Honey Extra Hot. Para los que le echan a todo y necesitan reserva.',
+          chips:['2 Extra Hot','10% de descuento','2 botellas','Más habanero','Para compartir','100% natural'],
+          iconos:[[ICO.dos,'2 botellas'],[ICO.pct,'10% dcto.'],[ICO.natural,'100% natural'],[ICO.chile,'Hecho en Chile']],
+          precio:'$17.982', antes:'$19.980', sub:'', add:function(){ addPackExtra(); }, disp:function(){ return packExtraAvail(); }, espera:'extrahot' }
+      ];
+      var SALSAS = [
+        { id:'suave', btn:'Original', dot:'', fos:[1], nombre:'Hot Honey Original', imgs:[IMG.o],
+          desc:'Miel infusionada con habanero, cacho de cabra, ajo y vinagre de manzana. Perfecta para los que están descubriendo el picante y quieren probar cosas nuevas.',
+          chips:['Habanero','Cacho de cabra','Ajo','Vinagre de manzana','Irresistible','100% natural'],
+          iconos:[[ICO.peso,'355 g'],[ICO.natural,'100% natural'],[ICO.chile,'Hecho en Chile']],
+          precio:'$9.990', antes:'$11.990', sub:'Precio de lanzamiento', add:function(){ setCart('suave',1); }, disp:function(){ return STOCK.suave ? STOCK.suave.stock : 999; }, espera:'suave' },
+        { id:'extrahot', btn:'Extra Hot', dot:'extra', fos:[4], nombre:'Hot Honey Extra Hot', imgs:[IMG.e],
+          desc:'Mismos ingredientes que la Original, pero con más fuego. Para los que les gusta el picante, saben lo que quieren y le echan a todo.',
+          chips:['Más habanero','Cacho de cabra','Ajo','Vinagre de manzana','Irresistible','100% natural'],
+          iconos:[[ICO.peso,'355 g'],[ICO.natural,'100% natural'],[ICO.chile,'Hecho en Chile']],
+          precio:'$9.990', antes:'$11.990', sub:'Precio de lanzamiento', add:function(){ setCart('extrahot',1); }, disp:function(){ return STOCK.extrahot ? STOCK.extrahot.stock : 999; }, espera:'extrahot' }
+      ];
+      var vits = [];
+      function vitrina(root, lista){
+        if(!root) return;
+        var sel = root.querySelector('.selector'), actual = 0;
+        lista.forEach(function(p,i){
+          var b = document.createElement('button'); b.type = 'button';
+          b.innerHTML = '<i class="'+p.dot+'"></i>'+p.btn;
+          b.onclick = function(){ mostrar(i); };
+          sel.appendChild(b);
+        });
+        function stock(){ root.classList.toggle('sin-stock', lista[actual].disp() <= 0); }
+        function mostrar(i){
+          actual = i; var p = lista[i];
+          [].forEach.call(sel.children, function(b,j){ b.classList.toggle('on', i===j); });
+          var c = root.querySelector('.centro');
+          c.classList.toggle('doble', p.imgs.length > 1);
+          c.innerHTML = p.imgs.map(function(s){ return '<img src="'+s+'" alt="'+p.nombre+'" />'; }).join('');
+          var giro = root.querySelector('.giro'); giro.innerHTML = '';
+          p.chips.forEach(function(t,k){
+            var d = document.createElement('div'); d.className = 'chip';
+            d.dataset.base = k*2*Math.PI/p.chips.length;
+            d.innerHTML = '<span>'+t+'</span>'; giro.appendChild(d);
+          });
+          var kk = root.querySelector('.kicker'); kk.innerHTML = fos(p.fos); kk.style.display = p.fos.length ? '' : 'none';
+          root.querySelector('h3').textContent = p.nombre;
+          root.querySelector('.desc').textContent = p.desc;
+          root.querySelector('.iconos').innerHTML = p.iconos.map(function(x){ return '<div class="ico"><b>'+x[0]+'</b>'+x[1]+'</div>'; }).join('');
+          root.querySelector('.precio').innerHTML = p.precio+' <s>'+p.antes+'</s>';
+          root.querySelector('.precio-sub').textContent = p.sub;
+          stock(); girar(performance.now());
+        }
+        // Mientras no exista la tienda, "Comprar" agrega al carrito real
+        var bc = root.querySelector('.vit-comprar');
+        bc.onclick = function(){
+          lista[actual].add();
+          var t = bc.firstChild; t.nodeValue = 'Agregado ';
+          clearTimeout(bc._t); bc._t = setTimeout(function(){ t.nodeValue = 'Comprar '; }, 1400);
+        };
+        root.querySelector('.vit-avisame').onclick = function(){ abrirEspera(lista[actual].espera); };
+        mostrar(0);
+        vits.push({ root:root, lista:lista, mostrar:mostrar, stock:stock });
+      }
+      // Etiquetas girando alrededor, siempre derechas
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function girar(t){
+        var ang = reduce ? 0 : (t||0) / 38000 * 2*Math.PI;
+        document.querySelectorAll('.orbita .chip').forEach(function(c){
+          var a = parseFloat(c.dataset.base) + ang;
+          c.style.left = (50 + 50*Math.sin(a)) + '%';
+          c.style.top  = (50 - 50*Math.cos(a)) + '%';
+        });
+      }
+      vitrina(document.getElementById('vitPacks'), PACKS);
+      vitrina(document.getElementById('vitSalsas'), SALSAS);
+      if(!reduce) (function loop(t){ girar(t); requestAnimationFrame(loop); })(0);
+      window.vitrinasStock = function(){ vits.forEach(function(v){ v.stock(); }); };
+      // Desde la vitrina de fotos de arriba: elegir el producto y bajar a él
+      window.vitrinaIr = function(id){
+        for(var k=0;k<vits.length;k++){
+          for(var i=0;i<vits[k].lista.length;i++){
+            if(vits[k].lista[i].id === id){ vits[k].mostrar(i); vits[k].root.scrollIntoView({behavior:'smooth', block:'center'}); return true; }
+          }
+        }
+        return false;
+      };
+    })();
+
     // ---- Vitrina: en computador la descripción sale al pasar el mouse y el clic lleva al producto;
     //      en celular el primer toque muestra la descripción y "Ver producto" lleva al producto ----
     var sinHover = window.matchMedia && window.matchMedia('(hover: none)').matches;
     function irAProducto(a){
+      if(window.vitrinaIr && window.vitrinaIr(a.getAttribute('data-ir'))) return;
       var t = document.querySelector('[data-prod="'+a.getAttribute('data-ir')+'"]');
       if(!t) return;
       t.scrollIntoView({behavior:'smooth', block:'center'});
