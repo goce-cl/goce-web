@@ -854,6 +854,7 @@
     border-radius:999px;padding:8px 8px 8px 24px;background:var(--crema);color:var(--cafe);border:2px solid var(--crema)}
   .vbtn em{font-style:normal;width:40px;height:40px;border-radius:50%;background:var(--cafe);color:var(--crema);display:flex;align-items:center;justify-content:center;font-size:20px}
   .vbtn.sec{background:transparent;color:var(--crema);justify-content:center;padding:14px 24px;border-color:rgba(255,243,227,.6)}
+  a.vbtn{text-decoration:none}
   .vit .vit-avisame{display:none}
   .vit.sin-stock .vit-comprar{display:none}
   .vit.sin-stock .vit-avisame{display:flex}
@@ -1093,8 +1094,9 @@
             <div class="precio-sub"></div>
           </div>
           <div class="botones">
-            <button type="button" class="vbtn vit-comprar">Comprar <em>&rarr;</em></button>
+            <button type="button" class="vbtn vit-comprar">Agregar al carrito <em>+</em></button>
             <button type="button" class="vbtn sec vit-avisame">Avísame cuando vuelva</button>
+            <a class="vbtn sec vit-tienda" href="/tienda">Ver en la tienda</a>
           </div>
         </div>
       </div>
@@ -1117,8 +1119,9 @@
             <div class="precio-sub"></div>
           </div>
           <div class="botones">
-            <button type="button" class="vbtn vit-comprar">Comprar <em>&rarr;</em></button>
+            <button type="button" class="vbtn vit-comprar">Agregar al carrito <em>+</em></button>
             <button type="button" class="vbtn sec vit-avisame">Avísame cuando vuelva</button>
+            <a class="vbtn sec vit-tienda" href="/tienda">Ver en la tienda</a>
           </div>
         </div>
       </div>
@@ -1921,12 +1924,12 @@
           root.querySelector('.precio-sub').textContent = p.sub;
           stock(); girar(performance.now());
         }
-        // Mientras no exista la tienda, "Comprar" agrega al carrito real
+        // "Agregar al carrito" agrega al carrito real
         var bc = root.querySelector('.vit-comprar');
         bc.onclick = function(){
           lista[actual].add();
           var t = bc.firstChild; t.nodeValue = 'Agregado ';
-          clearTimeout(bc._t); bc._t = setTimeout(function(){ t.nodeValue = 'Comprar '; }, 1400);
+          clearTimeout(bc._t); bc._t = setTimeout(function(){ t.nodeValue = 'Agregar al carrito '; }, 1400);
         };
         root.querySelector('.vit-avisame').onclick = function(){ abrirEspera(lista[actual].espera); };
         mostrar(0);
