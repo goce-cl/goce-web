@@ -814,9 +814,9 @@
   }
   @media (prefers-reduced-motion:reduce){.hs{transition:none;opacity:1;transform:rotate(var(--r))}}
   /* ---- Avión con cartel sobre el cielo de Nuestras salsas ---- */
-  .avion{position:relative;width:min(1100px,96vw);margin:10px auto 40px;aspect-ratio:2172/724;pointer-events:none}
+  .avion{position:relative;width:min(1100px,96vw);margin:0 auto -30px;aspect-ratio:2172/724;pointer-events:none}
   .avion-vuelo{position:absolute;inset:0;transform:translateX(calc(50vw + 60%))}
-  .avion.en-vuelo .avion-vuelo{animation:cruzar 16s linear infinite}
+  .avion.en-vuelo .avion-vuelo{animation:cruzar 9s linear infinite}
   @keyframes cruzar{0%{transform:translateX(calc(50vw + 60%)) translateY(0)}25%{transform:translateX(calc(25vw + 30%)) translateY(-10px)}50%{transform:translateX(0) translateY(0)}75%{transform:translateX(calc(-25vw - 30%)) translateY(-10px)}100%{transform:translateX(calc(-50vw - 60%)) translateY(0)}}
   .avion img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 14px 18px rgba(0,30,70,.25))}
   .avion-texto{position:absolute;left:42%;right:5.5%;top:32%;bottom:32%;display:flex;flex-direction:column;align-items:center;justify-content:center;
