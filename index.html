@@ -47,6 +47,9 @@
 }
 </script>
 <!-- Icono de la pestaña (favicon) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" />
 <link rel="icon" type="image/png" href="favicon.png" />
 <link rel="apple-touch-icon" href="favicon.png" />
 <!-- Google tag (gtag.js) — GA4 -->
@@ -586,6 +589,128 @@
     .hero{justify-content:flex-start;padding-top:40px}
     .logo-img{width:min(40vw,220px)}
   }
+
+  /* =====================================================================
+     REDISEÑO 2026 (inspirado en tipografía gigante + paleta corta)
+     Paleta GOCE: crema, café, durazno y miel. Todo lo de abajo pisa lo anterior.
+     ===================================================================== */
+  :root{
+    --crema:#FFF3E3; --cafe:#3A1C0D; --cafe-2:#2A1006; --durazno:#F2AA8A; --durazno-2:#E8926E;
+    --miel:#E8A93B; --miel-2:#D9962A;
+    --display:'Anton','Impact','Arial Narrow',sans-serif;
+    --cond:'Barlow Condensed','Arial Narrow',sans-serif;
+    --body:'Barlow','Helvetica Neue',Arial,sans-serif;
+  }
+  html,body{font-family:var(--body)}
+  html{scroll-behavior:smooth;scroll-padding-top:70px}
+
+  /* ---- Menú fijo con logo al centro ---- */
+  .nav{position:fixed;top:0;left:0;right:0;z-index:8;height:64px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 clamp(14px,3vw,34px);transition:background .3s ease,box-shadow .3s ease}
+  body.modo-prueba .nav{top:26px}
+  .nav.scrolled{background:var(--crema);box-shadow:0 1px 0 rgba(58,28,13,.12)}
+  .nav-side{display:flex;gap:clamp(14px,2.6vw,38px)}
+  .nav a.nl{font-family:var(--cond);font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+    font-size:clamp(13px,1.5vw,18px);color:var(--crema);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent;transition:color .3s,border-color .2s}
+  .nav a.nl:hover{border-color:currentColor}
+  .nav.scrolled a.nl{color:var(--cafe)}
+  .nav-logo{position:absolute;left:50%;top:0;transform:translateX(-50%);background:var(--cafe);
+    padding:14px 18px 16px;display:flex;flex-direction:column;align-items:center;gap:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .nav-logo::after{content:"";position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);
+    border-left:10px solid transparent;border-right:10px solid transparent;border-top:10px solid var(--cafe)}
+  .nav-logo .lines{width:34px;height:7px;border-top:2px solid var(--durazno);border-bottom:2px solid var(--durazno)}
+  .nav-logo img{width:clamp(72px,8vw,104px);height:auto;display:block}
+
+  /* ---- Portada ---- */
+  .hero{justify-content:center;padding:110px 18px clamp(40px,8vh,80px);gap:22px}
+  .hero .logo-img{display:none}
+  .hero-title{position:relative;font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--crema);
+    line-height:.9;font-size:clamp(64px,15vw,210px);letter-spacing:.005em;text-shadow:0 6px 40px rgba(0,0,0,.35)}
+  .hero-title .row{display:block}
+  .hero-side{position:absolute;top:12%;font-family:var(--cond);font-weight:800;text-transform:uppercase;
+    font-size:clamp(12px,1.5vw,20px);line-height:1.05;letter-spacing:.04em;color:var(--crema);text-shadow:none}
+  .hero-side.l{left:clamp(-90px,-7vw,-20px);text-align:right}
+  .hero-side.r{right:clamp(-90px,-7vw,-20px);text-align:left}
+  .hero .tagline{font-family:var(--cond);font-weight:600;font-size:clamp(17px,2.4vw,24px);text-transform:uppercase;letter-spacing:.06em;opacity:1}
+
+  /* ---- Botones tipo cinta ---- */
+  .cta{background:var(--durazno)!important;color:var(--cafe)!important;border:0!important;border-radius:0!important;
+    box-shadow:0 10px 26px rgba(0,0,0,.28)!important;font-family:var(--cond)!important;font-weight:800!important;text-transform:uppercase;
+    letter-spacing:.05em;font-size:clamp(19px,2.2vw,24px)!important;padding:17px 54px!important;
+    clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%)}
+  .cta:hover{background:var(--durazno-2)!important;padding:17px 54px!important;transform:none}
+  .cta .glass-distort,.cta .glass-tint,.cta .glass-edge{display:none}
+  .hero-news{border-radius:0!important;font-family:var(--cond);text-transform:uppercase;letter-spacing:.05em;font-size:15.5px;
+    padding:12px 30px!important;box-shadow:none!important;clip-path:polygon(0 0,100% 0,95% 50%,100% 100%,0 100%,5% 50%);border:0!important}
+  .hero-news.suave{background:var(--crema)!important;color:var(--cafe)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .hero-news.suave:hover{background:#fff!important}
+
+  /* ---- Títulos gigantes reutilizables ---- */
+  .mega{font-family:var(--display);font-weight:400;text-transform:uppercase;line-height:.92;letter-spacing:.005em}
+  .reveal .w{display:inline-block;overflow:hidden;vertical-align:top;padding:.16em 0 .04em;margin:-.16em 0 -.04em}
+  .reveal .w>span{display:inline-block;transform:translateY(105%);transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+  .reveal.in .w>span{transform:none}
+  @media (prefers-reduced-motion:reduce){ .reveal .w>span{transform:none;transition:none} }
+
+  /* ---- Productos: fondo miel, palabra gigante detrás ---- */
+  .productos{background:var(--miel);color:var(--cafe);padding:84px 18px 110px;overflow:hidden}
+  .productos .mega-bg{position:absolute;left:50%;top:150px;transform:translateX(-50%);white-space:nowrap;pointer-events:none;
+    font-family:var(--display);text-transform:uppercase;color:var(--miel-2);font-size:clamp(120px,24vw,360px);line-height:.85;z-index:0;opacity:.85}
+  .productos>*{position:relative;z-index:1}
+  .productos .mega-bg{position:absolute;z-index:0}
+  .productos h2{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--cafe);
+    font-size:clamp(52px,10vw,130px);line-height:.92;margin-bottom:14px}
+  .productos .lead{color:var(--cafe);font-family:var(--cond);font-weight:600;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(16px,2vw,21px)}
+  .promo-linea{background:var(--cafe);border:0;color:var(--crema);border-radius:0;
+    clip-path:polygon(0 0,100% 0,98% 50%,100% 100%,0 100%,2% 50%);padding:10px 30px}
+  .stock-cargando{color:var(--cafe)}
+  .productos .pay{color:var(--cafe);font-weight:600}
+  .card,.pack-card{background:var(--cafe)!important;border:0!important;border-radius:22px;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+    box-shadow:0 18px 40px rgba(58,28,13,.28)!important;color:var(--crema)}
+  .card h3,.pack-body h3{font-family:var(--display);font-weight:400;text-transform:uppercase;letter-spacing:.01em;font-size:30px;line-height:1}
+  .card .price,.pack-price b{font-family:var(--display);font-weight:400}
+  .agotado-banner{background:var(--cafe)!important;border:0!important}
+
+  /* ---- Historia: crema + titular gigante ---- */
+  .historia{background:var(--crema);color:var(--cafe);padding:100px 22px 110px}
+  .historia h2{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--cafe);
+    font-size:clamp(40px,7.4vw,98px);line-height:.95;max-width:1100px;margin-bottom:48px}
+  .historia-body p{color:var(--cafe);opacity:.9;font-weight:400}
+  .historia-cierre{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--cafe);
+    font-size:clamp(54px,12vw,170px);line-height:.9;margin-top:60px}
+  .historia-cierre b{color:var(--durazno-2);font-weight:400}
+
+  /* ---- Contacto ---- */
+  .contacto{background:var(--cafe);border-top:0;padding:90px 22px 100px}
+  .contacto h2{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(56px,11vw,150px);line-height:.92;color:var(--crema)}
+  .contacto-lead{font-family:var(--cond);font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--durazno)}
+
+  /* ---- Pie de página ---- */
+  .footer{background:var(--crema);color:var(--cafe);text-align:center;padding:60px 20px 120px;position:relative;z-index:2}
+  .footer nav{display:flex;justify-content:center;align-items:center;gap:clamp(16px,4vw,52px);flex-wrap:wrap}
+  .footer a{font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(18px,2.4vw,28px);
+    color:var(--cafe);text-decoration:none}
+  .footer a:hover{color:var(--durazno-2)}
+  .footer .f-logo{background:var(--cafe);padding:10px 12px;display:inline-flex}
+  .footer .f-logo img{width:64px;height:auto;display:block}
+  .footer hr{border:0;border-top:1px solid rgba(58,28,13,.25);max-width:760px;margin:34px auto 22px}
+  .footer .f-legal{font-family:var(--cond);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:14px;opacity:.75}
+
+  @media (max-width:640px){
+    .nav{height:56px;padding:0 12px}
+    .nav-side{gap:12px}
+    .nav a.nl{font-size:12.5px}
+    .nav-logo{padding:10px 12px 12px;gap:6px}
+    .nav-logo .lines{width:26px;height:6px}
+    .nav-logo img{width:62px}
+    .hero{padding-top:96px}
+    .hero-side{display:none}
+    .productos .mega-bg{top:120px}
+    .cta,.cta:hover{padding:15px 40px!important}
+    .footer .f-logo{order:-1;flex-basis:100%;justify-content:center;background:none}
+    .footer .f-logo img{background:var(--cafe);padding:10px 12px;width:84px;box-sizing:content-box}
+  }
 </style>
 </head>
 <body>
@@ -597,6 +722,19 @@
     <source src="fondo.mp4" type="video/mp4" />
   </video>
   <div class="overlay"></div>
+
+  <!-- ====== MENÚ FIJO ====== -->
+  <header class="nav" id="nav">
+    <nav class="nav-side">
+      <a class="nl" href="#productos">Productos</a>
+      <a class="nl" href="/recetas">Recetas</a>
+    </nav>
+    <a class="nav-logo" href="#" aria-label="GOCE, ir al inicio"><span class="lines"></span><img src="logo-goce.png" alt="GOCE" /></a>
+    <nav class="nav-side">
+      <a class="nl" href="#historia">Historia</a>
+      <a class="nl" href="#contacto">Contacto</a>
+    </nav>
+  </header>
   <script>
     /* Si el navegador bloquea el autoplay (ej. iPhone en Modo bajo consumo),
        se queda el poster de fondo y reintentamos al primer gesto del usuario. */
@@ -637,7 +775,12 @@
   <!-- ====== HERO ====== -->
   <main class="hero">
     <img class="logo-img" src="logo-goce.png" alt="GOCE" />
-    <p class="tagline">El picante es puro goce, no una prueba de valentía.</p>
+    <h1 class="hero-title reveal">
+      <span class="hero-side l">Hot honey<br>chileno</span>
+      <span class="hero-side r">Miel<br>picante</span>
+      <span class="row">El picante</span> <span class="row">es puro goce</span>
+    </h1>
+    <p class="tagline">no una prueba de valentía</p>
     <button class="cta" onclick="document.getElementById('productos').scrollIntoView({behavior:'smooth'})">
       <span class="glass-distort"></span>
       <span class="glass-tint"></span>
@@ -652,7 +795,8 @@
 
   <!-- ====== SECCIÓN DE VENTA ====== -->
   <section class="productos cargando-stock" id="productos">
-    <h2>Nuestras salsas</h2>
+    <div class="mega-bg" aria-hidden="true">Hot honey</div>
+    <h2 class="reveal">Nuestras salsas</h2>
     <p class="lead">Miel picante infusionada, hecha en Chile. Elige tu nivel de goce</p>
     <p class="promo-linea">🎉 Lleva <b>2 o más</b> y ahorra <b>10%</b> · 🚚 Envío a todo Chile según tu región <span>(desde $4.200)</span></p>
     <p class="stock-cargando">⏳ Verificando disponibilidad…</p>
@@ -740,19 +884,19 @@
 
   <!-- ====== HISTORIA ====== -->
   <section class="historia" id="historia">
-    <h2>De una idea entre amigos a una salsa hecha para probar con todo</h2>
+    <h2 class="reveal">De una idea entre amigos a una salsa hecha para probar con todo</h2>
     <div class="historia-body">
       <p>GOCE nació en Chile de una idea simple: crear algo distinto, rico y entretenido que pudiera transformar cualquier comida.</p>
       <p>Después de decenas de pruebas mezclando miel, habanero y otros ingredientes, llegamos a nuestra propia versión de Hot Honey: una salsa dulce, picante y adictiva, pensada para acompañar mucho más que una pizza.</p>
       <p>Lo que comenzó como un experimento entre Enrique y Gonzalo rápidamente se convirtió en GOCE. Repartimos nuestras primeras botellas, escuchamos opiniones, ajustamos la receta una y otra vez y construimos el producto junto a quienes se atrevieron a probarlo desde el comienzo.</p>
       <p>Hoy seguimos experimentando, creando y buscando nuevas formas de hacer que la comida sea un poco más entretenida.</p>
     </div>
-    <p class="historia-cierre"><b>GOCE.</b> Pruébalo con todo.</p>
+    <p class="historia-cierre reveal"><b>GOCE.</b> Pruébalo con todo.</p>
   </section>
 
   <!-- ====== CONTÁCTANOS ====== -->
   <section class="contacto" id="contacto">
-    <h2>Contáctanos</h2>
+    <h2 class="reveal">Contáctanos</h2>
     <p class="contacto-lead">¿Preguntas, pedidos especiales o ideas para hacer algo juntos? Escríbenos.</p>
     <div class="contacto-links">
       <a class="hero-news destacado" href="https://wa.me/56957459591" target="_blank" rel="noopener">💬 WhatsApp +56 9 5745 9591</a>
@@ -760,6 +904,20 @@
       <a class="hero-news suave" href="https://www.instagram.com/goce_cl/" target="_blank" rel="noopener">📸 @goce_cl</a>
     </div>
   </section>
+
+  <!-- ====== PIE DE PÁGINA ====== -->
+  <footer class="footer">
+    <nav>
+      <a href="#productos">Productos</a>
+      <a href="/recetas">Recetas</a>
+      <a class="f-logo" href="#" aria-label="GOCE, ir al inicio"><img src="logo-goce.png" alt="GOCE" /></a>
+      <a href="#historia">Historia</a>
+      <a href="#contacto">Contacto</a>
+    </nav>
+    <hr />
+    <p class="f-legal">Hecho en Chile · <a href="https://www.instagram.com/goce_cl/" target="_blank" rel="noopener" style="font-size:inherit">@goce_cl</a></p>
+    <p class="f-legal" style="margin-top:8px">© 2026 GOCE SpA</p>
+  </footer>
 
   <!-- ====== MODAL REGISTRO ====== -->
   <div class="modal-backdrop" id="modal">
@@ -1077,6 +1235,7 @@
     b.textContent = 'VERSIÓN DE PRUEBA · no es el sitio real · las compras están desactivadas';
     b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#2a1006;color:#F2AA8A;font:800 12px/1 system-ui,sans-serif;letter-spacing:.06em;text-align:center;padding:7px 10px;pointer-events:none';
     document.body.appendChild(b);
+    document.body.classList.add('modo-prueba');
   });
 
   function track(evento, detalle){
@@ -1368,6 +1527,39 @@
     }
 
     scheduleNext(2500); // primer asomo a los 2.5s
+  })();
+</script>
+
+<script>
+  /* ====== REDISEÑO: menú que se vuelve crema al bajar + títulos que aparecen ====== */
+  (function(){
+    var nav = document.getElementById('nav');
+    function onScroll(){ if(nav) nav.classList.toggle('scrolled', window.scrollY > window.innerHeight*0.6); }
+    window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+    // Parte el texto de cada .reveal en palabras envueltas (para animarlas una por una)
+    document.querySelectorAll('.reveal').forEach(function(el){
+      var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), nodes = [], n;
+      while((n = walker.nextNode())){ if(n.nodeValue.trim() && !n.parentNode.closest('.hero-side')) nodes.push(n); }
+      var k = 0;
+      nodes.forEach(function(t){
+        var frag = document.createDocumentFragment();
+        t.nodeValue.split(/(\s+)/).forEach(function(part){
+          if(!part) return;
+          if(/^\s+$/.test(part)){ frag.appendChild(document.createTextNode(' ')); return; }
+          var w = document.createElement('span'); w.className = 'w';
+          var i = document.createElement('span'); i.textContent = part; i.style.transitionDelay = (k++*70)+'ms';
+          w.appendChild(i); frag.appendChild(w);
+        });
+        t.parentNode.replaceChild(frag, t);
+      });
+    });
+    // La portada aparece apenas carga la página (no depende de bajar)
+    setTimeout(function(){ document.querySelectorAll('.hero .reveal').forEach(function(e){ e.classList.add('in'); }); }, 150);
+    if(!('IntersectionObserver' in window)){ document.querySelectorAll('.reveal').forEach(function(e){ e.classList.add('in'); }); return; }
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
+    }, {threshold:0.25});
+    document.querySelectorAll('.reveal').forEach(function(e){ io.observe(e); });
   })();
 </script>
 </body>
