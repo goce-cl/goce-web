@@ -623,10 +623,10 @@
   .nav-logo img{width:clamp(72px,8vw,104px);height:auto;display:block}
 
   /* ---- Portada ---- */
-  .hero{justify-content:center;padding:110px 18px clamp(40px,8vh,80px);gap:22px}
+  .hero{justify-content:center;padding:clamp(170px,26vh,230px) 18px clamp(40px,8vh,80px);gap:22px}
   .hero .logo-img{display:none}
   .hero-title{position:relative;font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--crema);
-    line-height:.9;font-size:clamp(64px,15vw,210px);letter-spacing:.005em;text-shadow:0 6px 40px rgba(0,0,0,.35)}
+    line-height:.9;font-size:clamp(60px,min(15vw,21vh),210px);letter-spacing:.005em;text-shadow:0 6px 40px rgba(0,0,0,.35)}
   .hero-title .row{display:block}
   .hero-side{position:absolute;top:12%;font-family:var(--cond);font-weight:800;text-transform:uppercase;
     font-size:clamp(12px,1.5vw,20px);line-height:1.05;letter-spacing:.04em;color:var(--crema);text-shadow:none}
@@ -697,14 +697,35 @@
   .footer hr{border:0;border-top:1px solid rgba(58,28,13,.25);max-width:760px;margin:34px auto 22px}
   .footer .f-legal{font-family:var(--cond);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:14px;opacity:.75}
 
+
+  /* ---- Apertura: pantalla café con el logo, que se encoge hasta la pestaña del menú ---- */
+  #intro{position:fixed;z-index:9000;top:0;left:0;width:100vw;height:100vh;background:var(--cafe);
+    display:flex;align-items:center;justify-content:center;
+    transition:top .9s cubic-bezier(.75,0,.2,1),left .9s cubic-bezier(.75,0,.2,1),width .9s cubic-bezier(.75,0,.2,1),height .9s cubic-bezier(.75,0,.2,1),opacity .35s ease;
+    animation:introFailsafe 0s 5s forwards}
+  #intro img{width:min(52vw,320px);height:auto;opacity:0;transform:translateY(14px) scale(.94);
+    transition:opacity .55s ease,transform .8s cubic-bezier(.2,.8,.2,1),width .9s cubic-bezier(.75,0,.2,1)}
+  #intro.show img{opacity:1;transform:none}
+  #intro.done{opacity:0;pointer-events:none}
+  @keyframes introFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
+  body.intro-on{overflow:hidden}
+  @media (prefers-reduced-motion:reduce){ #intro{display:none} }
+  /* Pestaña del logo grande arriba del todo; se achica al bajar */
+  .nav-logo,.nav-logo img{transition:padding .5s cubic-bezier(.2,.8,.2,1),width .5s cubic-bezier(.2,.8,.2,1)}
+  .nav.top .nav-logo{padding:26px 34px 30px}
+  .nav.top .nav-logo img{width:clamp(130px,14vw,200px)}
+  @media (max-width:640px){
+    .nav.top .nav-logo{padding:14px 12px 18px}
+    .nav.top .nav-logo img{width:74px}
+  }
   @media (max-width:640px){
     .nav{height:56px;padding:0 12px}
-    .nav-side{gap:12px}
-    .nav a.nl{font-size:12.5px}
+    .nav-side{gap:10px}
+    .nav a.nl{font-size:12px}
     .nav-logo{padding:10px 12px 12px;gap:6px}
     .nav-logo .lines{width:26px;height:6px}
     .nav-logo img{width:62px}
-    .hero{padding-top:96px}
+    .hero{padding-top:150px}
     .hero-side{display:none}
     .productos .mega-bg{top:120px}
     .cta,.cta:hover{padding:15px 40px!important}
@@ -713,7 +734,8 @@
   }
 </style>
 </head>
-<body>
+<body class="intro-on">
+  <div id="intro" aria-hidden="true"><img src="logo-goce.png" alt="" /></div>
 
   <!-- ====== VIDEO DE FONDO ======
        Reemplaza el src por tu propio video (mismo archivo en la carpeta o una URL).
@@ -1534,7 +1556,7 @@
   /* ====== REDISEÑO: menú que se vuelve crema al bajar + títulos que aparecen ====== */
   (function(){
     var nav = document.getElementById('nav');
-    function onScroll(){ if(nav) nav.classList.toggle('scrolled', window.scrollY > window.innerHeight*0.6); }
+    function onScroll(){ if(!nav) return; nav.classList.toggle('scrolled', window.scrollY > window.innerHeight*0.6); nav.classList.toggle('top', window.scrollY < 40); }
     window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
     // Parte el texto de cada .reveal en palabras envueltas (para animarlas una por una)
     document.querySelectorAll('.reveal').forEach(function(el){
@@ -1554,7 +1576,25 @@
       });
     });
     // La portada aparece apenas carga la página (no depende de bajar)
-    setTimeout(function(){ document.querySelectorAll('.hero .reveal').forEach(function(e){ e.classList.add('in'); }); }, 150);
+    function revelarPortada(){ document.querySelectorAll('.hero .reveal').forEach(function(e){ e.classList.add('in'); }); }
+    var intro = document.getElementById('intro');
+    var sinAnim = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!intro || sinAnim){ if(intro) intro.remove(); document.body.classList.remove('intro-on'); setTimeout(revelarPortada, 100); }
+    else {
+      window.scrollTo(0,0); onScroll();
+      setTimeout(function(){ intro.classList.add('show'); }, 120);
+      setTimeout(function(){
+        var logo = document.querySelector('.nav-logo'), img = logo && logo.querySelector('img');
+        if(logo){
+          var r = logo.getBoundingClientRect();
+          intro.style.top = r.top+'px'; intro.style.left = r.left+'px';
+          intro.style.width = r.width+'px'; intro.style.height = r.height+'px';
+          if(img) intro.querySelector('img').style.width = img.getBoundingClientRect().width+'px';
+        }
+      }, 1250);
+      setTimeout(function(){ document.body.classList.remove('intro-on'); revelarPortada(); }, 2050);
+      setTimeout(function(){ intro.classList.add('done'); setTimeout(function(){ intro.remove(); }, 400); }, 2250);
+    }
     if(!('IntersectionObserver' in window)){ document.querySelectorAll('.reveal').forEach(function(e){ e.classList.add('in'); }); return; }
     var io = new IntersectionObserver(function(entries){
       entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
