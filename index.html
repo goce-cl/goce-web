@@ -781,11 +781,15 @@
     .cta,.cta:hover{padding:16px 34px!important;font-size:24px!important}
     .vitrina{padding:70px 18px 80px}
     .v-texto{margin-bottom:44px}
-    .v-collage{height:auto;display:flex;flex-direction:column;align-items:center;gap:22px}
-    .v-foto,.v-foto.centro{position:relative;left:auto!important;right:auto!important;width:min(78vw,320px)}
-    .v-foto.centro{order:-1;transform:none}
-    .v-foto.izq{transform:rotate(-4deg)} .v-foto.der{transform:rotate(4deg)}
-    .v-foto .v-badge{opacity:1;transform:translate(-50%,-50%) scale(.85)}
+    .v-collage{height:calc(56vw * 4 / 3 + 40px)}
+    .v-foto{width:46vw;border-radius:18px}
+    .v-foto.centro{width:56vw;transform:translateX(-50%) translateY(-10px)}
+    .v-foto.izq{left:-5vw;right:auto;transform:rotate(-12deg) translateY(24px)}
+    .v-foto.der{right:-5vw;left:auto;transform:rotate(12deg) translateY(24px)}
+    .v-foto.izq:hover{transform:rotate(-12deg) translateY(24px)}
+    .v-foto.der:hover{transform:rotate(12deg) translateY(24px)}
+    .v-foto.centro:hover{transform:translateX(-50%) translateY(-10px)}
+    .v-badge{width:84px;height:84px;font-size:16px}
     .abeja.a1{width:58px;left:-64px;top:10px}
     .abeja.a2{width:58px;right:-62px;top:0}
     .abeja.a3,.abeja.a5{display:none}
