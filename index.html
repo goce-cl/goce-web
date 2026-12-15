@@ -626,7 +626,7 @@
   .hero{justify-content:center;padding:clamp(170px,26vh,230px) 18px clamp(40px,8vh,80px);gap:22px}
   .hero .logo-img{display:none}
   .hero-title{position:relative;font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--crema);
-    line-height:.9;font-size:clamp(60px,min(15vw,21vh),210px);letter-spacing:.005em;text-shadow:0 6px 40px rgba(0,0,0,.35)}
+    line-height:.9;font-size:clamp(60px,min(15vw,21vh),210px);letter-spacing:.005em;text-shadow:none;filter:drop-shadow(0 4px 22px rgba(0,0,0,.32))}
   .hero-title .row{display:block}
   .hero-side{position:absolute;top:12%;font-family:var(--cond);font-weight:800;text-transform:uppercase;
     font-size:clamp(12px,1.5vw,20px);line-height:1.05;letter-spacing:.04em;color:var(--crema);text-shadow:none}
@@ -728,6 +728,9 @@
   body.intro-on{overflow:hidden}
   @media (prefers-reduced-motion:reduce){ #intro{display:none} }
 
+  /* Video de portada más luminoso: se quita casi todo el velo negro */
+  .overlay{background:linear-gradient(rgba(0,0,0,.16),rgba(0,0,0,.04) 45%,rgba(0,0,0,.14))}
+  .bg-video{filter:saturate(1.12) brightness(1.04)}
   /* ---- Vitrina: texto corto + collage de 3 fotos inclinadas ---- */
   .vitrina{background:linear-gradient(rgba(6,45,100,.30),rgba(6,45,100,.30)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;color:var(--crema);text-align:center;
     padding:90px 22px 110px;overflow:hidden;text-shadow:0 2px 14px rgba(0,30,70,.35)}
