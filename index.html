@@ -766,6 +766,29 @@
   .v-foto:hover .v-info,.v-foto.abierta .v-info{transform:none}
   .resalta{animation:resalta 1.4s ease}
   @keyframes resalta{0%,100%{box-shadow:0 0 0 0 rgba(255,243,227,0)}30%{box-shadow:0 0 0 8px rgba(255,243,227,.95)}}
+  /* ---- Reels de Instagram: carrusel que avanza solo ---- */
+  .reels{background:var(--miel);color:var(--cafe);text-align:center;padding:56px 0 64px;overflow:hidden}
+  .reels-kicker{font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:clamp(16px,1.6vw,20px);margin:0 0 26px}
+  .reels-titulo{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--cafe);font-size:clamp(56px,9vw,130px);line-height:.92;margin:0 0 6px}
+  .reels-carril{overflow:hidden;padding:14px 0 26px}
+  .reels-pista{display:flex;width:max-content;animation:reels-mover 45s linear infinite}
+  .reels-carril:hover .reels-pista{animation-play-state:paused}
+  .reels-grupo{display:flex;gap:clamp(14px,1.6vw,22px);padding-right:clamp(14px,1.6vw,22px)}
+  @keyframes reels-mover{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .reel{position:relative;flex:0 0 auto;width:clamp(150px,15vw,220px);aspect-ratio:9/16;border-radius:18px;overflow:hidden;
+    background:var(--cafe);border:3px solid var(--cafe);box-shadow:0 14px 30px rgba(90,40,0,.28);text-decoration:none;
+    transition:transform .25s ease,box-shadow .25s ease}
+  .reel:nth-child(even){background:var(--cafe-2)}
+  .reel:hover{transform:translateY(-8px) rotate(-1.5deg);box-shadow:0 22px 40px rgba(90,40,0,.36)}
+  .reel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .reel-ph{position:absolute;left:0;right:0;bottom:16px;font-family:var(--cond);font-weight:800;text-transform:uppercase;font-size:13px;letter-spacing:.05em;color:var(--crema);opacity:.8}
+  .reel-play{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,243,227,.92)}
+  .reel-play::after{content:"";position:absolute;left:21px;top:16px;border-style:solid;border-width:11px 0 11px 17px;border-color:transparent transparent transparent var(--cafe)}
+  .reels-cta{display:inline-block;margin-top:8px;background:var(--cafe);color:var(--crema);border:3px solid var(--cafe);border-radius:14px;text-decoration:none;
+    font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(18px,1.9vw,24px);padding:16px 36px;transition:transform .15s ease,background .2s ease}
+  .reels-cta:hover{background:var(--cafe-2);transform:scale(1.04)}
+  @media (max-width:760px){.reels{padding:44px 0 52px}.reel{width:38vw;border-radius:14px}.reels-pista{animation-duration:32s}}
+  @media (prefers-reduced-motion:reduce){.reels-pista{animation:none}.reels-carril{overflow-x:auto}}
   /* ---- Stickers de Enrique, Gonzalo, botellas y pizza en la historia ---- */
   .historia{overflow:hidden}
   .historia h2,.historia-body,.historia-cierre{position:relative;z-index:2}
@@ -1072,6 +1095,16 @@
   </section>
 
   <!-- ====== HISTORIA ====== -->
+  <!-- ====== REELS DE RECETAS (se llenan desde la lista RECETAS_REELS más abajo) ====== -->
+  <section class="reels" id="reels">
+    <h2 class="reels-titulo">Recetas</h2>
+    <p class="reels-kicker">Reels en @goce_cl</p>
+    <div class="reels-carril">
+      <div class="reels-pista"></div>
+    </div>
+    <a class="reels-cta" href="https://www.instagram.com/goce_cl/" target="_blank" rel="noopener">Ver más en Instagram</a>
+  </section>
+
   <section class="historia" id="historia">
     <h2 class="reveal">De una idea entre amigos a una salsa hecha para probar con todo</h2>
     <div class="historia-body">
@@ -1794,6 +1827,36 @@
     });
 
 
+
+    // ---- Reels de recetas ----
+    // Para agregar un reel: guarda la portada (vertical, 1080x1920) en la carpeta "reels"
+    // y suma una línea con su archivo y el link del reel. El orden de la lista es el del carrusel.
+    var RECETAS_REELS = [
+      // { portada: 'reels/pizza-pepperoni.jpg', link: 'https://www.instagram.com/reel/XXXX/', nombre: 'Pizza pepperoni' },
+    ];
+    (function(){
+      var pista = document.querySelector('.reels-pista'); if(!pista) return;
+      var perfil = 'https://www.instagram.com/goce_cl/';
+      var lista = RECETAS_REELS.length ? RECETAS_REELS : [1,2,3,4,5,6,7,8].map(function(n){ return { nombre:'Receta ' + n }; });
+      function tarjeta(r, copia){
+        var a = document.createElement('a');
+        a.className = 'reel'; a.href = r.link || perfil; a.target = '_blank'; a.rel = 'noopener';
+        a.setAttribute('aria-label', 'Ver reel: ' + (r.nombre || 'receta') + ' en Instagram');
+        if(copia){ a.tabIndex = -1; }
+        if(r.portada){ var im = document.createElement('img'); im.src = r.portada; im.alt = ''; im.loading = 'lazy'; a.appendChild(im); }
+        else { var ph = document.createElement('span'); ph.className = 'reel-ph'; ph.textContent = r.nombre; a.appendChild(ph); }
+        var pl = document.createElement('span'); pl.className = 'reel-play'; pl.setAttribute('aria-hidden','true'); a.appendChild(pl);
+        return a;
+      }
+      // Se repite la lista hasta llenar al menos 8 tarjetas, y se duplica para que el carrusel no se corte
+      var base = []; while(base.length < 8){ base = base.concat(lista); }
+      [false, true].forEach(function(copia){
+        var g = document.createElement('div'); g.className = 'reels-grupo';
+        if(copia){ g.setAttribute('aria-hidden','true'); }
+        base.forEach(function(r){ g.appendChild(tarjeta(r, copia)); });
+        pista.appendChild(g);
+      });
+    })();
     // ---- Stickers de la historia: aparecen al llegar a la sección ----
     (function(){
       var hi = document.querySelector('.historia'); if(!hi) return;
