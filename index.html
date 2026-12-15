@@ -699,9 +699,16 @@
   .historia-cierre b{color:var(--miel);font-weight:400}
 
   /* ---- Contacto ---- */
-  .contacto{background:linear-gradient(rgba(6,45,100,.30),rgba(6,45,100,.30)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;text-shadow:0 2px 14px rgba(0,30,70,.35);border-top:0;padding:90px 22px 100px}
+  .contacto{background:var(--cafe);text-shadow:none;border-top:0;padding:90px 22px 100px}
+  .contacto-links{flex-wrap:nowrap!important;gap:clamp(8px,1.6vw,18px)!important}
+  .c-btn{background:var(--crema);color:var(--cafe);border:3px solid var(--crema);border-radius:14px;text-decoration:none;
+    font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.04em;line-height:1;
+    font-size:clamp(15px,1.8vw,22px);padding:16px clamp(16px,2.6vw,38px);white-space:nowrap;
+    transition:background .2s ease,color .2s ease,transform .15s ease}
+  .c-btn:hover{background:var(--miel);border-color:var(--miel);transform:scale(1.04)}
+  .c-btn:active{transform:scale(.97)}
   .contacto h2{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(56px,11vw,150px);line-height:.92;color:var(--crema)}
-  .contacto-lead{font-family:var(--cond);font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--durazno)}
+  .contacto-lead{font-family:var(--cond);font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--crema)}
 
   /* ---- Pie de página ---- */
   .footer{background:linear-gradient(rgba(6,45,100,.45),rgba(6,45,100,.45)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;color:var(--crema);text-shadow:0 2px 14px rgba(0,30,70,.35);text-align:center;padding:60px 20px 120px;position:relative;z-index:2}
@@ -1037,9 +1044,9 @@
     <h2 class="reveal">Contáctanos</h2>
     <p class="contacto-lead">¿Preguntas, pedidos especiales o ideas para hacer algo juntos? Escríbenos.</p>
     <div class="contacto-links">
-      <a class="hero-news destacado" href="https://wa.me/56957459591" target="_blank" rel="noopener">WhatsApp +56 9 5745 9591</a>
-      <a class="hero-news suave" href="mailto:goce.salsas@gmail.com">goce.salsas@gmail.com</a>
-      <a class="hero-news suave" href="https://www.instagram.com/goce_cl/" target="_blank" rel="noopener">@goce_cl</a>
+      <a class="c-btn" href="https://wa.me/56957459591" target="_blank" rel="noopener" aria-label="WhatsApp +56 9 5745 9591">WhatsApp</a>
+      <a class="c-btn" href="mailto:goce.salsas@gmail.com" aria-label="Mail goce.salsas@gmail.com">Mail</a>
+      <a class="c-btn" href="#" onclick="openModal();return false;">Newsletter</a>
     </div>
   </section>
 
