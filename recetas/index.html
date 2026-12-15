@@ -122,7 +122,7 @@
 
   <header class="hero">
     <img class="logo" src="/logo-goce.png" alt="GOCE" />
-    <h1>Recetas para gozar 🍯🔥</h1>
+    <h1>Recetas para gozar</h1>
     <p>Ideas simples y ricas para sacarle todo el jugo a tu Hot Honey. Dale play, cocina y goza.</p>
   </header>
 
@@ -136,7 +136,7 @@
         <div class="m-body" id="mBody"></div>
       </div>
       <div class="modal-footer">
-        <a class="comprar" id="mComprar" href="/#productos">🛒 Comprar la salsa</a>
+        <a class="comprar" id="mComprar" href="/#productos">Comprar la salsa</a>
       </div>
     </div>
   </div>
@@ -151,7 +151,7 @@
     {
       slug: "cabritas-goce",
       titulo: "Cabritas con GOCE Hot Honey",
-      emoji: "🍿",
+      emoji: "",
       video: "/recetas/cabritas.mp4",
       poster: "/recetas/cabritas-poster.jpg",
       salsa: "Ambas",
@@ -176,7 +176,7 @@
     {
       slug: "camembert-pan-ajo",
       titulo: "Camembert al horno con pan de ajo y GOCE Hot Honey",
-      emoji: "🧀",
+      emoji: "",
       video: "/recetas/camembert.mp4",
       poster: "/recetas/camembert-poster.jpg",
       salsa: "Ambas",
@@ -203,7 +203,7 @@
     {
       slug: "pan-palta-huevo",
       titulo: "Pan, palta, huevo y GOCE Hot Honey",
-      emoji: "🥑",
+      emoji: "",
       video: "/recetas/palta-huevo.mp4",
       poster: "/recetas/palta-huevo-poster.jpg",
       salsa: "Ambas",
@@ -229,7 +229,7 @@
     {
       slug: "malaya-goce",
       titulo: "Malaya a la GOCE",
-      emoji: "🥩",
+      emoji: "",
       video: "/recetas/malaya.mp4",
       poster: "/recetas/malaya-poster.jpg",
       salsa: "Ambas",
@@ -254,7 +254,7 @@
     {
       slug: "tacos-salame",
       titulo: "Tacos de salame con GOCE Hot Honey",
-      emoji: "🌮",
+      emoji: "",
       video: "/recetas/tacos.mp4",
       poster: "/recetas/tacos-poster.jpg",
       salsa: "Ambas",
@@ -279,8 +279,8 @@
 
   function salsaLabel(s){ return s === "Ambas" ? "Original o Extra Hot" : s; }
   function comprarTexto(s){
-    if(s === "Ambas") return "🛒 Comprar GOCE Hot Honey";
-    return "🛒 Comprar Hot Honey " + (s === "Extra Hot" ? "Extra Hot" : "Original");
+    if(s === "Ambas") return "Comprar GOCE Hot Honey";
+    return "Comprar Hot Honey " + (s === "Extra Hot" ? "Extra Hot" : "Original");
   }
 
   // Si la tienda está agotada (las DOS salsas en 0), el botón "Comprar" lleva DIRECTO
@@ -301,7 +301,7 @@
   function setComprar(salsa){
     var btn = document.getElementById('mComprar');
     if(!btn) return;
-    // El botón SIEMPRE se ve normal ("🛒 Comprar..."). Solo cambia a dónde lleva:
+    // El botón SIEMPRE se ve normal ("Comprar..."). Solo cambia a dónde lleva:
     // si hay stock de lo que pide la receta → a la tienda; si no → al popup de aviso.
     btn.innerHTML = comprarTexto(salsa);
     if(faltaStock(salsa)){
@@ -320,11 +320,11 @@
     card.className = 'card';
     card.onclick = function(){ abrirReceta(i); };
     const portada = r.video
-      ? '<div class="foto"><video class="foto-video" src="'+r.video+'"'+(r.poster?' poster="'+r.poster+'"':'')+' muted loop playsinline preload="none"></video><span class="play-badge">🔊 Ver receta</span></div>'
+      ? '<div class="foto"><video class="foto-video" src="'+r.video+'"'+(r.poster?' poster="'+r.poster+'"':'')+' muted loop playsinline preload="none"></video><span class="play-badge">Ver receta</span></div>'
       : '<div class="foto">'+r.emoji+'</div>';
     card.innerHTML = portada +
       '<div class="body"><h3>'+r.titulo+'</h3>'+
-      '<div class="chips"><span class="chip salsa">🌶️ '+salsaLabel(r.salsa)+'</span>'+
+      '<div class="chips"><span class="chip salsa">'+salsaLabel(r.salsa)+'</span>'+
       '<span class="chip">⏱️ '+r.tiempo+'</span>'+
       '<span class="chip">'+r.dificultad+'</span></div></div>';
     grid.appendChild(card);
@@ -358,12 +358,12 @@
     const pas = r.pasos.map(function(x){ return '<li>'+x+'</li>'; }).join('');
     document.getElementById('mBody').innerHTML =
       '<h2>'+r.titulo+'</h2>'+
-      '<div class="chips m-chips"><span class="chip salsa">🌶️ '+salsaLabel(r.salsa)+'</span>'+
+      '<div class="chips m-chips"><span class="chip salsa">'+salsaLabel(r.salsa)+'</span>'+
       '<span class="chip">⏱️ '+r.tiempo+'</span><span class="chip">'+r.dificultad+'</span></div>'+
-      '<button class="copiar-link" onclick="copiarLink(\''+r.slug+'\')">🔗 Copiar link de esta receta</button>'+
+      '<button class="copiar-link" onclick="copiarLink(\''+r.slug+'\')">Copiar link de esta receta</button>'+
       '<h4>Ingredientes</h4><ul>'+ing+'</ul>'+
       '<h4>Preparación</h4><ol>'+pas+'</ol>'+
-      (r.tip ? '<div class="tip">🔥 <b>Tip del Gozador:</b> '+r.tip+'</div>' : '');
+      (r.tip ? '<div class="tip"><b>Tip del Gozador:</b> '+r.tip+'</div>' : '');
     currentSalsa = r.salsa;
     setComprar(r.salsa);
     modalBg.classList.add('open');
@@ -380,7 +380,7 @@
   function copiarLink(slug){
     const url = location.origin + location.pathname + '?r=' + slug;
     const btn = event.target;
-    const done = function(){ btn.textContent = '✅ ¡Link copiado!'; setTimeout(function(){ btn.textContent = '🔗 Copiar link de esta receta'; }, 1800); };
+    const done = function(){ btn.textContent = '¡Link copiado!'; setTimeout(function(){ btn.textContent = 'Copiar link de esta receta'; }, 1800); };
     if(navigator.clipboard){ navigator.clipboard.writeText(url).then(done, done); }
     else { const t=document.createElement('textarea'); t.value=url; document.body.appendChild(t); t.select(); try{document.execCommand('copy');}catch(e){} t.remove(); done(); }
   }

@@ -635,11 +635,11 @@
   .hero .tagline{font-family:var(--cond);font-weight:600;font-size:clamp(17px,2.4vw,24px);text-transform:uppercase;letter-spacing:.06em;opacity:1}
 
   /* ---- Botones tipo cinta ---- */
-  .cta{background:var(--durazno)!important;color:var(--cafe)!important;border:0!important;border-radius:0!important;
-    box-shadow:0 10px 26px rgba(0,0,0,.28)!important;font-family:var(--cond)!important;font-weight:800!important;text-transform:uppercase;
-    letter-spacing:.05em;font-size:clamp(19px,2.2vw,24px)!important;padding:17px 54px!important;
-    clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%)}
-  .cta:hover{background:var(--durazno-2)!important;padding:17px 54px!important;transform:none}
+  .cta{background:var(--cafe)!important;color:var(--crema)!important;border:0!important;border-radius:0!important;
+    box-shadow:none!important;font-family:var(--cond)!important;font-weight:800!important;text-transform:uppercase;
+    letter-spacing:.03em;line-height:1;font-size:clamp(24px,2.6vw,32px)!important;padding:22px 64px!important;margin-top:6px;
+    clip-path:polygon(0 0,100% 0,91% 50%,100% 100%,0 100%,9% 50%);transition:background .25s ease,color .25s ease,transform .25s ease}
+  .cta:hover{background:var(--crema)!important;color:var(--cafe)!important;padding:22px 64px!important;transform:scale(1.04)}
   .cta .glass-distort,.cta .glass-tint,.cta .glass-edge{display:none}
   .hero-news{border-radius:0!important;font-family:var(--cond);text-transform:uppercase;letter-spacing:.05em;font-size:15.5px;
     padding:12px 30px!important;box-shadow:none!important;clip-path:polygon(0 0,100% 0,95% 50%,100% 100%,0 100%,5% 50%);border:0!important}
@@ -736,7 +736,7 @@
     .hero{padding-top:150px}
     .hero-side{display:none}
     .productos .mega-bg{top:120px}
-    .cta,.cta:hover{padding:15px 40px!important}
+    .cta,.cta:hover{padding:18px 48px!important;font-size:22px!important}
     .footer .f-logo{order:-1;flex-basis:100%;justify-content:center;background:none}
     .footer .f-logo img{background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;padding:10px 12px;width:64px;box-sizing:content-box}
   }
@@ -816,12 +816,8 @@
       <span class="glass-distort"></span>
       <span class="glass-tint"></span>
       <span class="glass-edge"></span>
-      <span class="glass-label">Comprar 🛒</span>
+      <span class="glass-label">Quiero probar</span>
     </button>
-    <div class="hero-links">
-      <a class="hero-news destacado" href="/recetas">🍯 Ver recetas</a>
-      <a class="hero-news suave" onclick="openModal()">✉️ Newsletter</a>
-    </div>
   </main>
 
   <!-- ====== SECCIÓN DE VENTA ====== -->
@@ -829,17 +825,17 @@
     <div class="mega-bg" aria-hidden="true">Hot honey</div>
     <h2 class="reveal">Nuestras salsas</h2>
     <p class="lead">Miel picante infusionada, hecha en Chile. Elige tu nivel de goce</p>
-    <p class="promo-linea">🎉 Lleva <b>2 o más</b> y ahorra <b>10%</b> · 🚚 Envío a todo Chile según tu región <span>(desde $4.200)</span></p>
+    <p class="promo-linea">Lleva <b>2 o más</b> y ahorra <b>10%</b> · Envío a todo Chile según tu región <span>(desde $4.200)</span></p>
     <p class="stock-cargando">⏳ Verificando disponibilidad…</p>
 
     <div class="agotado-banner" id="agotadoBanner" hidden>
-      <b>🔥 ¡Nos quedamos sin stock!</b>
-      <span>Se agotó por ahora, pero se viene más 🌶️ Anótate y te avisamos apenas vuelva.</span>
-      <button type="button" onclick="abrirEspera('')">🔔 Avísame cuando vuelva</button>
+      <b>¡Nos quedamos sin stock!</b>
+      <span>Se agotó por ahora, pero se viene más. Anótate y te avisamos apenas vuelva.</span>
+      <button type="button" onclick="abrirEspera('')">Avísame cuando vuelva</button>
     </div>
 
     <div class="pack-card" data-prod="pack">
-      <div class="pack-badge">🔥 OFERTA</div>
+      <div class="pack-badge">OFERTA</div>
       <div class="pack-photos">
         <img src="suave.png" alt="Original" /><img src="extrahot.png" alt="Hot Honey Extra Hot" />
       </div>
@@ -847,16 +843,16 @@
         <h3>Pack Gozador</h3>
         <p class="pack-desc">Llévate las 2 salsas: 1 Original + 1 Extra Hot</p>
         <p class="pack-price"><s>$19.980</s> <b>$17.982</b></p>
-        <div class="pack-free">🎉 10% de descuento <span class="save">ahorras $1.998</span></div>
+        <div class="pack-free">10% de descuento <span class="save">ahorras $1.998</span></div>
         <div class="pack-free-sub">+ envío según tu región (desde $4.200)</div>
         <div class="sold-tag">Agotado</div>
-        <button type="button" class="pack-add" onclick="addPack()">Agregar al carrito 🛒</button>
-        <button class="avisame" type="button" onclick="abrirEspera('')">🔔 Avísame cuando vuelva</button>
+        <button type="button" class="pack-add" onclick="addPack()">Agregar al carrito</button>
+        <button class="avisame" type="button" onclick="abrirEspera('')">Avísame cuando vuelva</button>
       </div>
     </div>
 
     <div class="pack-card" data-prod="packsuave">
-      <div class="pack-badge">🔥 OFERTA</div>
+      <div class="pack-badge">OFERTA</div>
       <div class="pack-photos">
         <img src="suave.png" alt="Original" /><img src="suave.png" alt="Original" />
       </div>
@@ -864,11 +860,11 @@
         <h3>Pack Doble Original</h3>
         <p class="pack-desc">Llévate 2 Hot Honey Original</p>
         <p class="pack-price"><s>$19.980</s> <b>$17.982</b></p>
-        <div class="pack-free">🎉 10% de descuento <span class="save">ahorras $1.998</span></div>
+        <div class="pack-free">10% de descuento <span class="save">ahorras $1.998</span></div>
         <div class="pack-free-sub">+ envío según tu región (desde $4.200)</div>
         <div class="sold-tag">Agotado</div>
-        <button type="button" class="pack-add" onclick="addPackSuave()">Agregar al carrito 🛒</button>
-        <button class="avisame" type="button" onclick="abrirEspera('suave')">🔔 Avísame cuando vuelva</button>
+        <button type="button" class="pack-add" onclick="addPackSuave()">Agregar al carrito</button>
+        <button class="avisame" type="button" onclick="abrirEspera('suave')">Avísame cuando vuelva</button>
       </div>
     </div>
 
@@ -881,14 +877,14 @@
         <div class="grams">355 g de miel</div>
         <p class="card-desc">Miel infusionada con habanero, cacho de cabra, ajo y vinagre de manzana. Perfecta para los que están descubriendo el picante y quieren probar cosas nuevas.</p>
         <div class="price"><s>$11.990</s> $9.990</div>
-        <div class="price-tag">🚀 Precio de lanzamiento</div>
+        <div class="price-tag">Precio de lanzamiento</div>
         <div class="sold-tag">Agotado</div>
         <div class="stepper">
           <button type="button" class="step-btn" onclick="setCart('suave',-1)">–</button>
           <span class="step-n" data-qty>0</span>
           <button type="button" class="step-btn" onclick="setCart('suave',1)">+</button>
         </div>
-        <button class="avisame" type="button" onclick="abrirEspera('suave')">🔔 Avísame cuando vuelva</button>
+        <button class="avisame" type="button" onclick="abrirEspera('suave')">Avísame cuando vuelva</button>
       </div>
 
       <div class="card" data-prod="extrahot">
@@ -898,19 +894,19 @@
         <div class="grams">355 g de miel</div>
         <p class="card-desc">Mismos ingredientes que la Original, pero con más fuego. Para los que les gusta el picante, saben lo que quieren y le echan a todo.</p>
         <div class="price"><s>$11.990</s> $9.990</div>
-        <div class="price-tag">🚀 Precio de lanzamiento</div>
+        <div class="price-tag">Precio de lanzamiento</div>
         <div class="sold-tag">Agotado</div>
         <div class="stepper">
           <button type="button" class="step-btn" onclick="setCart('extrahot',-1)">–</button>
           <span class="step-n" data-qty>0</span>
           <button type="button" class="step-btn" onclick="setCart('extrahot',1)">+</button>
         </div>
-        <button class="avisame" type="button" onclick="abrirEspera('extrahot')">🔔 Avísame cuando vuelva</button>
+        <button class="avisame" type="button" onclick="abrirEspera('extrahot')">Avísame cuando vuelva</button>
       </div>
 
     </div>
 
-    <p class="pay">Pago seguro con Mercado Pago 💳</p>
+    <p class="pay">Pago seguro con Mercado Pago</p>
   </section>
 
   <!-- ====== HISTORIA ====== -->
@@ -930,9 +926,9 @@
     <h2 class="reveal">Contáctanos</h2>
     <p class="contacto-lead">¿Preguntas, pedidos especiales o ideas para hacer algo juntos? Escríbenos.</p>
     <div class="contacto-links">
-      <a class="hero-news destacado" href="https://wa.me/56957459591" target="_blank" rel="noopener">💬 WhatsApp +56 9 5745 9591</a>
-      <a class="hero-news suave" href="mailto:goce.salsas@gmail.com">✉️ goce.salsas@gmail.com</a>
-      <a class="hero-news suave" href="https://www.instagram.com/goce_cl/" target="_blank" rel="noopener">📸 @goce_cl</a>
+      <a class="hero-news destacado" href="https://wa.me/56957459591" target="_blank" rel="noopener">WhatsApp +56 9 5745 9591</a>
+      <a class="hero-news suave" href="mailto:goce.salsas@gmail.com">goce.salsas@gmail.com</a>
+      <a class="hero-news suave" href="https://www.instagram.com/goce_cl/" target="_blank" rel="noopener">@goce_cl</a>
     </div>
   </section>
 
@@ -961,8 +957,8 @@
 
       <!-- Formulario -->
       <div id="formView">
-        <h2>Newsletter GOCE 🍯</h2>
-        <p class="sub">Suscríbete y entérate de novedades, sorteos y promos 🌶️</p>
+        <h2>Newsletter GOCE</h2>
+        <p class="sub">Suscríbete y entérate de novedades, sorteos y promos</p>
         <form id="joinForm" onsubmit="return handleSubmit(event)">
           <div class="field">
             <label for="nombre">Nombre completo</label>
@@ -992,8 +988,8 @@
 
       <!-- Lista de espera (cuando está agotado) -->
       <div id="esperaView" style="display:none">
-        <h2>🔔 Lista de espera</h2>
-        <p class="sub">Se nos agotó el stock 😢 Déjanos tu correo y te avisamos apenas vuelva.</p>
+        <h2>Lista de espera</h2>
+        <p class="sub">Se nos agotó el stock. Déjanos tu correo y te avisamos apenas vuelva.</p>
         <form id="esperaForm" onsubmit="return handleEspera(event)">
           <div class="field">
             <label for="e-nombre">Nombre</label>
@@ -1012,7 +1008,7 @@
               <option selected>Cualquiera / no sé aún</option>
             </select>
           </div>
-          <button class="submit" type="submit">🔔 Avísame cuando vuelva</button>
+          <button class="submit" type="submit">Avísame cuando vuelva</button>
         </form>
       </div>
 
@@ -1037,9 +1033,9 @@
       <!-- Éxito -->
       <div id="successView" style="display:none">
         <div class="success">
-          <div class="check">🍯</div>
+          <div class="check"><img src="favicon.png" alt="" style="width:72px;height:auto" /></div>
           <h2 id="successTitle">¡Estás dentro!</h2>
-          <p id="successMsg">Gracias por sumarte. Te avisaremos de todas las novedades, sorteos y promos de GOCE. 🌶️</p>
+          <p id="successMsg">Gracias por sumarte. Te avisaremos de todas las novedades, sorteos y promos de GOCE.</p>
           <button class="submit" style="margin-top:20px" onclick="closeModal()">Cerrar</button>
         </div>
       </div>
@@ -1061,8 +1057,8 @@
 
         <form id="checkoutForm" onsubmit="return pagar(event)">
           <div class="entrega">
-            <label class="opt"><input type="radio" name="envio" value="despacho" checked onchange="setEnvio('despacho')" /><span>🚚 Despacho a domicilio <b id="co-desp-precio">+$5.600</b></span></label>
-            <label class="opt"><input type="radio" name="envio" value="retiro" onchange="setEnvio('retiro')" /><span>🏬 Retiro en tienda <b>Gratis</b></span></label>
+            <label class="opt"><input type="radio" name="envio" value="despacho" checked onchange="setEnvio('despacho')" /><span>Despacho a domicilio <b id="co-desp-precio">+$5.600</b></span></label>
+            <label class="opt"><input type="radio" name="envio" value="retiro" onchange="setEnvio('retiro')" /><span>Retiro en tienda <b>Gratis</b></span></label>
           </div>
 
           <div class="total-box">Total: <b id="co-total">$0</b></div>
@@ -1101,7 +1097,7 @@
 
           <div id="co-retiro-info" class="retiro-info" hidden></div>
 
-          <button class="submit" type="submit">Pagar con Mercado Pago 💳</button>
+          <button class="submit" type="submit">Pagar con Mercado Pago</button>
         </form>
       </div>
     </div>
@@ -1111,11 +1107,11 @@
   <div class="loading" id="loading" hidden>
     <img class="loading-face" src="favicon.png" alt="" />
     <p class="loading-text">Estamos armando tu pedido<span class="ldots"><span>.</span><span>.</span><span>.</span></span></p>
-    <p class="loading-sub">Te llevamos a Mercado Pago 💳</p>
+    <p class="loading-sub">Te llevamos a Mercado Pago</p>
   </div>
 
   <button class="cart-fab" id="cartBar" type="button" onclick="openCheckout()" hidden aria-label="Ver carrito e ir a pagar">
-    <span class="cart-info" id="cartInfo">🛒 0 · $0</span>
+    <span class="cart-info" id="cartInfo">0 · $0</span>
     <span class="cart-go">Ir a pagar</span>
   </button>
 
@@ -1151,8 +1147,8 @@
     "Región de Magallanes y de la Antártica Chilena": 9500
   };
   const ENVIO_MIN = 4200;             // el más barato (RM), para mostrar "desde $4.200"
-  // 📍 Datos de retiro en tienda (se muestran al elegir "Retiro"). EDITA con tu dirección y horario reales.
-  const RETIRO_INFO = "🏬 <b>Retiro en Bicka Café</b><br>📍 Av. Luis Pasteur 6156, Vitacura<br>🕐 Lun a Vie: 7:30 a 19:30 · Sáb y Dom: 9:30 a 19:30<br>Te contactaremos para coordinar el retiro.";
+  // Datos de retiro en tienda (se muestran al elegir "Retiro"). EDITA con tu dirección y horario reales.
+  const RETIRO_INFO = "<b>Retiro en Bicka Café</b><br>Av. Luis Pasteur 6156, Vitacura<br>Lun a Vie: 7:30 a 19:30 · Sáb y Dom: 9:30 a 19:30<br>Te contactaremos para coordinar el retiro.";
   const STOCK   = {};                 // se llena con el backend
   const cart    = { suave:0, extrahot:0 };
   let envioSel  = 'despacho';
@@ -1317,7 +1313,7 @@
     const c = cartCount();
     if(c > 0){
       bar.hidden = false;
-      info.textContent = '🛒 ' + c + ' · ' + clp(productosConDescuento());
+      info.textContent = c + ' · ' + clp(productosConDescuento());
     } else { bar.hidden = true; }
   }
 
@@ -1330,7 +1326,7 @@
     let html = '';
     if((cart.suave||0)>0)    html += line('Hot Honey Original x'+cart.suave, clp(cart.suave*PRECIO));
     if((cart.extrahot||0)>0) html += line('Hot Honey Extra Hot x'+cart.extrahot, clp(cart.extrahot*PRECIO));
-    if(descuento()>0)        html += line('🎉 Descuento 10% (2+)', '−'+clp(descuento()), 'res-desc');
+    if(descuento()>0)        html += line('Descuento 10% (2+)', '−'+clp(descuento()), 'res-desc');
     document.getElementById('co-resumen').innerHTML = html;
     envioSel = 'despacho';
     const rd = document.querySelector('input[name="envio"][value="despacho"]'); if(rd) rd.checked = true;
@@ -1405,7 +1401,7 @@
       const res = await r.json();
       if(res && res.ok && res.initPoint){ window.location.href = res.initPoint; return false; }  // el overlay queda hasta redirigir
       loading.hidden = true;
-      if(res && res.error === 'sold_out'){ alert('😢 ¡Se agotó parte de tu pedido! Recarga la página y revisa el stock.'); }
+      if(res && res.error === 'sold_out'){ alert('¡Se agotó parte de tu pedido! Recarga la página y revisa el stock.'); }
       else { alert('No pudimos iniciar el pago. Inténtalo de nuevo en un momento.'); }
     }catch(err){
       loading.hidden = true;
@@ -1451,8 +1447,8 @@
     try{
       await fetch(SHEET_ENDPOINT, { method:'POST', mode:'no-cors', body: new URLSearchParams(data) });
       document.getElementById('esperaForm').reset();
-      document.getElementById('successTitle').textContent = '¡Estás en la lista! 🔔';
-      document.getElementById('successMsg').textContent = 'Te avisamos apenas vuelva el stock. Prepárate para puro goce 🌶️🔥';
+      document.getElementById('successTitle').textContent = '¡Estás en la lista!';
+      document.getElementById('successMsg').textContent = 'Te avisamos apenas vuelva el stock. Prepárate para puro goce';
       showSuccess();
       try{ gtag('event','lista_espera',{ salsa: salsa }); }catch(ev){}
     }catch(err){
@@ -1491,7 +1487,7 @@
       });
       document.getElementById('joinForm').reset();
       document.getElementById('successTitle').textContent = '¡Estás dentro!';
-      document.getElementById('successMsg').textContent = 'Gracias por sumarte. Te avisaremos de todas las novedades, sorteos y promos de GOCE. 🌶️';
+      document.getElementById('successMsg').textContent = 'Gracias por sumarte. Te avisaremos de todas las novedades, sorteos y promos de GOCE.';
       showSuccess();
     }catch(err){
       alert('Hubo un problema al enviar tu registro. Revisa tu conexión e inténtalo de nuevo.');
@@ -1507,7 +1503,7 @@
     if(!peek) return;
 
     // ---- Reacción divertida al hacer click ----
-    const FRASES = ["¡Únete MIELDA! 🍯"];
+    const FRASES = ["¡Únete MIELDA!"];
     peek.addEventListener('click', ()=>{
       // saltito (reinicia la animación)
       peek.classList.remove('react'); void peek.offsetWidth; peek.classList.add('react');
