@@ -824,7 +824,7 @@
     font:800 clamp(12px,1.3vw,15px) var(--cond);text-transform:uppercase;letter-spacing:.04em;padding:8px 14px;border-radius:999px;box-shadow:0 6px 16px rgba(0,30,70,.25)}
   .orbita .centro{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
   .orbita .circulo{position:absolute;inset:24%;border-radius:50%;background:var(--miel);box-shadow:inset 0 -10px 0 var(--miel-2)}
-  .orbita .centro img{position:relative;height:72%;width:auto;filter:drop-shadow(0 18px 20px rgba(0,30,70,.35))}
+  .orbita .centro img{position:relative;height:80%;width:auto;filter:drop-shadow(0 18px 20px rgba(0,30,70,.35))}
   .orbita .centro.doble img{height:64%}
   .orbita .centro.doble img:first-child{transform:rotate(-8deg) translateX(14%)}
   .orbita .centro.doble img:last-child{transform:rotate(8deg) translateX(-14%)}
@@ -1855,7 +1855,7 @@
 
     // ---- Encuentra tu salsa: vitrinas de packs y salsas ----
     (function(){
-      var IMG = { o:'suave.png', e:'extrahot.png' };
+      var IMG = { o:'botellas/original.png', e:'botellas/extrahot.png', duo:'botellas/duo.png' };
       var ICO = {
         peso:'<svg viewBox="0 0 24 24"><path d="M6 8h12l2 12H4z"/><circle cx="12" cy="5" r="2"/></svg>',
         natural:'<svg viewBox="0 0 24 24"><path d="M5 19c0-8 6-13 15-14-1 9-6 15-14 15"/><path d="M5 19l7-7"/></svg>',
@@ -1865,7 +1865,7 @@
       };
       function fos(ns){ return ns.map(function(n){ return '<img src="fosforo'+n+'.png" alt="Picor '+(n>1?'fuerte':'bajo')+'" />'; }).join(''); }
       var PACKS = [
-        { id:'pack', btn:'1 + 1', dot:'mix', fos:[], nombre:'Pack Gozador', imgs:[IMG.o,IMG.e],
+        { id:'pack', btn:'1 + 1', dot:'mix', fos:[], nombre:'Pack Gozador', imgs:[IMG.duo],
           desc:'Llévate las dos salsas: 1 Original y 1 Extra Hot. Para probar los dos niveles y decidir cuál es la tuya.',
           chips:['1 Original','1 Extra Hot','10% de descuento','2 botellas','Para compartir','100% natural'],
           iconos:[[ICO.dos,'2 botellas'],[ICO.pct,'10% dcto.'],[ICO.natural,'100% natural'],[ICO.chile,'Hecho en Chile']],
