@@ -3,16 +3,19 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Recetas · GOCE</title>
+<title>Recetas | GOCE Hot Honey</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" />
 <link rel="icon" type="image/png" href="/favicon.png" />
 <link rel="apple-touch-icon" href="/favicon.png" />
-<meta name="description" content="Recetas para gozar con tu Hot Honey GOCE — miel picante hecha en Chile." />
+<meta name="description" content="Recetas para gozar con tu Hot Honey GOCE, miel picante hecha en Chile." />
 <link rel="canonical" href="https://goce.cl/recetas" />
 <meta name="robots" content="index, follow, max-image-preview:large" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="GOCE" />
 <meta property="og:title" content="Recetas · GOCE" />
-<meta property="og:description" content="Recetas para gozar con tu Hot Honey GOCE — miel picante hecha en Chile." />
+<meta property="og:description" content="Recetas para gozar con tu Hot Honey GOCE, miel picante hecha en Chile." />
 <meta property="og:url" content="https://goce.cl/recetas" />
 <meta property="og:image" content="https://goce.cl/fondo-poster.jpg" />
 <meta property="og:locale" content="es_CL" />
@@ -25,92 +28,109 @@
   gtag('config', 'G-30T3SZ4RLB');
 </script>
 <style>
-  :root{ --accent:#F2AA8A; --accent-dark:#e8926e; --ink:#3a1e12; --gold:#ffcf9e; }
+  :root{
+    --crema:#FFF3E3; --cafe:#B80404; --cafe-2:#8F0303; --durazno:#F2AA8A; --miel:#E8A93B;
+    --display:'Anton','Impact','Arial Narrow',sans-serif;
+    --cond:'Barlow Condensed','Arial Narrow',sans-serif;
+    --body:'Barlow','Helvetica Neue',Arial,sans-serif;
+    --cielo:linear-gradient(rgba(6,45,100,.18),rgba(6,45,100,.18)),#1F7FCC url(/cielo.jpg) center top/540px auto repeat;
+  }
   *{box-sizing:border-box;margin:0;padding:0}
   html{scroll-behavior:smooth}
-  body{
-    font-family:'Helvetica Neue',Arial,sans-serif;color:#fff;
-    background:linear-gradient(180deg,#3a1c0d 0%,#2a1408 55%,#1c0e07 100%);
-    min-height:100vh;-webkit-tap-highlight-color:transparent;
-  }
-  button,a{ -webkit-tap-highlight-color:transparent;touch-action:manipulation }
+  body{font-family:var(--body);color:var(--cafe);background:var(--miel);min-height:100vh;-webkit-tap-highlight-color:transparent}
+  button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   img{max-width:100%;display:block}
 
-  .top{max-width:1040px;margin:0 auto;padding:18px 20px 0}
-  .back{
-    color:#fff;font-size:14px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:7px;
-    padding:10px 20px;border-radius:999px;
-    background:rgba(255,255,255,.12);border:1.5px solid rgba(242,170,138,.7);
-    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
-    box-shadow:0 6px 18px rgba(0,0,0,.28);
-    transition:background .2s,color .2s,border-color .2s,transform .1s;
-  }
-  .back:hover{background:rgba(242,170,138,.92);color:#3a1e12;border-color:#F2AA8A}
-  .back:active{transform:scale(.97)}
-  .hero{max-width:1040px;margin:0 auto;padding:22px 20px 8px;text-align:center}
-  .hero img.logo{width:min(56vw,200px);margin:0 auto 18px;filter:drop-shadow(0 6px 18px rgba(0,0,0,.4))}
-  .hero h1{font-size:clamp(30px,7vw,50px);letter-spacing:.01em;margin-bottom:8px}
-  .hero p{color:rgba(255,255,255,.82);font-size:clamp(15px,3.6vw,18px);max-width:560px;margin:0 auto;font-weight:300;line-height:1.5}
+  /* ---- Menú (igual que en la página principal) ---- */
+  .nav{position:fixed;top:0;left:0;right:0;z-index:8;height:64px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 clamp(14px,3vw,34px);background:var(--cielo);box-shadow:0 2px 12px rgba(0,30,70,.25)}
+  .nav-side{display:flex;gap:clamp(14px,2.6vw,38px)}
+  .nav a.nl{font-family:var(--cond);font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(13px,1.5vw,18px);
+    color:var(--crema);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent;text-shadow:0 2px 14px rgba(0,30,70,.35)}
+  .nav a.nl:hover,.nav a.nl.on{border-color:currentColor}
+  .nav-logo{position:absolute;left:50%;top:0;transform:translateX(-50%);background:#1F7FCC url(/cielo.jpg) center top/540px auto repeat;
+    padding:14px 18px 16px;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .nav-logo::after{content:"";position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);
+    border-left:10px solid transparent;border-right:10px solid transparent;border-top:10px solid #1F7FCC}
+  .nav-logo .lines{width:34px;height:7px;border-top:2px solid var(--durazno);border-bottom:2px solid var(--durazno)}
+  .nav-logo img{width:clamp(48px,4.4vw,62px);height:auto}
 
-  .grid{
-    max-width:1040px;margin:34px auto 0;padding:0 20px 70px;
-    display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:22px;
-  }
-  .card{
-    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:20px;
-    overflow:hidden;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;
-    display:flex;flex-direction:column;
-  }
-  .card:hover{transform:translateY(-5px);box-shadow:0 18px 44px rgba(0,0,0,.4);border-color:rgba(242,170,138,.5)}
-  .card .foto{
-    position:relative;aspect-ratio:4/3;width:100%;object-fit:cover;
-    display:flex;align-items:center;justify-content:center;font-size:64px;
-    background:radial-gradient(circle at 50% 40%, rgba(242,170,138,.35), rgba(20,10,4,.85) 75%);
-  }
-  .play-badge{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:800;
-    padding:5px 12px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;z-index:2;pointer-events:none}
-  .foto-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#1c0e07}
+  /* ---- Encabezado ---- */
+  .hero{text-align:center;padding:170px 20px 10px}
+  .hero h1{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(56px,10vw,140px);line-height:.9}
+  .hero p{font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(16px,1.8vw,22px);
+    max-width:640px;margin:16px auto 0;line-height:1.25}
+
+  /* ---- Tarjetas ---- */
+  .grid{max-width:1180px;margin:40px auto 0;padding:0 20px 80px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px}
+  .card{background:var(--crema);border:3px solid var(--cafe);border-radius:22px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;
+    transition:transform .2s ease,box-shadow .2s ease}
+  .card:hover{transform:translateY(-5px) rotate(-.6deg);box-shadow:0 18px 40px rgba(120,20,0,.25)}
+  .card .foto{position:relative;aspect-ratio:4/5;width:100%;background:var(--cielo);border-bottom:3px solid var(--cafe)}
+  .play-badge{position:absolute;top:12px;right:12px;background:var(--cafe);color:var(--crema);font:800 13px var(--cond);text-transform:uppercase;
+    letter-spacing:.05em;padding:6px 13px;border-radius:999px;z-index:2;pointer-events:none}
+  .foto-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
   .card .body{padding:16px 18px 20px}
-  .card h3{font-size:19px;margin-bottom:10px;line-height:1.25}
+  .card h3{font-family:var(--cond);font-weight:800;text-transform:uppercase;font-size:24px;line-height:1.05;margin-bottom:12px}
   .chips{display:flex;flex-wrap:wrap;gap:7px}
-  .chip{font-size:12px;font-weight:700;padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:rgba(255,255,255,.9)}
-  .chip.salsa{background:rgba(242,170,138,.18);border-color:rgba(242,170,138,.5);color:var(--gold)}
+  .chip{font:700 13px var(--cond);text-transform:uppercase;letter-spacing:.04em;padding:4px 11px;border-radius:999px;border:2px solid var(--cafe);color:var(--cafe)}
+  .chip.salsa{background:var(--cafe);color:var(--crema)}
 
-  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20;opacity:0;pointer-events:none;transition:opacity .25s}
+  /* ---- Receta abierta ---- */
+  .modal-bg{position:fixed;inset:0;background:rgba(60,10,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20;opacity:0;pointer-events:none;transition:opacity .25s}
   .modal-bg.open{opacity:1;pointer-events:auto}
-  .modal{
-    background:linear-gradient(180deg,#3a1c0d,#241206);border:1px solid rgba(255,255,255,.16);
-    border-radius:22px;max-width:600px;width:100%;max-height:94vh;position:relative;overflow:hidden;
-    box-shadow:0 24px 70px rgba(0,0,0,.6);display:flex;flex-direction:column;
-  }
-  .modal .cerrar{position:absolute;top:12px;right:14px;z-index:5;background:rgba(0,0,0,.5);border:none;color:#fff;font-size:24px;line-height:1;width:38px;height:38px;border-radius:50%;cursor:pointer}
-  .modal .cerrar:hover{background:rgba(0,0,0,.75)}
+  .modal{background:var(--crema);border:3px solid var(--cafe);border-radius:24px;max-width:620px;width:100%;max-height:94vh;position:relative;overflow:hidden;
+    box-shadow:0 24px 70px rgba(0,0,0,.45);display:flex;flex-direction:column}
+  .modal .cerrar{position:absolute;top:12px;right:14px;z-index:5;background:var(--cafe);border:none;color:var(--crema);font-size:24px;line-height:1;width:40px;height:40px;border-radius:50%;cursor:pointer}
   .modal-scroll{overflow-y:auto;flex:1}
-  .m-media{width:100%}
   .m-video-wrap{background:#000;display:flex;justify-content:center;align-items:center;max-height:64vh}
   .m-video{max-height:64vh;max-width:100%;width:auto;display:block}
-  .m-foto{aspect-ratio:16/9;width:100%;display:flex;align-items:center;justify-content:center;font-size:90px;background:radial-gradient(circle at 50% 40%, rgba(242,170,138,.4), rgba(20,10,4,.9) 75%)}
+  .m-foto{aspect-ratio:16/9;width:100%;background:var(--cielo)}
   .m-body{padding:22px 24px 24px}
-  .modal h2{font-size:25px;margin-bottom:12px;line-height:1.25}
+  .modal h2{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(30px,5vw,40px);line-height:.95;margin-bottom:14px}
   .m-chips{margin-bottom:6px}
-  .copiar-link{margin-top:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .2s}
-  .copiar-link:hover{background:rgba(255,255,255,.18)}
-  .modal h4{font-size:15px;color:var(--gold);margin:22px 0 9px;letter-spacing:.03em;text-transform:uppercase}
-  .modal ul,.modal ol{padding-left:20px;line-height:1.7;color:rgba(255,255,255,.92);font-size:15px}
+  .copiar-link{margin-top:14px;background:transparent;border:2px solid var(--cafe);color:var(--cafe);font:800 14px var(--cond);text-transform:uppercase;letter-spacing:.05em;
+    padding:7px 14px;border-radius:999px;cursor:pointer}
+  .copiar-link:hover{background:var(--cafe);color:var(--crema)}
+  .modal h4{font:800 18px var(--cond);text-transform:uppercase;letter-spacing:.08em;margin:24px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--cafe)}
+  .modal ul,.modal ol{padding-left:20px;line-height:1.65;color:#5a1a10;font-size:16px}
   .modal ol li{margin-bottom:8px}
-  .modal .tip{margin-top:20px;background:rgba(242,170,138,.13);border:1px solid rgba(242,170,138,.4);border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.55}
-  .modal .tip b{color:var(--gold)}
-  .modal-footer{padding:14px 20px;border-top:1px solid rgba(255,255,255,.14);background:rgba(20,10,4,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-  .comprar{
-    display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
-    background:var(--accent);color:var(--ink);text-decoration:none;
-    padding:15px;border-radius:14px;font-size:17px;font-weight:800;transition:background .2s,transform .1s;
-  }
-  .comprar:hover{background:var(--accent-dark)}
-  .comprar:active{transform:scale(.99)}
+  .modal .tip{margin-top:22px;background:var(--miel);border:2px solid var(--cafe);border-radius:16px;padding:14px 16px;font-size:15px;line-height:1.55;color:#5a1a10}
+  .modal .tip b{color:var(--cafe);font-family:var(--cond);text-transform:uppercase;letter-spacing:.04em;font-size:16px}
+  .modal-footer{padding:14px 20px;border-top:3px solid var(--cafe);background:var(--crema)}
+  .comprar{display:flex;align-items:center;justify-content:center;width:100%;background:var(--cafe);color:var(--crema);text-decoration:none;
+    padding:15px;border-radius:999px;font:800 20px var(--cond);text-transform:uppercase;letter-spacing:.06em}
+  .comprar:hover{background:var(--cafe-2)}
 
+  /* ---- Pie (igual que en la página principal) ---- */
+  .footer{background:linear-gradient(rgba(6,45,100,.45),rgba(6,45,100,.45)),#1F7FCC url(/cielo.jpg) center top/540px auto repeat;color:var(--crema);
+    text-shadow:0 2px 14px rgba(0,30,70,.35);text-align:center;padding:60px 20px 40px}
+  .footer nav{display:flex;justify-content:center;align-items:center;gap:clamp(16px,4vw,52px);flex-wrap:wrap}
+  .footer a{font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(18px,2.4vw,28px);color:var(--crema);text-decoration:none}
+  .footer a:hover{color:var(--miel)}
+  .footer .f-logo{display:inline-flex}
+  .footer .f-logo img{width:78px;height:auto;filter:drop-shadow(0 6px 14px rgba(0,30,70,.35))}
+  .footer hr{border:0;border-top:1px solid rgba(255,243,227,.45);max-width:760px;margin:34px auto 22px}
+  .footer .f-legal{font-family:var(--cond);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:14px;opacity:.75}
+
+  @media (max-width:860px){
+    .nav{height:56px;padding:0 12px}
+    .nav-side{gap:10px}
+    .nav a.nl{font-size:12px}
+    .nav-logo{padding:10px 12px 12px;gap:6px}
+    .nav-logo .lines{width:26px;height:6px}
+    .nav-logo img{width:44px}
+    .hero{padding-top:130px}
+    .footer .f-logo{order:-1;flex-basis:100%;justify-content:center}
+    .footer .f-logo img{width:76px}
+  }
   @media (max-width:560px){
-    .grid{gap:16px;grid-template-columns:1fr}
+    .grid{gap:16px;grid-template-columns:1fr 1fr;padding:0 12px 60px;margin-top:28px}
+    .card{border-radius:16px;border-width:2px}
+    .card .body{padding:10px 10px 12px}
+    .card h3{font-size:16px;margin-bottom:8px}
+    .chip{font-size:11px;padding:3px 8px;border-width:1.5px}
+    .play-badge{font-size:10px;padding:4px 8px;top:8px;right:8px}
     .m-body{padding:20px 18px 22px}
     .modal{max-height:96vh}
   }
@@ -118,15 +138,37 @@
 </head>
 <body>
 
-  <div class="top"><a class="back" href="/">← Volver a la tienda</a></div>
-
-  <header class="hero">
-    <img class="logo" src="/logo-goce.png" alt="GOCE" />
-    <h1>Recetas para gozar</h1>
-    <p>Ideas simples y ricas para sacarle todo el jugo a tu Hot Honey. Dale play, cocina y goza.</p>
+  <header class="nav">
+    <nav class="nav-side">
+      <a class="nl" href="/productos">Productos</a>
+      <a class="nl on" href="/recetas">Recetas</a>
+    </nav>
+    <a class="nav-logo" href="/" aria-label="GOCE, ir al inicio"><span class="lines"></span><img src="/favicon.png" alt="GOCE" /></a>
+    <nav class="nav-side">
+      <a class="nl" href="/#historia">Historia</a>
+      <a class="nl" href="/#contacto">Contacto</a>
+    </nav>
   </header>
 
+  <section class="hero">
+    <h1>Recetas para gozar</h1>
+    <p>Ideas simples y ricas para sacarle todo el jugo a tu Hot Honey. Dale play, cocina y goza.</p>
+  </section>
+
   <main class="grid" id="grid"></main>
+
+  <footer class="footer">
+    <nav>
+      <a href="/productos">Productos</a>
+      <a href="/recetas">Recetas</a>
+      <a class="f-logo" href="/" aria-label="GOCE, ir al inicio"><img src="/favicon.png" alt="GOCE" /></a>
+      <a href="/#historia">Historia</a>
+      <a href="/#contacto">Contacto</a>
+    </nav>
+    <hr />
+    <p class="f-legal">Hecho en Chile · <a href="https://www.instagram.com/goce_cl/" target="_blank" rel="noopener" style="font-size:inherit">@goce_cl</a></p>
+    <p class="f-legal" style="margin-top:8px">© 2026 GOCE SpA</p>
+  </footer>
 
   <div class="modal-bg" id="modalBg" onclick="if(event.target===this)cerrarReceta()">
     <div class="modal" id="modal">
@@ -136,7 +178,7 @@
         <div class="m-body" id="mBody"></div>
       </div>
       <div class="modal-footer">
-        <a class="comprar" id="mComprar" href="/#productos">Comprar la salsa</a>
+        <a class="comprar" id="mComprar" href="/productos">Comprar la salsa</a>
       </div>
     </div>
   </div>
@@ -308,7 +350,7 @@
       var q = (salsa === 'Extra Hot') ? 'extrahot' : (salsa === 'Original') ? 'suave' : '1';
       btn.setAttribute('href', '/?avisar=' + q);
     } else {
-      btn.setAttribute('href', '/#productos');
+      btn.setAttribute('href', '/productos');
     }
   }
 
@@ -325,7 +367,7 @@
     card.innerHTML = portada +
       '<div class="body"><h3>'+r.titulo+'</h3>'+
       '<div class="chips"><span class="chip salsa">'+salsaLabel(r.salsa)+'</span>'+
-      '<span class="chip">⏱️ '+r.tiempo+'</span>'+
+      '<span class="chip">'+r.tiempo+'</span>'+
       '<span class="chip">'+r.dificultad+'</span></div></div>';
     grid.appendChild(card);
   });
@@ -359,7 +401,7 @@
     document.getElementById('mBody').innerHTML =
       '<h2>'+r.titulo+'</h2>'+
       '<div class="chips m-chips"><span class="chip salsa">'+salsaLabel(r.salsa)+'</span>'+
-      '<span class="chip">⏱️ '+r.tiempo+'</span><span class="chip">'+r.dificultad+'</span></div>'+
+      '<span class="chip">'+r.tiempo+'</span><span class="chip">'+r.dificultad+'</span></div>'+
       '<button class="copiar-link" onclick="copiarLink(\''+r.slug+'\')">Copiar link de esta receta</button>'+
       '<h4>Ingredientes</h4><ul>'+ing+'</ul>'+
       '<h4>Preparación</h4><ol>'+pas+'</ol>'+
