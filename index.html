@@ -738,10 +738,14 @@
   .v-collage{position:relative;display:flex;justify-content:center;align-items:center;gap:0;max-width:900px;margin:0 auto;padding:10px 0 30px}
   .v-foto{position:relative;display:block;width:clamp(250px,30vw,380px);aspect-ratio:3/4;border-radius:26px;overflow:hidden;background:#fff;
     box-shadow:0 18px 40px rgba(0,30,70,.35);transition:transform .45s cubic-bezier(.2,.8,.2,1);text-decoration:none;color:var(--crema)}
-  .v-foto.izq{transform:rotate(-7deg) translateX(18px);z-index:1}
-  .v-foto.der{transform:rotate(7deg) translateX(-18px) translateY(34px);z-index:2}
-  .v-foto.izq:hover,.v-foto.izq.abierta{transform:rotate(-3deg) translateX(10px) scale(1.04);z-index:3}
-  .v-foto.der:hover,.v-foto.der.abierta{transform:rotate(3deg) translateX(-10px) translateY(24px) scale(1.04);z-index:3}
+  .v-collage{max-width:1200px}
+  .v-foto.izq,.v-foto.der{width:clamp(220px,25vw,320px)}
+  .v-foto.centro{width:clamp(250px,29vw,370px);z-index:2;transform:translateY(-26px)}
+  .v-foto.izq{transform:rotate(-12deg) translateY(26px);margin-right:-40px;z-index:1}
+  .v-foto.der{transform:rotate(12deg) translateY(26px);margin-left:-40px;z-index:1}
+  .v-foto.izq:hover,.v-foto.izq.abierta{transform:rotate(-7deg) translateY(10px) scale(1.04);z-index:3}
+  .v-foto.der:hover,.v-foto.der.abierta{transform:rotate(7deg) translateY(10px) scale(1.04);z-index:3}
+  .v-foto.centro:hover,.v-foto.centro.abierta{transform:translateY(-36px) scale(1.03);z-index:3}
   .v-info{position:absolute;left:0;right:0;bottom:0;padding:22px 22px 24px;background:rgba(184,4,4,.94);text-align:left;
     display:flex;flex-direction:column;gap:8px;transform:translateY(101%);transition:transform .4s cubic-bezier(.2,.8,.2,1);text-shadow:none}
   .v-info b{font-family:var(--cond);font-weight:800;text-transform:uppercase;font-size:clamp(20px,2vw,26px);letter-spacing:.02em;line-height:1}
@@ -779,14 +783,18 @@
     .cta,.cta:hover{padding:16px 34px!important;font-size:24px!important}
     .vitrina{padding:70px 18px 80px}
     .v-texto{margin-bottom:44px}
-    .v-foto{width:52vw;border-radius:18px}
-    .v-foto.izq{transform:rotate(-6deg) translateX(10px)}
-    .v-foto.der{transform:rotate(6deg) translateX(-10px) translateY(26px)}
-    .v-foto.izq:hover{transform:rotate(-6deg) translateX(10px)}
-    .v-foto.der:hover{transform:rotate(6deg) translateX(-10px) translateY(26px)}
+    .v-collage{width:100%}
+    .v-foto.izq,.v-foto.der{width:44vw;flex-shrink:0;border-radius:16px}
+    .v-foto.centro{width:52vw;flex-shrink:0;border-radius:16px;transform:translateY(-12px)}
+    .v-foto.izq{margin-right:-8vw;transform:rotate(-10deg) translateY(18px)}
+    .v-foto.der{margin-left:-8vw;transform:rotate(10deg) translateY(18px)}
+    .v-foto.izq:hover{transform:rotate(-10deg) translateY(18px)}
+    .v-foto.der:hover{transform:rotate(10deg) translateY(18px)}
+    .v-foto.centro:hover{transform:translateY(-12px)}
     .v-foto:hover .v-info{transform:translateY(101%)}
-    .v-foto.izq.abierta{transform:rotate(-2deg) translateX(6px) scale(1.05)}
-    .v-foto.der.abierta{transform:rotate(2deg) translateX(-6px) translateY(20px) scale(1.05)}
+    .v-foto.izq.abierta{transform:rotate(-4deg) translateY(10px) scale(1.04)}
+    .v-foto.der.abierta{transform:rotate(4deg) translateY(10px) scale(1.04)}
+    .v-foto.centro.abierta{transform:translateY(-16px) scale(1.03)}
     .v-foto.abierta .v-info{transform:none}
     .v-info{padding:12px 12px 14px;gap:5px}
     .v-info b{font-size:15px}
@@ -899,6 +907,13 @@
           <b>Hot Honey Original</b>
           <span>Picor suave. Perfecta para los que están empezando con el picante y quieren probar cosas nuevas.</span>
           <em class="v-ir">Ver producto</em>
+        </span>
+      </a>
+      <a class="v-foto centro" href="#productos" data-ir="pack" aria-label="Pack Gozador">
+        <span class="v-info">
+          <b>Pack Gozador</b>
+          <span>Una Original y una Extra Hot. El equilibrio perfecto entre lo dulce y lo picante, para tener las dos siempre a mano. El mejor regalo para cualquier gozador.</span>
+          <em class="v-ir">Ver pack</em>
         </span>
       </a>
       <a class="v-foto der" href="#productos" data-ir="extrahot" aria-label="Hot Honey Extra Hot">
