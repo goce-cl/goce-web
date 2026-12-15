@@ -765,6 +765,18 @@
   .v-foto:hover .v-info,.v-foto.abierta .v-info{transform:none}
   .resalta{animation:resalta 1.4s ease}
   @keyframes resalta{0%,100%{box-shadow:0 0 0 0 rgba(255,243,227,0)}30%{box-shadow:0 0 0 8px rgba(255,243,227,.95)}}
+  /* ---- Avión con cartel sobre el cielo de Nuestras salsas ---- */
+  .avion{position:relative;width:min(1100px,96vw);margin:10px auto 40px;aspect-ratio:2172/724;pointer-events:none}
+  .avion-vuelo{position:absolute;inset:0;transform:translateX(110vw);transition:transform 2.6s cubic-bezier(.2,.7,.25,1)}
+  .avion.en-vuelo .avion-vuelo{transform:none;animation:flotar 4s ease-in-out 2.6s infinite}
+  @keyframes flotar{0%,100%{translate:0 0}50%{translate:0 -10px}}
+  .avion img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 14px 18px rgba(0,30,70,.25))}
+  .avion-texto{position:absolute;left:42%;right:5.5%;top:32%;bottom:32%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;color:var(--cafe);text-shadow:none;line-height:1;}
+  .avion-texto span{font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.03em;font-size:clamp(11px,1.9vw,24px)}
+  .avion-texto b{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(22px,4.6vw,60px);margin-top:.12em;
+    background:var(--cafe);color:var(--crema);padding:.06em .3em .02em}
+  @media (prefers-reduced-motion:reduce){.avion-vuelo{transform:none;transition:none}.avion.en-vuelo .avion-vuelo{animation:none}}
   /* ---- Cortina al elegir una sección del menú: la pestaña del logo crece hasta tapar todo y vuelve ---- */
   #cortina{position:fixed;z-index:9000;background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;display:none;justify-content:center;align-items:flex-start;
     box-sizing:border-box;overflow:hidden;pointer-events:none}
@@ -941,6 +953,12 @@
   <!-- ====== SECCIÓN DE VENTA ====== -->
   <section class="productos cargando-stock" id="productos">
     <div class="mega-bg" aria-hidden="true">Hot honey</div>
+    <div class="avion" aria-label="El picante no es el infierno... es el paraíso.">
+      <div class="avion-vuelo">
+        <img src="avion/avion.png" alt="" aria-hidden="true" />
+        <div class="avion-texto"><span>El picante no es el infierno...</span><b>Es el paraíso.</b></div>
+      </div>
+    </div>
     <h2 class="reveal">Nuestras salsas</h2>
     <p class="lead">Miel picante infusionada, hecha en Chile. Elige tu nivel de goce</p>
     <p class="promo-linea">Lleva <b>2 o más</b> y ahorra <b>10%</b> · Envío a todo Chile según tu región <span>(desde $4.200)</span></p>
@@ -1742,6 +1760,14 @@
     document.addEventListener('click', function(ev){
       if(!ev.target.closest('.v-foto')) document.querySelectorAll('.v-foto.abierta').forEach(function(o){ o.classList.remove('abierta'); });
     });
+
+    // ---- Avión: entra volando desde la derecha cuando aparece en pantalla ----
+    (function(){
+      var av = document.querySelector('.avion'); if(!av) return;
+      if(!('IntersectionObserver' in window)){ av.classList.add('en-vuelo'); return; }
+      var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ av.classList.add('en-vuelo'); io.disconnect(); } }); }, {threshold:0.3});
+      io.observe(av);
+    })();
     // ---- Cortina del menú ----
     var cortina = document.getElementById('cortina'), ocupada = false;
     function rectLogo(){ var l = document.querySelector('.nav-logo'); return l ? l.getBoundingClientRect() : null; }
