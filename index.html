@@ -614,11 +614,11 @@
     font-size:clamp(13px,1.5vw,18px);color:var(--crema);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent;transition:color .3s,border-color .2s}
   .nav a.nl:hover{border-color:currentColor}
   .nav.scrolled a.nl{color:var(--cafe)}
-  .nav-logo{position:absolute;left:50%;top:0;transform:translateX(-50%);background:var(--cafe);
+  .nav-logo{position:absolute;left:50%;top:0;transform:translateX(-50%);background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;
     padding:14px 18px 16px;display:flex;flex-direction:column;align-items:center;gap:8px;
     box-shadow:0 8px 24px rgba(0,0,0,.25)}
   .nav-logo::after{content:"";position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);
-    border-left:10px solid transparent;border-right:10px solid transparent;border-top:10px solid var(--cafe)}
+    border-left:10px solid transparent;border-right:10px solid transparent;border-top:10px solid #1F7FCC}
   .nav-logo .lines{width:34px;height:7px;border-top:2px solid var(--durazno);border-bottom:2px solid var(--durazno)}
   .nav-logo img{width:clamp(48px,4.4vw,62px);height:auto;display:block}
 
@@ -666,11 +666,11 @@
     clip-path:polygon(0 0,100% 0,98% 50%,100% 100%,0 100%,2% 50%);padding:10px 30px}
   .stock-cargando{color:var(--cafe)}
   .productos .pay{color:var(--cafe);font-weight:600}
-  .card,.pack-card{background:var(--cafe)!important;border:0!important;border-radius:22px;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  .card,.pack-card{background:linear-gradient(rgba(6,45,100,.42),rgba(6,45,100,.42)),#1F7FCC url(cielo.jpg) center top/540px auto repeat!important;text-shadow:0 1px 8px rgba(0,30,70,.45);border:0!important;border-radius:22px;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
     box-shadow:0 18px 40px rgba(58,28,13,.28)!important;color:var(--crema)}
   .card h3,.pack-body h3{font-family:var(--display);font-weight:400;text-transform:uppercase;letter-spacing:.01em;font-size:30px;line-height:1}
   .card .price,.pack-price b{font-family:var(--display);font-weight:400}
-  .agotado-banner{background:var(--cafe)!important;border:0!important}
+  .agotado-banner{background:linear-gradient(rgba(6,45,100,.42),rgba(6,45,100,.42)),#1F7FCC url(cielo.jpg) center top/540px auto repeat!important;border:0!important}
 
   /* ---- Historia: crema + titular gigante ---- */
   .historia{background:var(--crema);color:var(--cafe);padding:100px 22px 110px}
@@ -682,7 +682,7 @@
   .historia-cierre b{color:var(--durazno-2);font-weight:400}
 
   /* ---- Contacto ---- */
-  .contacto{background:var(--cafe);border-top:0;padding:90px 22px 100px}
+  .contacto{background:linear-gradient(rgba(6,45,100,.30),rgba(6,45,100,.30)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;text-shadow:0 2px 14px rgba(0,30,70,.35);border-top:0;padding:90px 22px 100px}
   .contacto h2{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(56px,11vw,150px);line-height:.92;color:var(--crema)}
   .contacto-lead{font-family:var(--cond);font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--durazno)}
 
@@ -692,14 +692,14 @@
   .footer a{font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(18px,2.4vw,28px);
     color:var(--cafe);text-decoration:none}
   .footer a:hover{color:var(--durazno-2)}
-  .footer .f-logo{background:var(--cafe);padding:10px 12px;display:inline-flex}
+  .footer .f-logo{background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;padding:10px 12px;display:inline-flex}
   .footer .f-logo img{width:58px;height:auto;display:block}
   .footer hr{border:0;border-top:1px solid rgba(58,28,13,.25);max-width:760px;margin:34px auto 22px}
   .footer .f-legal{font-family:var(--cond);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:14px;opacity:.75}
 
 
   /* ---- Apertura: pantalla café con el logo, que se encoge hasta la pestaña del menú ---- */
-  #intro{position:fixed;z-index:9000;top:0;left:0;width:100vw;height:100vh;background:var(--cafe);
+  #intro{position:fixed;z-index:9000;top:0;left:0;width:100vw;height:100vh;background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;
     display:flex;align-items:center;justify-content:center;
     transition:top .9s cubic-bezier(.75,0,.2,1),left .9s cubic-bezier(.75,0,.2,1),width .9s cubic-bezier(.75,0,.2,1),height .9s cubic-bezier(.75,0,.2,1),opacity .35s ease;
     animation:introFailsafe 0s 5s forwards}
@@ -712,7 +712,7 @@
   @media (prefers-reduced-motion:reduce){ #intro{display:none} }
 
   /* ---- Cortina al elegir una sección del menú: la pestaña del logo crece hasta tapar todo y vuelve ---- */
-  #cortina{position:fixed;z-index:9000;background:var(--cafe);display:none;justify-content:center;align-items:flex-start;
+  #cortina{position:fixed;z-index:9000;background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;display:none;justify-content:center;align-items:flex-start;
     box-sizing:border-box;overflow:hidden;pointer-events:none}
   #cortina.on{display:flex;pointer-events:auto}
   #cortina.anim{transition:top .6s cubic-bezier(.75,0,.2,1),left .6s cubic-bezier(.75,0,.2,1),width .6s cubic-bezier(.75,0,.2,1),height .6s cubic-bezier(.75,0,.2,1)}
@@ -738,7 +738,7 @@
     .productos .mega-bg{top:120px}
     .cta,.cta:hover{padding:15px 40px!important}
     .footer .f-logo{order:-1;flex-basis:100%;justify-content:center;background:none}
-    .footer .f-logo img{background:var(--cafe);padding:10px 12px;width:64px;box-sizing:content-box}
+    .footer .f-logo img{background:#1F7FCC url(cielo.jpg) center top/540px auto repeat;padding:10px 12px;width:64px;box-sizing:content-box}
   }
 </style>
 </head>
