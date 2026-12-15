@@ -637,12 +637,12 @@
   /* ---- Botones tipo cinta ---- */
   /* Botón con borde y sombra sólida, rodeado de abejas que lo apuntan */
   .cta-wrap{position:relative;display:inline-block;margin:14px 0 10px}
-  .cta{background:var(--miel)!important;color:var(--cafe)!important;border:4px solid var(--cafe)!important;border-radius:14px!important;
-    box-shadow:9px 9px 0 var(--cafe)!important;font-family:var(--cond)!important;font-weight:800!important;text-transform:uppercase;
+  .cta{background:var(--miel)!important;color:var(--cafe)!important;border:3px solid var(--cafe)!important;border-radius:14px!important;
+    box-shadow:none!important;font-family:var(--cond)!important;font-weight:800!important;text-transform:uppercase;
     letter-spacing:.04em;line-height:1;font-size:clamp(26px,2.8vw,36px)!important;padding:22px 52px!important;clip-path:none!important;
     transition:transform .15s ease,box-shadow .15s ease,background .2s ease;position:relative;z-index:2}
-  .cta:hover{background:#F2BC52!important;padding:22px 52px!important;transform:translate(3px,3px);box-shadow:6px 6px 0 var(--cafe)!important}
-  .cta:active{transform:translate(9px,9px);box-shadow:0 0 0 var(--cafe)!important}
+  .cta:hover{background:#F2BC52!important;padding:22px 52px!important;transform:scale(1.04);box-shadow:none!important}
+  .cta:active{transform:scale(.97);box-shadow:none!important}
   .abeja{position:absolute;z-index:1;height:auto;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.25));
     animation:zumbido 2.4s ease-in-out infinite;transition:translate .35s ease}
   .abeja.a1{width:100px;left:-118px;top:4px;--r:0deg}
