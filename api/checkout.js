@@ -47,7 +47,8 @@ function parseItems(str) {
 function computeTotal(items, envio, region, enviosMap) {
   let sub = 0, units = 0;
   items.forEach(it => { sub += PRECIO * it.qty; units += it.qty; });
-  const desc = (units >= 2) ? Math.round(sub * DESCUENTO_PCT) : 0;
+  // El descuento se redondea hacia abajo a la decena para que el total termine en 0 (2 botellas = $17.990)
+  const desc = (units >= 2) ? Math.floor(sub * DESCUENTO_PCT / 10) * 10 : 0;
   const map = (enviosMap && Object.keys(enviosMap).length) ? enviosMap : ENVIOS;  // ENVIOS = respaldo hardcoded
   const costoEnvio = (envio === "retiro") ? 0 : (typeof map[region] === "number" ? map[region] : ENVIO_FALLBACK);
   return sub - desc + costoEnvio;

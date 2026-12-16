@@ -1712,7 +1712,7 @@
   function loteDe(id){ return LOTE[id] || 1; }
   function maxFor(id){ const info = STOCK[id]; return info ? Math.min(6, info.stock) : 6; }
   // Descuento del 10% cuando el pedido lleva 2 o más unidades (cualquier combinación)
-  function descuento(){ return cartCount() >= 2 ? Math.round(cartCount()*PRECIO*DESCUENTO_PCT) : 0; }
+  function descuento(){ return cartCount() >= 2 ? Math.floor(cartCount()*PRECIO*DESCUENTO_PCT/10)*10 : 0; }  // igual que api/checkout.js: 2 botellas = $17.990
   // Productos ya con el descuento aplicado (sin envío)
   function productosConDescuento(){ return cartCount()*PRECIO - descuento(); }
   // Envío según la región elegida (retiro = gratis; 0 hasta que elija región)
@@ -2180,17 +2180,17 @@
           desc:'Llévate las dos salsas: 1 Original y 1 Extra Hot. Para probar los dos niveles y decidir cuál es la tuya.',
           chips:['1 Original','1 Extra Hot','10% de descuento','2 botellas','Para compartir','100% natural'],
           iconos:[[ICO.dos,'2 botellas'],[ICO.pct,'10% dcto.'],[ICO.natural,'100% natural'],[ICO.chile,'Hecho en Chile']],
-          precio:'$17.982', antes:'$19.980', sub:'', add:function(){ addPack(); }, disp:function(){ return packAvail(); }, espera:'' },
+          precio:'$17.990', antes:'$19.980', sub:'', add:function(){ addPack(); }, disp:function(){ return packAvail(); }, espera:'' },
         { id:'packsuave', btn:'2 Originales', dot:'', fos:[1], nombre:'Pack Doble Original', imgs:[IMG.o,IMG.o],
           desc:'Llévate 2 Hot Honey Original. Para los que ya encontraron su salsa y no quieren quedarse sin.',
           chips:['2 Originales','10% de descuento','2 botellas','Habanero','Para compartir','100% natural'],
           iconos:[[ICO.dos,'2 botellas'],[ICO.pct,'10% dcto.'],[ICO.natural,'100% natural'],[ICO.chile,'Hecho en Chile']],
-          precio:'$17.982', antes:'$19.980', sub:'', add:function(){ addPackSuave(); }, disp:function(){ return packSuaveAvail(); }, espera:'suave' },
+          precio:'$17.990', antes:'$19.980', sub:'', add:function(){ addPackSuave(); }, disp:function(){ return packSuaveAvail(); }, espera:'suave' },
         { id:'packextra', btn:'2 Extra Hot', dot:'extra', fos:[4], nombre:'Pack Doble Extra Hot', imgs:[IMG.e,IMG.e],
           desc:'Llévate 2 Hot Honey Extra Hot. Para los que le echan a todo y necesitan reserva.',
           chips:['2 Extra Hot','10% de descuento','2 botellas','Más habanero','Para compartir','100% natural'],
           iconos:[[ICO.dos,'2 botellas'],[ICO.pct,'10% dcto.'],[ICO.natural,'100% natural'],[ICO.chile,'Hecho en Chile']],
-          precio:'$17.982', antes:'$19.980', sub:'', add:function(){ addPackExtra(); }, disp:function(){ return packExtraAvail(); }, espera:'extrahot' }
+          precio:'$17.990', antes:'$19.980', sub:'', add:function(){ addPackExtra(); }, disp:function(){ return packExtraAvail(); }, espera:'extrahot' }
       ];
       var SALSAS = [
         { id:'suave', btn:'Original', dot:'', fos:[1], nombre:'Hot Honey Original', titulo:'Hot Honey<br>Original', imgs:[IMG.o],
@@ -2271,9 +2271,9 @@
       if(!reduce) (function loop(t){ girar(t); requestAnimationFrame(loop); })(0);
       // ---- Página Productos: grilla con filtros ----
       var PRODS = [
-        { id:'pack', tipo:'pack', picor:['original','extra'], cat:'Pack', nombre:'Pack Gozador', det:'1 Original + 1 Extra Hot', imgs:[IMG.o,IMG.e], fos:[], precio:'$17.982', antes:'$19.980', oferta:true, add:PACKS[0].add, disp:PACKS[0].disp, espera:'' },
-        { id:'packsuave', tipo:'pack', picor:['original'], cat:'Pack', nombre:'Pack Doble Original', det:'2 Originales', imgs:[IMG.o,IMG.o], fos:[1], precio:'$17.982', antes:'$19.980', oferta:true, add:PACKS[1].add, disp:PACKS[1].disp, espera:'suave' },
-        { id:'packextra', tipo:'pack', picor:['extra'], cat:'Pack', nombre:'Pack Doble Extra Hot', det:'2 Extra Hot', imgs:[IMG.e,IMG.e], fos:[4], precio:'$17.982', antes:'$19.980', oferta:true, add:PACKS[2].add, disp:PACKS[2].disp, espera:'extrahot' },
+        { id:'pack', tipo:'pack', picor:['original','extra'], cat:'Pack', nombre:'Pack Gozador', det:'1 Original + 1 Extra Hot', imgs:[IMG.o,IMG.e], fos:[], precio:'$17.990', antes:'$19.980', oferta:true, add:PACKS[0].add, disp:PACKS[0].disp, espera:'' },
+        { id:'packsuave', tipo:'pack', picor:['original'], cat:'Pack', nombre:'Pack Doble Original', det:'2 Originales', imgs:[IMG.o,IMG.o], fos:[1], precio:'$17.990', antes:'$19.980', oferta:true, add:PACKS[1].add, disp:PACKS[1].disp, espera:'suave' },
+        { id:'packextra', tipo:'pack', picor:['extra'], cat:'Pack', nombre:'Pack Doble Extra Hot', det:'2 Extra Hot', imgs:[IMG.e,IMG.e], fos:[4], precio:'$17.990', antes:'$19.980', oferta:true, add:PACKS[2].add, disp:PACKS[2].disp, espera:'extrahot' },
         { id:'suave', tipo:'salsa', picor:['original'], cat:'Salsa', nombre:'Hot Honey Original', det:'355 g', imgs:[IMG.o], fos:[1], precio:'$9.990', antes:'$11.990', add:SALSAS[0].add, disp:SALSAS[0].disp, espera:'suave' },
         { id:'extrahot', tipo:'salsa', picor:['extra'], cat:'Salsa', nombre:'Hot Honey Extra Hot', det:'355 g', imgs:[IMG.e], fos:[4], precio:'$9.990', antes:'$11.990', add:SALSAS[1].add, disp:SALSAS[1].disp, espera:'extrahot' }
       ];
