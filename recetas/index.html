@@ -92,7 +92,7 @@
   .m-body{padding:22px 24px 24px}
   .modal h2{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(30px,5vw,40px);line-height:.95;margin-bottom:14px}
   .m-chips{margin-bottom:6px}
-  .copiar-link{margin-top:14px;background:transparent;border:2px solid var(--cafe);color:var(--cafe);font:800 14px var(--cond);text-transform:uppercase;letter-spacing:.05em;
+  .copiar-link{text-decoration:none;display:inline-block;margin-top:14px;background:transparent;border:2px solid var(--cafe);color:var(--cafe);font:800 14px var(--cond);text-transform:uppercase;letter-spacing:.05em;
     padding:7px 14px;border-radius:999px;cursor:pointer}
   .copiar-link:hover{background:var(--cafe);color:var(--crema)}
   .modal h4{font:800 18px var(--cond);text-transform:uppercase;letter-spacing:.08em;margin:24px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--cafe)}
@@ -147,7 +147,7 @@
       <a class="nl" href="/productos">Productos</a>
       <a class="nl on" href="/recetas">Recetas</a>
     </nav>
-    <a class="nav-logo" href="/" aria-label="GOCE, ir al inicio"><span class="lines"></span><img src="/favicon.png" alt="GOCE" /></a>
+    <a class="nav-logo" href="/" aria-label="GOCE, ir al inicio"><img src="/favicon.png" alt="GOCE" /></a>
     <nav class="nav-side">
       <a class="nl" href="/#historia">Historia</a>
       <a class="nl" href="/#contacto">Contacto</a>
@@ -320,6 +320,54 @@
         "Sirve los taquitos en una tabla y usa el GOCE Hot Honey como dip. ¡A disfrutar!"
       ],
       tip: "Para más goce, antes de servir agrega un chorrito de GOCE Hot Honey directo sobre los rollitos."
+    },
+    {
+      slug: "pollo-frito-hot-honey",
+      titulo: "Pollo frito ultra crujiente con GOCE Hot Honey y ranch casera",
+      emoji: "",
+      video: "",
+      portada: "/reels/06-pollo-frito.jpg?v=2",
+      ig: "https://www.instagram.com/reel/DfFMv6Mub50/",
+      salsa: "Ambas",
+      tiempo: "Marinado de 2 a 12 h",
+      dificultad: "Media",
+      ingredientes: [
+        "<b>Para 1,7 kg de pollo en tiras</b>",
+        "<b>Marinado:</b> 160 ml de jugo de pepinillos, 120 ml de buttermilk (leche con limón), ¾ cucharadita de sal, 1 cucharadita de pimienta negra, 1 cucharadita de paprika, 1 cucharadita de cebolla en polvo, 1 cucharadita de ajo en polvo, ½ cucharadita de ají en hojuelas",
+        "<b>Apanado:</b> harina sin polvos de hornear, 2 huevos batidos, cereal de maíz sin azúcar triturado, sal, pimienta, paprika y ajo en polvo",
+        "<b>Salsa:</b> 4 cucharadas de GOCE Hot Honey Original o Extra Hot y 2 cucharadas de mantequilla",
+        "<b>Ranch casera:</b> mayonesa casera, un chorrito de leche, un chorrito de vinagre de manzana, cebolla en polvo, perejil y eneldo secos, sal y pimienta"
+      ],
+      pasos: [
+        "Mezcla todos los ingredientes del marinado y agrega el pollo en tiras. Deja marinar en el refrigerador de 8 a 12 horas. Si estás apurado, 2 horas también funciona.",
+        "Escurre el pollo y pásalo por harina condimentada, huevo y cereal, presionando para que se adhiera.",
+        "Fríe a 180 °C hasta que esté dorado y cocido por dentro (74 °C en el centro).",
+        "Para la salsa, derrite la mantequilla a fuego bajo, agrega GOCE y revuelve hasta que quede brillante. No hace falta hervirla.",
+        "Baña el pollo recién frito con la salsa.",
+        "Para la ranch, mezcla la mayonesa con la leche, agrega el resto y revuelve. Deja reposar de 20 a 30 minutos en el refrigerador."
+      ],
+      tip: "Dulce, picante, cremoso y crujiente. Prepáralo con la Original o con la Extra Hot, según cuánto fuego quieras."
+    },
+    {
+      slug: "salsa-hot-honey-soya",
+      titulo: "Salsa de GOCE Hot Honey con soya",
+      emoji: "",
+      video: "",
+      portada: "/reels/07-hot-honey-soya.jpg?v=2",
+      ig: "https://www.instagram.com/reel/DexFyJiOEi1/",
+      salsa: "Ambas",
+      tiempo: "2 min",
+      dificultad: "Fácil",
+      ingredientes: [
+        "1 parte de GOCE Hot Honey Original o Extra Hot",
+        "1 parte de soya",
+        "Aceite de sésamo, un toque a gusto"
+      ],
+      pasos: [
+        "Mezcla partes iguales de GOCE Hot Honey y soya.",
+        "Agrega un toque de aceite de sésamo a gusto y revuelve."
+      ],
+      tip: "No puede ser más simple. Pruébala y no vas a poder volver atrás."
     }
   ];
 
@@ -367,7 +415,7 @@
     card.onclick = function(){ abrirReceta(i); };
     const portada = r.video
       ? '<div class="foto"><video class="foto-video" src="'+r.video+'"'+(r.poster?' poster="'+r.poster+'"':'')+' muted loop playsinline preload="none"></video><span class="play-badge">Ver receta &rarr;</span></div>'
-      : '<div class="foto">'+r.emoji+'</div>';
+      : (r.portada ? '<div class="foto"><img class="foto-video" src="'+r.portada+'" alt="'+r.titulo+'" loading="lazy" /><span class="play-badge">Ver receta &rarr;</span></div>' : '<div class="foto">'+r.emoji+'</div>');
     card.innerHTML = portada +
       '<div class="body"><h3>'+r.titulo+'</h3>'+
       '<div class="chips"><span class="chip salsa">'+salsaLabel(r.salsa)+'</span>'+
@@ -399,7 +447,7 @@
     const media = document.getElementById('mMedia');
     media.innerHTML = r.video
       ? '<div class="m-video-wrap"><video class="m-video" controls playsinline preload="metadata"'+(r.poster?' poster="'+r.poster+'"':'')+'><source src="'+r.video+'" type="video/mp4"></video></div>'
-      : '<div class="m-foto">'+r.emoji+'</div>';
+      : (r.portada ? '<div class="m-video-wrap"><img class="m-video" src="'+r.portada+'" alt="'+r.titulo+'" /></div>' : '<div class="m-foto">'+r.emoji+'</div>');
     const ing = r.ingredientes.map(function(x){ return '<li>'+x+'</li>'; }).join('');
     const pas = r.pasos.map(function(x){ return '<li>'+x+'</li>'; }).join('');
     document.getElementById('mBody').innerHTML =
@@ -407,6 +455,7 @@
       '<div class="chips m-chips"><span class="chip salsa">'+salsaLabel(r.salsa)+'</span>'+
       '<span class="chip">'+r.tiempo+'</span><span class="chip">'+r.dificultad+'</span></div>'+
       '<button class="copiar-link" onclick="copiarLink(\''+r.slug+'\')">Copiar link de esta receta</button>'+
+      (r.ig ? ' <a class="copiar-link" href="'+r.ig+'" target="_blank" rel="noopener">Ver el video en Instagram &rarr;</a>' : '')+
       '<h4>Ingredientes</h4><ul>'+ing+'</ul>'+
       '<h4>Preparación</h4><ol>'+pas+'</ol>'+
       (r.tip ? '<div class="tip"><b>Tip del Gozador:</b> '+r.tip+'</div>' : '');

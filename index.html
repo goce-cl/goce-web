@@ -1165,6 +1165,15 @@
     .hero{overflow-x:clip}
     .hero-title::before{width:100%}
   }
+
+  /* ---- 11. Logo del centro: tamaño fijo, sin rayitas, lleva a la portada ---- */
+  .nav.top .nav-logo,.nav .nav-logo{padding:12px 16px 14px!important}
+  .nav.top .nav-logo img,.nav .nav-logo img{width:clamp(48px,4.4vw,62px)!important}
+  @media (max-width:640px){ .nav.top .nav-logo,.nav .nav-logo{padding:9px 11px 11px!important} .nav.top .nav-logo img,.nav .nav-logo img{width:44px!important} }
+
+  /* ---- 13. El mono no aparece en Productos ni en Packs/Salsas; más chico en celular ---- */
+  body.pg-productos .peek,body.pg-productos .peek-msg{display:none!important}
+  @media (max-width:640px){ .peek-img{height:clamp(130px,24vh,190px)!important} }
 </style>
 </head>
 <body class="intro-on">
@@ -1196,7 +1205,7 @@
       <a class="nl" href="/productos">Productos</a>
       <a class="nl" href="/recetas">Recetas</a>
     </nav>
-    <a class="nav-logo" href="#" aria-label="GOCE, ir al inicio"><span class="lines"></span><img src="favicon.png" alt="GOCE" /></a>
+    <a class="nav-logo" href="/" aria-label="GOCE, ir al inicio"><img src="favicon.png" alt="GOCE" /></a>
     <nav class="nav-side">
       <a class="nl" href="#historia">Historia</a>
       <a class="nl" href="#contacto">Contacto</a>
@@ -2110,6 +2119,9 @@
   /* ====== REDISEÑO: menú que se vuelve crema al bajar + títulos que aparecen ====== */
   (function(){
     var nav = document.getElementById('nav');
+    (function(){ var lg = document.querySelector('.nav-logo'); if(lg) lg.addEventListener('click', function(e){
+      if(!window.PG_PRODUCTOS && !window.PG_FICHA && (location.pathname === '/' || /index\.html$/.test(location.pathname))){ e.preventDefault(); window.scrollTo({top:0, behavior:'smooth'}); }
+    }); })();
     function onScroll(){ if(!nav) return; nav.classList.toggle('scrolled', window.scrollY > window.innerHeight*0.6); nav.classList.toggle('top', window.scrollY < 40); }
     window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
     // Parte el texto de cada .reveal en palabras envueltas (para animarlas una por una)
