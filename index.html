@@ -1307,7 +1307,7 @@
   <section class="productos cargando-stock" id="productos">
     <div class="avion" aria-label="El picante no es el infierno... es el paraíso.">
       <div class="avion-vuelo">
-        <img src="avion/avion.png?v=2" alt="" aria-hidden="true" />
+        <img src="avion/avion.png?v=3" alt="" aria-hidden="true" />
         <div class="avion-texto"><span>El picante no es el infierno...</span><b>Es el paraíso.</b></div>
       </div>
     </div>
@@ -2272,7 +2272,7 @@
       // ---- Página Productos: grilla con filtros ----
       var PRODS = [
         { id:'pack', tipo:'pack', picor:['original','extra'], cat:'Pack', nombre:'Pack Gozador', det:'1 Original + 1 Extra Hot', imgs:[IMG.o,IMG.e], fos:[], precio:'$17.982', antes:'$19.980', oferta:true, add:PACKS[0].add, disp:PACKS[0].disp, espera:'' },
-        { id:'packsuave', tipo:'pack', picor:['original'], cat:'Pack', nombre:'Pack Doble Original', det:'2 Original', imgs:[IMG.o,IMG.o], fos:[1], precio:'$17.982', antes:'$19.980', oferta:true, add:PACKS[1].add, disp:PACKS[1].disp, espera:'suave' },
+        { id:'packsuave', tipo:'pack', picor:['original'], cat:'Pack', nombre:'Pack Doble Original', det:'2 Originales', imgs:[IMG.o,IMG.o], fos:[1], precio:'$17.982', antes:'$19.980', oferta:true, add:PACKS[1].add, disp:PACKS[1].disp, espera:'suave' },
         { id:'packextra', tipo:'pack', picor:['extra'], cat:'Pack', nombre:'Pack Doble Extra Hot', det:'2 Extra Hot', imgs:[IMG.e,IMG.e], fos:[4], precio:'$17.982', antes:'$19.980', oferta:true, add:PACKS[2].add, disp:PACKS[2].disp, espera:'extrahot' },
         { id:'suave', tipo:'salsa', picor:['original'], cat:'Salsa', nombre:'Hot Honey Original', det:'355 g', imgs:[IMG.o], fos:[1], precio:'$9.990', antes:'$11.990', add:SALSAS[0].add, disp:SALSAS[0].disp, espera:'suave' },
         { id:'extrahot', tipo:'salsa', picor:['extra'], cat:'Salsa', nombre:'Hot Honey Extra Hot', det:'355 g', imgs:[IMG.e], fos:[4], precio:'$9.990', antes:'$11.990', add:SALSAS[1].add, disp:SALSAS[1].disp, espera:'extrahot' }
@@ -2289,7 +2289,7 @@
           el.innerHTML = '<div class="t-foto'+(p.imgs.length>1?' doble':'')+'">'+'<span class="t-agotado">Agotado</span>'
             + p.imgs.map(function(src){ return '<img src="'+src+'" alt="'+p.nombre+'" loading="lazy" />'; }).join('') + '</div>'
             + '<div class="t-body"><div class="t-cat">'+p.cat+'</div><h3 class="t-nom">'+p.nombre+'</h3>'
-            + (p.fos.length ? '<div class="t-fos">'+fos(p.fos)+'</div>' : '')
+            + (p.fos.length ? '<div class="t-fos">'+fos(p.fos)+'</div>' : '<div class="t-fos" style="visibility:hidden" aria-hidden="true">'+fos([1])+'</div>')
             + '<div class="t-det">'+p.det+'</div>'
             + '<div class="t-pie"><div class="t-precio">'+p.precio+'<s>'+p.antes+'</s>'+(p.oferta?'<span class="pct">-10%</span>':'')+'</div>'
             + '<button type="button" class="t-add">Agregar</button><button type="button" class="t-avisa">Avísame</button></div></div>';
