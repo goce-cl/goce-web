@@ -1175,6 +1175,8 @@
   body.pg-productos .peek,body.pg-productos .peek-msg{display:none!important}
   @media (max-width:640px){ .peek-img{height:clamp(130px,24vh,190px)!important} }
   .nav-logo::after{display:none!important}
+  /* Llegando desde la cortina de otra página: la pantalla ya está tapada y el logo ya está grande, sin parpadeo */
+  .desde-cortina #intro img{opacity:1;transform:none;transition:width .9s cubic-bezier(.75,0,.2,1)}
 </style>
 </head>
 <body class="intro-on">
@@ -1190,6 +1192,7 @@
     })();
   </script>
   <div id="intro" aria-hidden="true"><img src="favicon.png" alt="" /></div>
+  <script>try{if(sessionStorage.getItem("goce_cortina")){sessionStorage.removeItem("goce_cortina");document.documentElement.classList.add("desde-cortina");}}catch(e){}</script>
   <div id="cortina" aria-hidden="true"><img src="favicon.png" alt="" /></div>
 
   <!-- ====== VIDEO DE FONDO ======
@@ -2149,6 +2152,8 @@
     if(!intro || sinAnim){ if(intro) intro.remove(); document.body.classList.remove('intro-on'); setTimeout(revelarPortada, 100); }
     else {
       window.scrollTo(0,0); onScroll();
+      var rapido = document.documentElement.classList.contains('desde-cortina');
+      var T1 = rapido ? 80 : 1250, T2 = rapido ? 900 : 2050, T3 = rapido ? 1000 : 2250;
       setTimeout(function(){ intro.classList.add('show'); }, 120);
       setTimeout(function(){
         var logo = document.querySelector('.nav-logo'), img = logo && logo.querySelector('img');
@@ -2158,9 +2163,9 @@
           intro.style.width = r.width+'px'; intro.style.height = r.height+'px';
           if(img) intro.querySelector('img').style.width = img.getBoundingClientRect().width+'px';
         }
-      }, 1250);
-      setTimeout(function(){ document.body.classList.remove('intro-on'); revelarPortada(); }, 2050);
-      setTimeout(function(){ intro.classList.add('done'); setTimeout(function(){ intro.remove(); }, 400); }, 2250);
+      }, T1);
+      setTimeout(function(){ document.body.classList.remove('intro-on'); revelarPortada(); }, T2);
+      setTimeout(function(){ intro.classList.add('done'); setTimeout(function(){ intro.remove(); }, 400); }, T3);
     }
 
 
@@ -2506,7 +2511,7 @@
             if(history.replaceState) history.replaceState(null, '', href.length > 1 ? href : location.pathname);
             setTimeout(descubrir, 380);
           } else {
-            location.href = href;   // otra página (Recetas): la cortina tapa mientras carga
+            try{ sessionStorage.setItem('goce_cortina','1'); }catch(e){} location.href = href;   // otra página (Recetas): la cortina tapa mientras carga
           }
         });
       });

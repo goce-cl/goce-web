@@ -164,10 +164,13 @@
   #cortina.on{display:flex;pointer-events:auto}
   #cortina.anim,#cortina.anim img{transition:top .7s cubic-bezier(.75,0,.2,1),left .7s cubic-bezier(.75,0,.2,1),width .7s cubic-bezier(.75,0,.2,1),height .7s cubic-bezier(.75,0,.2,1)}
   #cortina img{display:block;height:auto;position:absolute}
+  /* Llegando desde la cortina de otra página: la pantalla ya está tapada y el logo ya está grande, sin parpadeo */
+  .desde-cortina #intro img{opacity:1;transform:none;transition:width .9s cubic-bezier(.75,0,.2,1)}
 </style>
 </head>
 <body class="intro-on">
   <div id="intro" aria-hidden="true"><img src="/favicon.png" alt="" /></div>
+  <script>try{if(sessionStorage.getItem("goce_cortina")){sessionStorage.removeItem("goce_cortina");document.documentElement.classList.add("desde-cortina");}}catch(e){}</script>
   <div id="cortina" aria-hidden="true"><img src="/favicon.png" alt="" /></div>
 
   <header class="nav">
@@ -531,6 +534,8 @@
     var sinAnim = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(!intro || sinAnim){ if(intro) intro.remove(); document.body.classList.remove('intro-on'); return; }
     window.scrollTo(0,0);
+    var rapido = document.documentElement.classList.contains('desde-cortina');
+    var T1 = rapido ? 80 : 1250, T2 = rapido ? 900 : 2050, T3 = rapido ? 1000 : 2250;
     setTimeout(function(){ intro.classList.add('show'); }, 120);
     setTimeout(function(){
       var logo = document.querySelector('.nav-logo'), img = logo && logo.querySelector('img');
@@ -540,9 +545,9 @@
         intro.style.width = r.width+'px'; intro.style.height = r.height+'px';
         if(img) intro.querySelector('img').style.width = img.getBoundingClientRect().width+'px';
       }
-    }, 1250);
-    setTimeout(function(){ document.body.classList.remove('intro-on'); }, 2050);
-    setTimeout(function(){ intro.classList.add('done'); setTimeout(function(){ intro.remove(); }, 400); }, 2250);
+    }, T1);
+    setTimeout(function(){ document.body.classList.remove('intro-on'); }, T2);
+    setTimeout(function(){ intro.classList.add('done'); setTimeout(function(){ intro.remove(); }, 400); }, T3);
   })();
 </script>
 <script>
@@ -571,7 +576,7 @@
         if(!href || href.charAt(0) === '#') return;
         if(href === '/recetas' || href === '/recetas/'){ ev.preventDefault(); window.scrollTo({top:0, behavior:'smooth'}); return; }
         ev.preventDefault(); ocupada = true;
-        cubrir(function(){ location.href = href; });
+        cubrir(function(){ try{ sessionStorage.setItem('goce_cortina','1'); }catch(e){} location.href = href; });
       });
     });
     // Si vuelve atrás, que no quede la cortina puesta
