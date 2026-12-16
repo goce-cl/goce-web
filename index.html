@@ -1175,6 +1175,10 @@
   body.pg-productos .peek,body.pg-productos .peek-msg{display:none!important}
   @media (max-width:640px){ .peek-img{height:clamp(130px,24vh,190px)!important} }
   .nav-logo::after{display:none!important}
+  /* Logo del mismo alto que la barra del menú */
+  .nav .nav-logo,.nav.top .nav-logo{height:100%;padding:0 14px!important;justify-content:center;box-shadow:none!important}
+  .nav .nav-logo img,.nav.top .nav-logo img{width:52px!important}
+  @media (max-width:860px){ .nav .nav-logo,.nav.top .nav-logo{padding:0 10px!important} .nav .nav-logo img,.nav.top .nav-logo img{width:44px!important} }
 </style>
 </head>
 <body class="intro-on">
