@@ -1209,7 +1209,7 @@
   @keyframes cbSalto{30%{transform:scale(1.12)}}
   .nav-side .canasto-btn{align-self:center}
   @media (max-width:640px){
-    .canasto-btn{height:34px;width:34px;padding:0;justify-content:center;gap:0;position:relative;margin-right:2px;flex:none}
+    .canasto-btn{height:34px;width:34px;padding:0;justify-content:center;gap:0;position:relative;margin-left:2px;flex:none}
     .canasto-btn svg{width:18px;height:18px}
     .nav{padding:0 8px!important}
     .nav a.nl{font-size:12.5px!important;padding:13px 2px!important;letter-spacing:0!important}
@@ -1220,9 +1220,9 @@
     .canasto-btn .cb-n[data-n="0"]{display:none}
   }
   .cn-fondo{position:fixed;inset:0;z-index:80;background:rgba(20,8,3,.55);opacity:0;pointer-events:none;transition:opacity .35s ease}
-  .cn-panel{position:fixed;top:0;bottom:0;left:0;z-index:81;width:min(440px,92vw);background:#fff;color:var(--oscuro);
-    display:flex;flex-direction:column;transform:translateX(-101%);transition:transform .42s cubic-bezier(.2,.8,.2,1);
-    box-shadow:8px 0 40px rgba(0,0,0,.25);font-family:var(--body)}
+  .cn-panel{position:fixed;top:0;bottom:0;right:0;z-index:81;width:min(440px,92vw);background:#fff;color:var(--oscuro);
+    display:flex;flex-direction:column;transform:translateX(101%);transition:transform .42s cubic-bezier(.2,.8,.2,1);
+    box-shadow:-8px 0 40px rgba(0,0,0,.25);font-family:var(--body)}
   body.canasto-abierto .cn-fondo{opacity:1;pointer-events:auto}
   body.canasto-abierto .cn-panel{transform:none}
   .cn-head{display:flex;align-items:center;justify-content:space-between;padding:20px 22px;border-bottom:1px solid rgba(46,16,6,.12)}
@@ -1257,10 +1257,10 @@
   .cn-pagar,.cn-seguir{display:block;width:100%;height:52px;border:0;border-radius:999px;cursor:pointer;background:var(--oscuro);color:var(--crema);
     font-family:var(--cond);font-weight:800;font-size:18px;letter-spacing:.05em;text-transform:uppercase;transition:background .2s}
   .cn-pagar:hover,.cn-seguir:hover{background:#000}
-  .cn-vacio{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 30px 60px}
-  .cn-vacio img{width:150px;height:auto;margin-bottom:18px}
-  .cn-vacio p{font-family:var(--display);font-size:34px;text-transform:uppercase;line-height:1;margin:0 0 22px}
-  .cn-vacio .cn-seguir{width:auto;padding:0 34px}
+  .cn-vacio{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 24px 60px 130px;overflow:hidden}
+  .cn-vacio img{position:absolute;left:0;top:50%;transform:translateY(-50%);width:118px;height:auto}
+  .cn-vacio p{font-family:var(--display);font-size:32px;text-transform:uppercase;line-height:1;margin:0 0 22px}
+  .cn-vacio .cn-seguir{width:auto;padding:0 28px;white-space:nowrap}
   @media (prefers-reduced-motion:reduce){.cn-panel,.cn-fondo{transition:none}}
   .cn-panel [hidden]{display:none!important}
   .cn-items{min-height:0}
@@ -1305,7 +1305,6 @@
   <!-- ====== MENÚ FIJO ====== -->
   <header class="nav" id="nav">
     <nav class="nav-side">
-      <button type="button" class="canasto-btn" id="canastoBtn" onclick="abrirCanasto()" aria-label="Abrir carrito"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 10H5z"/><path d="M8 10l4-6 4 6"/><path d="M9 14v3M12 14v3M15 14v3"/></svg><span class="cb-txt" id="canastoTxt">$0 (0)</span><span class="cb-n" id="canastoN" data-n="0">0</span></button>
       <a class="nl" href="/productos">Productos</a>
       <a class="nl" href="/recetas">Recetas</a>
     </nav>
@@ -1313,6 +1312,7 @@
     <nav class="nav-side">
       <a class="nl" href="#historia">Historia</a>
       <a class="nl" href="#contacto">Contacto</a>
+      <button type="button" class="canasto-btn" id="canastoBtn" onclick="abrirCanasto()" aria-label="Abrir carrito"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 10H5z"/><path d="M8 10l4-6 4 6"/><path d="M9 14v3M12 14v3M15 14v3"/></svg><span class="cb-txt" id="canastoTxt">$0 (0)</span><span class="cb-n" id="canastoN" data-n="0">0</span></button>
     </nav>
   </header>
   <script>
