@@ -2140,7 +2140,7 @@
       };
       function fos(ns){ return ns.map(function(n){ return '<img src="fosforo'+n+'.png" alt="Picor '+(n>1?'fuerte':'bajo')+'" />'; }).join(''); }
       var PACKS = [
-        { id:'pack', btn:'1 + 1', dot:'mix', fos:[], nombre:'Pack Gozador', imgs:[IMG.o,IMG.e],
+        { id:'pack', btn:'1 + 1', dot:'mix', fos:[], nombre:'Pack Gozador', titulo:'Pack<br>Gozador', imgs:[IMG.o,IMG.e],
           desc:'Llévate las dos salsas: 1 Original y 1 Extra Hot. Para probar los dos niveles y decidir cuál es la tuya.',
           chips:['1 Original','1 Extra Hot','10% de descuento','2 botellas','Para compartir','100% natural'],
           iconos:[[ICO.dos,'2 botellas'],[ICO.pct,'10% dcto.'],[ICO.natural,'100% natural'],[ICO.chile,'Hecho en Chile']],
@@ -2191,8 +2191,8 @@
             d.dataset.base = k*2*Math.PI/p.chips.length;
             d.innerHTML = '<span>'+t+'</span>'; giro.appendChild(d);
           });
-          var kk = root.querySelector('.kicker'); kk.innerHTML = fos(p.fos); kk.style.display = p.fos.length ? '' : 'none';
-          root.querySelector('h3').textContent = p.nombre;
+          var kk = root.querySelector('.kicker'); kk.innerHTML = fos(p.fos); kk.style.visibility = p.fos.length ? '' : 'hidden';
+          root.querySelector('h3').innerHTML = p.titulo || p.nombre;
           root.querySelector('.desc').textContent = p.desc;
           root.querySelector('.iconos').innerHTML = p.iconos.map(function(x){ return '<div class="ico"><b>'+x[0]+'</b>'+x[1]+'</div>'; }).join('');
           root.querySelector('.precio').innerHTML = p.precio+' <s>'+p.antes+'</s>';
@@ -2208,6 +2208,16 @@
         };
         root.querySelector('.vit-avisame').onclick = function(){ abrirEspera(lista[actual].espera); };
         mostrar(0);
+        // Mismo alto para todas las opciones: mide cada una y fija el mayor
+        var der = root.querySelector('.vit-der');
+        function igualar(){
+          var a = actual, max = 0; der.style.minHeight = '';
+          lista.forEach(function(_,i){ mostrar(i); max = Math.max(max, der.offsetHeight); });
+          der.style.minHeight = max + 'px'; mostrar(a);
+        }
+        igualar();
+        if(document.fonts && document.fonts.ready) document.fonts.ready.then(igualar);
+        var tRz; window.addEventListener('resize', function(){ clearTimeout(tRz); tRz = setTimeout(igualar, 200); });
         vits.push({ root:root, lista:lista, mostrar:mostrar, stock:stock });
       }
       // Etiquetas girando alrededor, siempre derechas
