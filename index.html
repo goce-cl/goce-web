@@ -1462,8 +1462,8 @@
       <div class="filtros">
         <div class="t-tabs">
           <button type="button" class="on" data-f="todo">Todo</button>
-          <button type="button" data-f="pack">Packs</button>
           <button type="button" data-f="salsa">Salsas</button>
+          <button type="button" data-f="pack">Packs</button>
         </div>
         <div class="t-picor">
           <small>Picor</small>
@@ -2346,11 +2346,11 @@
       if(!reduce) (function loop(t){ girar(t); requestAnimationFrame(loop); })(0);
       // ---- Página Productos: grilla con filtros ----
       var PRODS = [
+        { id:'suave', tipo:'salsa', picor:['original'], cat:'Salsa', nombre:'Hot Honey Original', det:'355 g', imgs:[IMG.o], fos:[1], precio:'$9.990', antes:'$11.990', add:SALSAS[0].add, disp:SALSAS[0].disp, espera:'suave' },
+        { id:'extrahot', tipo:'salsa', picor:['extra'], cat:'Salsa', nombre:'Hot Honey Extra Hot', det:'355 g', imgs:[IMG.e], fos:[4], precio:'$9.990', antes:'$11.990', add:SALSAS[1].add, disp:SALSAS[1].disp, espera:'extrahot' },
         { id:'pack', tipo:'pack', picor:['original','extra'], cat:'Pack', nombre:'Pack Gozador', det:'1 Original + 1 Extra Hot', imgs:[IMG.o,IMG.e], fos:[], precio:'$17.990', antes:'$19.980', oferta:true, add:PACKS[0].add, disp:PACKS[0].disp, espera:'' },
         { id:'packsuave', tipo:'pack', picor:['original'], cat:'Pack', nombre:'Pack Doble Original', det:'2 Originales', imgs:[IMG.o,IMG.o], fos:[1], precio:'$17.990', antes:'$19.980', oferta:true, add:PACKS[1].add, disp:PACKS[1].disp, espera:'suave' },
-        { id:'packextra', tipo:'pack', picor:['extra'], cat:'Pack', nombre:'Pack Doble Extra Hot', det:'2 Extra Hot', imgs:[IMG.e,IMG.e], fos:[4], precio:'$17.990', antes:'$19.980', oferta:true, add:PACKS[2].add, disp:PACKS[2].disp, espera:'extrahot' },
-        { id:'suave', tipo:'salsa', picor:['original'], cat:'Salsa', nombre:'Hot Honey Original', det:'355 g', imgs:[IMG.o], fos:[1], precio:'$9.990', antes:'$11.990', add:SALSAS[0].add, disp:SALSAS[0].disp, espera:'suave' },
-        { id:'extrahot', tipo:'salsa', picor:['extra'], cat:'Salsa', nombre:'Hot Honey Extra Hot', det:'355 g', imgs:[IMG.e], fos:[4], precio:'$9.990', antes:'$11.990', add:SALSAS[1].add, disp:SALSAS[1].disp, espera:'extrahot' }
+        { id:'packextra', tipo:'pack', picor:['extra'], cat:'Pack', nombre:'Pack Doble Extra Hot', det:'2 Extra Hot', imgs:[IMG.e,IMG.e], fos:[4], precio:'$17.990', antes:'$19.980', oferta:true, add:PACKS[2].add, disp:PACKS[2].disp, espera:'extrahot' }
       ];
       var grid = document.getElementById('tGrid'), fTipo = 'todo', fPicor = 'todo';
       function pintarTienda(){
