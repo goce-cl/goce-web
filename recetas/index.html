@@ -139,6 +139,13 @@
     .modal{max-height:96vh}
   }
   .nav-logo::after{display:none!important}
+  .foto-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  .m-foto-wrap{position:relative;background:var(--cielo);display:flex;justify-content:center}
+  .m-img{width:100%;max-height:60vh;object-fit:cover;display:block}
+  .m-reel{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);white-space:nowrap;background:var(--crema);color:var(--cafe);
+    font:800 15px var(--cond);text-transform:uppercase;letter-spacing:.05em;text-decoration:none;padding:11px 20px;border-radius:999px;border:2px solid var(--cafe);
+    box-shadow:0 6px 18px rgba(0,0,0,.3)}
+  .m-reel:hover{background:#fff}
 </style>
 </head>
 <body>
@@ -192,15 +199,15 @@
   // ====== RECETAS ======
   // Para agregar una receta: añade un objeto aquí.
   //  slug: identificador para el link directo (goce.cl/recetas?r=SLUG)
-  //  video: ruta del archivo .mp4 ("" = sin video → muestra emoji)
+  //  foto: imagen de la receta · ig: link al reel de Instagram
   //  salsa: "Original" | "Extra Hot" | "Ambas"
   const RECETAS = [
     {
       slug: "cabritas-goce",
+      foto: "/reels/09-cabritas.jpg?v=3",
+      ig: "https://www.instagram.com/reel/Dd60UPyOavQ/",
       titulo: "Cabritas con GOCE Hot Honey",
       emoji: "",
-      video: "/recetas/cabritas.mp4",
-      poster: "/recetas/cabritas-poster.jpg",
       salsa: "Ambas",
       tiempo: "10 min",
       dificultad: "Fácil",
@@ -222,10 +229,10 @@
     },
     {
       slug: "camembert-pan-ajo",
+      foto: "/reels/01-camembert.jpg?v=3",
+      ig: "https://www.instagram.com/reel/DdojvGWuksU/",
       titulo: "Camembert al horno con pan de ajo y GOCE Hot Honey",
       emoji: "",
-      video: "/recetas/camembert.mp4",
-      poster: "/recetas/camembert-poster.jpg",
       salsa: "Ambas",
       tiempo: "20 min",
       dificultad: "Fácil",
@@ -249,10 +256,10 @@
     },
     {
       slug: "pan-palta-huevo",
+      foto: "/reels/08-pan-palta-huevo.jpg?v=3",
+      ig: "https://www.instagram.com/reel/DdEzO59O9_8/",
       titulo: "Pan, palta, huevo y GOCE Hot Honey",
       emoji: "",
-      video: "/recetas/palta-huevo.mp4",
-      poster: "/recetas/palta-huevo-poster.jpg",
       salsa: "Ambas",
       tiempo: "15 min",
       dificultad: "Fácil",
@@ -275,10 +282,10 @@
     },
     {
       slug: "malaya-goce",
+      foto: "/reels/03-malaya.jpg?v=3",
+      ig: "https://www.instagram.com/reel/Dg0Q_c7OgOV/",
       titulo: "Malaya a la GOCE",
       emoji: "",
-      video: "/recetas/malaya.mp4",
-      poster: "/recetas/malaya-poster.jpg",
       salsa: "Ambas",
       tiempo: "25 min",
       dificultad: "Media",
@@ -300,10 +307,9 @@
     },
     {
       slug: "tacos-salame",
+      foto: "/recetas/tacos-poster.jpg",
       titulo: "Tacos de salame con GOCE Hot Honey",
       emoji: "",
-      video: "/recetas/tacos.mp4",
-      poster: "/recetas/tacos-poster.jpg",
       salsa: "Ambas",
       tiempo: "10 min",
       dificultad: "Fácil",
@@ -324,11 +330,10 @@
     },
     {
       slug: "pollo-frito-hot-honey",
+      foto: "/reels/06-pollo-frito.jpg?v=3",
+      ig: "https://www.instagram.com/reel/DfFMv6Mub50/",
       titulo: "Pollo frito ultra crujiente con GOCE Hot Honey y ranch casera",
       emoji: "",
-      video: "",
-      portada: "/reels/06-pollo-frito.jpg?v=2",
-      ig: "https://www.instagram.com/reel/DfFMv6Mub50/",
       salsa: "Ambas",
       tiempo: "Marinado de 2 a 12 h",
       dificultad: "Media",
@@ -351,11 +356,10 @@
     },
     {
       slug: "salsa-hot-honey-soya",
+      foto: "/reels/07-hot-honey-soya.jpg?v=3",
+      ig: "https://www.instagram.com/reel/DexFyJiOEi1/",
       titulo: "Salsa de GOCE Hot Honey con soya",
       emoji: "",
-      video: "",
-      portada: "/reels/07-hot-honey-soya.jpg?v=2",
-      ig: "https://www.instagram.com/reel/DexFyJiOEi1/",
       salsa: "Ambas",
       tiempo: "2 min",
       dificultad: "Fácil",
@@ -372,12 +376,10 @@
     },
     {
       slug: "hot-honey-mustard",
+      foto: "/reels/02-hot-honey-mustard.jpg?v=3",
+      ig: "https://www.instagram.com/reel/DfaK2-kuNDE/",
       titulo: "Hot Honey Mustard",
       emoji: "",
-      video: "/recetas/hot-honey-mustard.mp4",
-      poster: "/reels/02-hot-honey-mustard.jpg?v=2",
-      portada: "/reels/02-hot-honey-mustard.jpg?v=2",
-      ig: "https://www.instagram.com/reel/DfaK2-kuNDE/",
       salsa: "Ambas",
       tiempo: "2 min",
       dificultad: "Fácil",
@@ -437,9 +439,7 @@
     const card = document.createElement('div');
     card.className = 'card';
     card.onclick = function(){ abrirReceta(i); };
-    const portada = r.video
-      ? '<div class="foto"><video class="foto-video" src="'+r.video+'"'+(r.poster?' poster="'+r.poster+'"':'')+' muted loop playsinline preload="none"></video><span class="play-badge">Ver receta &rarr;</span></div>'
-      : (r.portada ? '<div class="foto"><img class="foto-video" src="'+r.portada+'" alt="'+r.titulo+'" loading="lazy" /><span class="play-badge">Ver receta &rarr;</span></div>' : '<div class="foto">'+r.emoji+'</div>');
+    const portada = '<div class="foto"><img class="foto-img" src="'+r.foto+'" alt="'+r.titulo+'" loading="lazy" /><span class="play-badge">Ver receta &rarr;</span></div>';
     card.innerHTML = portada +
       '<div class="body"><h3>'+r.titulo+'</h3>'+
       '<div class="chips"><span class="chip salsa">'+salsaLabel(r.salsa)+'</span>'+
@@ -448,30 +448,12 @@
     grid.appendChild(card);
   });
 
-  // Autoplay PEREZOSO: cada video de tarjeta se carga y reproduce solo cuando está
-  // a la vista (ahorra datos del cliente cuando hay muchas recetas).
-  (function(){
-    const vids = document.querySelectorAll('.foto-video');
-    if(!('IntersectionObserver' in window)){
-      vids.forEach(function(v){ v.preload='auto'; var p=v.play(); if(p&&p.catch)p.catch(function(){}); });
-      return;
-    }
-    const io = new IntersectionObserver(function(ents){
-      ents.forEach(function(en){
-        const v = en.target;
-        if(en.isIntersecting){ if(v.preload==='none') v.preload='auto'; var p=v.play(); if(p&&p.catch)p.catch(function(){}); }
-        else { try{ v.pause(); }catch(e){} }
-      });
-    }, { threshold:0.4 });
-    vids.forEach(function(v){ io.observe(v); });
-  })();
 
   function abrirReceta(i){
     const r = RECETAS[i];
     const media = document.getElementById('mMedia');
-    media.innerHTML = r.video
-      ? '<div class="m-video-wrap"><video class="m-video" controls playsinline preload="metadata"'+(r.poster?' poster="'+r.poster+'"':'')+'><source src="'+r.video+'" type="video/mp4"></video></div>'
-      : (r.portada ? '<div class="m-video-wrap"><img class="m-video" src="'+r.portada+'" alt="'+r.titulo+'" /></div>' : '<div class="m-foto">'+r.emoji+'</div>');
+    media.innerHTML = '<div class="m-foto-wrap"><img class="m-img" src="'+r.foto+'" alt="'+r.titulo+'" />'+
+      (r.ig ? '<a class="m-reel" href="'+r.ig+'" target="_blank" rel="noopener">Ver el reel en Instagram &rarr;</a>' : '')+'</div>';
     const ing = r.ingredientes.map(function(x){ return '<li>'+x+'</li>'; }).join('');
     const pas = r.pasos.map(function(x){ return '<li>'+x+'</li>'; }).join('');
     document.getElementById('mBody').innerHTML =
@@ -479,7 +461,6 @@
       '<div class="chips m-chips"><span class="chip salsa">'+salsaLabel(r.salsa)+'</span>'+
       '<span class="chip">'+r.tiempo+'</span><span class="chip">'+r.dificultad+'</span></div>'+
       '<button class="copiar-link" onclick="copiarLink(\''+r.slug+'\')">Copiar link de esta receta</button>'+
-      (r.ig ? ' <a class="copiar-link" href="'+r.ig+'" target="_blank" rel="noopener">Ver el video en Instagram &rarr;</a>' : '')+
       '<h4>Ingredientes</h4><ul>'+ing+'</ul>'+
       '<h4>Preparación</h4><ol>'+pas+'</ol>'+
       (r.tip ? '<div class="tip"><b>Tip del Gozador:</b> '+r.tip+'</div>' : '');
@@ -493,7 +474,6 @@
   }
   function cerrarReceta(){
     modalBg.classList.remove('open'); document.body.style.overflow='';
-    const v = document.querySelector('.m-video'); if(v){ try{ v.pause(); }catch(e){} }
     try{ history.replaceState(null, '', location.pathname); }catch(e){}
   }
   function copiarLink(slug){
