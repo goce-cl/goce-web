@@ -146,9 +146,22 @@
     font:800 15px var(--cond);text-transform:uppercase;letter-spacing:.05em;text-decoration:none;padding:11px 20px;border-radius:999px;border:2px solid var(--cafe);
     box-shadow:0 6px 18px rgba(0,0,0,.3)}
   .m-reel:hover{background:#fff}
+  /* Pantalla del logo al entrar (igual que en el inicio) */
+  #intro{position:fixed;z-index:9000;top:0;left:0;width:100vw;height:100vh;background:#1F7FCC url(/cielo.jpg) center top/540px auto repeat;
+    display:flex;align-items:center;justify-content:center;
+    transition:top .9s cubic-bezier(.75,0,.2,1),left .9s cubic-bezier(.75,0,.2,1),width .9s cubic-bezier(.75,0,.2,1),height .9s cubic-bezier(.75,0,.2,1),opacity .35s ease;
+    animation:introFailsafe 0s 5s forwards}
+  #intro img{width:min(42vw,180px);height:auto;opacity:0;transform:translateY(14px) scale(.94);
+    transition:opacity .55s ease,transform .8s cubic-bezier(.2,.8,.2,1),width .9s cubic-bezier(.75,0,.2,1)}
+  #intro.show img{opacity:1;transform:none}
+  #intro.done{opacity:0;pointer-events:none}
+  @keyframes introFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
+  body.intro-on{overflow:hidden}
+  @media (prefers-reduced-motion:reduce){ #intro{display:none} }
 </style>
 </head>
-<body>
+<body class="intro-on">
+  <div id="intro" aria-hidden="true"><img src="/favicon.png" alt="" /></div>
 
   <header class="nav">
     <nav class="nav-side">
@@ -501,6 +514,27 @@
         if(currentSalsa !== null) setComprar(currentSalsa);
       }
     }).catch(function(){});
+  })();
+</script>
+<script>
+  // Pantalla del logo al entrar: mismos tiempos que en el inicio
+  (function(){
+    var intro = document.getElementById('intro');
+    var sinAnim = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!intro || sinAnim){ if(intro) intro.remove(); document.body.classList.remove('intro-on'); return; }
+    window.scrollTo(0,0);
+    setTimeout(function(){ intro.classList.add('show'); }, 120);
+    setTimeout(function(){
+      var logo = document.querySelector('.nav-logo'), img = logo && logo.querySelector('img');
+      if(logo){
+        var r = logo.getBoundingClientRect();
+        intro.style.top = r.top+'px'; intro.style.left = r.left+'px';
+        intro.style.width = r.width+'px'; intro.style.height = r.height+'px';
+        if(img) intro.querySelector('img').style.width = img.getBoundingClientRect().width+'px';
+      }
+    }, 1250);
+    setTimeout(function(){ document.body.classList.remove('intro-on'); }, 2050);
+    setTimeout(function(){ intro.classList.add('done'); setTimeout(function(){ intro.remove(); }, 400); }, 2250);
   })();
 </script>
 </body>
