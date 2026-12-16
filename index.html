@@ -1196,6 +1196,74 @@
   .res-line.res-tip{color:#ffcf9e;font-size:13px;margin-top:8px}
   #checkout .res-line.res-desc{margin-top:8px}
   .res-item .res-nom small{display:block;font-weight:400;font-size:12.5px;color:rgba(255,255,255,.7)}
+
+  /* ====== Canasto: botón arriba a la izquierda + panel lateral ====== */
+  .canasto-btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 13px;border-radius:999px;border:0;cursor:pointer;
+    background:var(--oscuro);color:var(--crema);font-family:var(--cond);font-weight:800;font-size:16px;letter-spacing:.03em;white-space:nowrap;
+    box-shadow:0 3px 10px rgba(0,30,70,.25);transition:transform .15s ease,background .2s ease;-webkit-tap-highlight-color:transparent}
+  .canasto-btn:hover{background:#000;transform:translateY(-1px)}
+  .canasto-btn:active{transform:scale(.97)}
+  .canasto-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .canasto-btn .cb-n{display:none}
+  .canasto-btn.salto{animation:cbSalto .45s cubic-bezier(.2,1.4,.5,1)}
+  @keyframes cbSalto{30%{transform:scale(1.12)}}
+  .nav-side .canasto-btn{align-self:center}
+  @media (max-width:640px){
+    .canasto-btn{height:34px;width:34px;padding:0;justify-content:center;gap:0;position:relative;margin-right:2px;flex:none}
+    .canasto-btn svg{width:18px;height:18px}
+    .nav{padding:0 8px!important}
+    .nav a.nl{font-size:12.5px!important;padding:13px 2px!important;letter-spacing:0!important}
+    .nav-side{gap:3px!important}
+    .canasto-btn .cb-txt{display:none}
+    .canasto-btn .cb-n{display:flex;position:absolute;top:-5px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;
+      background:var(--accion);color:var(--crema);font-size:12px;align-items:center;justify-content:center;border:2px solid var(--crema)}
+    .canasto-btn .cb-n[data-n="0"]{display:none}
+  }
+  .cn-fondo{position:fixed;inset:0;z-index:80;background:rgba(20,8,3,.55);opacity:0;pointer-events:none;transition:opacity .35s ease}
+  .cn-panel{position:fixed;top:0;bottom:0;left:0;z-index:81;width:min(440px,92vw);background:#fff;color:var(--oscuro);
+    display:flex;flex-direction:column;transform:translateX(-101%);transition:transform .42s cubic-bezier(.2,.8,.2,1);
+    box-shadow:8px 0 40px rgba(0,0,0,.25);font-family:var(--body)}
+  body.canasto-abierto .cn-fondo{opacity:1;pointer-events:auto}
+  body.canasto-abierto .cn-panel{transform:none}
+  .cn-head{display:flex;align-items:center;justify-content:space-between;padding:20px 22px;border-bottom:1px solid rgba(46,16,6,.12)}
+  .cn-head h2{margin:0;font-family:var(--cond);font-weight:800;font-size:20px;text-transform:uppercase;letter-spacing:.03em}
+  .cn-x{width:40px;height:40px;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--oscuro);border-radius:50%}
+  .cn-x:hover{background:rgba(46,16,6,.07)}
+  .cn-x svg{width:22px;height:22px;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  .cn-barra{margin:16px 22px 4px;padding:10px 14px;background:var(--accion);color:var(--crema);font-family:var(--cond);font-weight:800;
+    font-size:15px;letter-spacing:.03em;text-transform:uppercase}
+  .cn-barra[hidden]{display:none}
+  .cn-items{flex:1;overflow-y:auto;padding:6px 22px}
+  .cn-item{display:grid;grid-template-columns:76px 1fr auto;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid rgba(46,16,6,.1)}
+  .cn-foto{width:76px;height:86px;background:var(--crema);display:flex;align-items:center;justify-content:center;gap:0;overflow:hidden}
+  .cn-foto img{height:76px;width:auto;object-fit:contain}
+  .cn-foto img+img{margin-left:2px}
+  body.modo-prueba .cn-panel{top:26px}
+  .cn-nom{font-family:var(--cond);font-weight:800;font-size:17px;text-transform:uppercase;line-height:1.1}
+  .cn-det{font-size:13px;opacity:.7;margin-top:2px}
+  .cn-qty{display:inline-flex;align-items:center;border:1.5px solid rgba(46,16,6,.25);border-radius:999px;margin-top:10px}
+  .cn-qty button{width:32px;height:32px;border:0;background:none;cursor:pointer;font-size:18px;color:var(--oscuro)}
+  .cn-qty button:disabled{opacity:.3;cursor:default}
+  .cn-qty b{min-width:22px;text-align:center;font-size:15px}
+  .cn-der{text-align:right;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between}
+  .cn-precio{font-weight:700;font-size:16px}
+  .cn-del{border:0;background:none;cursor:pointer;font-size:13px;text-decoration:underline;color:var(--oscuro);opacity:.6;padding:4px 0}
+  .cn-del:hover{opacity:1}
+  .cn-pie{padding:18px 22px 22px;border-top:1px solid rgba(46,16,6,.12)}
+  .cn-fila{display:flex;justify-content:space-between;font-size:15px;margin-bottom:6px}
+  .cn-fila.dcto{color:var(--accion);font-weight:700}
+  .cn-fila.total{font-family:var(--cond);font-weight:800;font-size:22px;text-transform:uppercase;margin:10px 0 4px}
+  .cn-nota{font-size:13px;opacity:.65;margin:0 0 14px}
+  .cn-pagar,.cn-seguir{display:block;width:100%;height:52px;border:0;border-radius:999px;cursor:pointer;background:var(--oscuro);color:var(--crema);
+    font-family:var(--cond);font-weight:800;font-size:18px;letter-spacing:.05em;text-transform:uppercase;transition:background .2s}
+  .cn-pagar:hover,.cn-seguir:hover{background:#000}
+  .cn-vacio{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 30px 60px}
+  .cn-vacio img{width:150px;height:auto;margin-bottom:18px}
+  .cn-vacio p{font-family:var(--display);font-size:34px;text-transform:uppercase;line-height:1;margin:0 0 22px}
+  .cn-vacio .cn-seguir{width:auto;padding:0 34px}
+  @media (prefers-reduced-motion:reduce){.cn-panel,.cn-fondo{transition:none}}
+  .cn-panel [hidden]{display:none!important}
+  .cn-items{min-height:0}
 </style>
 </head>
 <body class="intro-on">
@@ -1237,6 +1305,7 @@
   <!-- ====== MENÚ FIJO ====== -->
   <header class="nav" id="nav">
     <nav class="nav-side">
+      <button type="button" class="canasto-btn" id="canastoBtn" onclick="abrirCanasto()" aria-label="Abrir carrito"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 10H5z"/><path d="M8 10l4-6 4 6"/><path d="M9 14v3M12 14v3M15 14v3"/></svg><span class="cb-txt" id="canastoTxt">$0 (0)</span><span class="cb-n" id="canastoN" data-n="0">0</span></button>
       <a class="nl" href="/productos">Productos</a>
       <a class="nl" href="/recetas">Recetas</a>
     </nav>
@@ -1668,6 +1737,26 @@
     <p class="loading-sub">Te llevamos a Mercado Pago</p>
   </div>
 
+  <div class="cn-fondo" id="cnFondo" onclick="cerrarCanasto()"></div>
+  <aside class="cn-panel" id="cnPanel" role="dialog" aria-modal="true" aria-labelledby="cnTitulo" aria-hidden="true">
+    <div class="cn-head"><h2 id="cnTitulo">Tu carrito (0)</h2>
+      <button type="button" class="cn-x" onclick="cerrarCanasto()" aria-label="Cerrar carrito"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+    <div class="cn-barra" id="cnBarra" hidden></div>
+    <div class="cn-items" id="cnItems"></div>
+    <div class="cn-pie" id="cnPie">
+      <div class="cn-fila"><span>Productos</span><span id="cnSub"></span></div>
+      <div class="cn-fila dcto" id="cnDctoFila"><span>Descuento 10%</span><span id="cnDcto"></span></div>
+      <div class="cn-fila total"><span>Total</span><span id="cnTotal"></span></div>
+      <p class="cn-nota">El envío se calcula al pagar. Retiro en tienda gratis.</p>
+      <button type="button" class="cn-pagar" onclick="cerrarCanasto();openCheckout()">Ir a pagar</button>
+    </div>
+    <div class="cn-vacio" id="cnVacio">
+      <img src="personaje.png" alt="" />
+      <p>Tu carrito está vacío</p>
+      <button type="button" class="cn-seguir" onclick="irAProductos()">Ver productos</button>
+    </div>
+  </aside>
+
   <button class="cart-fab" id="cartBar" type="button" onclick="openCheckout()" hidden aria-label="Ver carrito e ir a pagar">
     <span class="cart-info" id="cartInfo">0 · $0</span>
     <span class="cart-go">Ir a pagar</span>
@@ -1902,13 +1991,85 @@
     const bar = document.getElementById('cartBar');
     const info = document.getElementById('cartInfo');
     const c = cartCount();
-    if(c > 0){
+    pintarCanasto();
+    if(false){
       bar.hidden = false;
       const np = canasta.gozador + canasta.packsuave + canasta.packextra, nb = canasta.suave + canasta.extrahot;
       const partes = []; if(np) partes.push(np + (np === 1 ? ' pack' : ' packs')); if(nb) partes.push(nb + (nb === 1 ? ' botella' : ' botellas'));
       info.textContent = partes.join(' + ') + ' · ' + clp(productosConDescuento());
     } else { bar.hidden = true; }
   }
+
+  // --- Canasto (botón arriba a la izquierda + panel lateral) ---
+  const FOTOS_LINEA = { suave:['o'], extrahot:['e'], gozador:['o','e'], packsuave:['o','o'], packextra:['e','e'] };
+  const FOTO_SRC = { o:'botellas/original.png?v=3', e:'botellas/extrahot.png?v=3' };
+  function pintarCanasto(){
+    const c = cartCount(), total = productosConDescuento();
+    const t = document.getElementById('canastoTxt'); if(!t) return;
+    t.textContent = clp(total) + ' (' + c + ')';
+    const n = document.getElementById('canastoN'); n.textContent = c; n.dataset.n = c;
+    document.getElementById('canastoBtn').setAttribute('aria-label', 'Abrir carrito, ' + c + (c===1?' botella':' botellas'));
+    document.getElementById('cnTitulo').textContent = 'Tu carrito (' + c + ')';
+    const barra = document.getElementById('cnBarra');
+    if(c === 1){ barra.hidden = false; barra.textContent = 'Agrega 1 botella más y ahorra 10%'; }
+    else if(c >= 2){ barra.hidden = false; barra.textContent = 'Tienes 10% de descuento en tu pedido'; }
+    else barra.hidden = true;
+    let html = '';
+    Object.keys(LINEAS).forEach(function(k){
+      const q = canasta[k]||0; if(q<=0) return;
+      const L = LINEAS[k], precio = q*(L.suave+L.extrahot)*PRECIO;
+      html += '<div class="cn-item"><div class="cn-foto">' + FOTOS_LINEA[k].map(function(f){ return '<img src="'+FOTO_SRC[f]+'" alt="" />'; }).join('') + '</div>'
+        + '<div><div class="cn-nom">'+L.nombre+'</div>'+(L.det?'<div class="cn-det">'+L.det+'</div>':'')
+        + '<div class="cn-qty"><button type="button" aria-label="Quitar uno" onclick="cambiarEnCanasto(\''+k+'\',-1)">&minus;</button><b>'+q+'</b>'
+        + '<button type="button" aria-label="Agregar uno"'+(cabeLinea(k)?'':' disabled')+' onclick="cambiarEnCanasto(\''+k+'\',1)">+</button></div></div>'
+        + '<div class="cn-der"><span class="cn-precio">'+clp(precio)+'</span><button type="button" class="cn-del" onclick="cambiarEnCanasto(\''+k+'\',-'+q+')">Eliminar</button></div></div>';
+    });
+    document.getElementById('cnItems').innerHTML = html;
+    const vacio = c <= 0;
+    document.getElementById('cnItems').hidden = vacio;
+    document.getElementById('cnPie').hidden = vacio;
+    document.getElementById('cnVacio').hidden = !vacio;
+    document.getElementById('cnSub').textContent = clp(cartSubtotal());
+    document.getElementById('cnDctoFila').hidden = descuento() <= 0;
+    document.getElementById('cnDcto').innerHTML = '&minus;' + clp(descuento());
+    document.getElementById('cnTotal').textContent = clp(total);
+  }
+  function cambiarEnCanasto(k, delta){ cambiarLinea(k, delta); renderCart(); }
+  let cnFoco = null;
+  function abrirCanasto(){
+    pintarCanasto();
+    cnFoco = document.activeElement;
+    document.body.classList.add('canasto-abierto');
+    document.body.style.overflow = 'hidden';
+    document.getElementById('cnPanel').setAttribute('aria-hidden','false');
+    setTimeout(function(){ const x = document.querySelector('.cn-x'); if(x) x.focus(); }, 60);
+  }
+  function cerrarCanasto(){
+    if(!document.body.classList.contains('canasto-abierto')) return;
+    document.body.classList.remove('canasto-abierto');
+    document.body.style.overflow = '';
+    document.getElementById('cnPanel').setAttribute('aria-hidden','true');
+    if(cnFoco && cnFoco.focus) try{ cnFoco.focus(); }catch(e){}
+  }
+  function irAProductos(){
+    cerrarCanasto();
+    if(window.PG_PRODUCTOS) return;
+    location.href = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'index.html?productos' : '/productos';
+  }
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') cerrarCanasto(); });
+  // Al agregar algo con un botón "Agregar", el canasto se abre solo (como en Yellowbird)
+  (function(){
+    let antes = 0;
+    const SEL = '.vit-comprar, .t-add, .f-agregar';
+    document.addEventListener('click', function(e){ if(e.target.closest && e.target.closest(SEL)) antes = cartCount(); }, true);
+    document.addEventListener('click', function(e){
+      if(!(e.target.closest && e.target.closest(SEL))) return;
+      if(cartCount() > antes){
+        const b = document.getElementById('canastoBtn'); b.classList.remove('salto'); void b.offsetWidth; b.classList.add('salto');
+        setTimeout(abrirCanasto, 250);
+      }
+    });
+  })();
 
   // --- Checkout (carrito completo) ---
   const checkoutEl = document.getElementById('checkout');
