@@ -1078,6 +1078,70 @@
     .footer .f-logo{order:-1;flex-basis:100%;justify-content:center;background:none}
     .footer .f-logo img{width:76px}
   }
+
+  /* =====================================================================
+     ROLES DE COLOR (un color = un rol)
+     - Comprar / acción principal: rojo relleno, letra crema, sombra sólida. Uno por pantalla.
+     - Sobre fondo rojo: el mismo botón invertido (crema con letra roja).
+     - Secundario: solo borde, sin relleno.
+     - Selectores y filtros: esquinas menos redondas; el elegido en café oscuro con check, nunca rojo.
+     - Información: sin forma de botón (ícono + texto).
+     - Descuento: insignia mostaza, solo junto al precio.
+     ===================================================================== */
+  :root{ --accion:#B80404; --accion-sombra:#5E0202; --oscuro:#2E1006; }
+
+  /* Principal */
+  .cta,.vbtn:not(.sec),.t-add,.f-agregar,.submit,.cart-fab{
+    background:var(--accion)!important;color:var(--crema)!important;border:2px solid var(--accion)!important;
+    box-shadow:0 5px 0 var(--accion-sombra)!important;transition:transform .12s ease,box-shadow .12s ease,background .2s ease!important}
+  .cta:hover,.vbtn:not(.sec):hover,.t-add:hover,.f-agregar:hover,.submit:hover:not(:disabled),.cart-fab:hover{
+    background:#CC1010!important;transform:translateY(-2px);box-shadow:0 7px 0 var(--accion-sombra)!important}
+  .cta:active,.vbtn:not(.sec):active,.t-add:active,.f-agregar:active,.submit:active,.cart-fab:active{transform:translateY(3px);box-shadow:0 2px 0 var(--accion-sombra)!important}
+  .cart-fab:hover{transform:translateX(-50%) translateY(-2px)}
+  .cart-fab:active{transform:translateX(-50%) translateY(3px)}
+  .cta{border-radius:999px!important;border-color:var(--crema)!important}
+  .cta:hover{padding:22px 52px!important}
+  .submit{border-radius:999px;font-family:var(--cond);font-weight:800;text-transform:uppercase;letter-spacing:.05em;font-size:18px}
+  .vbtn em{background:var(--crema)!important;color:var(--accion)!important}
+  .cart-fab .cart-info{color:var(--crema)!important}
+  .cart-fab .cart-go{background:var(--crema)!important;color:var(--accion)!important}
+
+  /* Sobre fondo rojo (Contacto): principal invertido + secundarios con borde */
+  .c-btn{background:transparent;color:var(--crema);border:3px solid rgba(255,243,227,.75)}
+  .c-btn:hover{background:rgba(255,243,227,.12);border-color:var(--crema);color:var(--crema)}
+  .c-btn:first-child{background:var(--crema);color:var(--accion);border-color:var(--crema);box-shadow:0 5px 0 var(--accion-sombra)}
+  .c-btn:first-child:hover{background:#fff;color:var(--accion)}
+
+  /* Secundario: solo borde */
+  .reels-cta{background:transparent!important;color:var(--accion)!important;border:3px solid var(--accion)!important;border-radius:999px!important}
+  .reels-cta:hover{background:rgba(184,4,4,.08)!important}
+  .reels-cta::after,.vit-tienda::after{content:" \2192"}
+  .t-avisa,.f-avisa,.vit-avisame{box-shadow:none!important}
+
+  /* Selectores y filtros */
+  .selector button,.t-tabs button,.t-picor button,.f-ops button{border-radius:10px!important}
+  .selector button.on,.t-tabs button.on,.t-picor button.on,.f-ops button.on{
+    background:var(--oscuro)!important;color:var(--crema)!important;border-color:var(--oscuro)!important}
+  .selector button.on{border-color:var(--crema)!important}
+  .selector button.on::after,.t-tabs button.on::after,.t-picor button.on::after,.f-ops button.on::after{content:"\2713";margin-left:6px;font-weight:800}
+
+  /* Información: sin forma de botón */
+  .orbita .chip span{background:none!important;box-shadow:none!important;padding:0!important;border-radius:0!important;
+    color:var(--crema)!important;text-shadow:0 1px 6px rgba(0,20,50,.8);display:flex!important;align-items:center;gap:6px}
+  .orbita .chip span::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--miel);flex:none}
+  .ico b{background:none!important;border:0!important;width:auto!important;height:auto!important}
+  .ico b svg{stroke:var(--miel)!important;width:34px!important;height:34px!important}
+  .t-fos,.f-fos{background:var(--oscuro)!important}
+
+  .f-cant button{background:var(--oscuro)!important}
+  /* Descuento: insignia mostaza junto al precio */
+  .desc-pct,.pct{display:inline-block;background:var(--miel);color:var(--oscuro);font:800 13px var(--cond);letter-spacing:.04em;padding:3px 9px;border-radius:6px;vertical-align:middle}
+  .t-precio .pct{margin-left:8px;font-size:12px}
+  .f-nota .pct{margin-right:6px}
+  @media (max-width:860px){
+    .ico b svg{width:26px!important;height:26px!important}
+    .orbita .chip span::before{width:5px;height:5px}
+  }
 </style>
 </head>
 <body class="intro-on">
@@ -2176,12 +2240,12 @@
         l.forEach(function(p){
           var el = document.createElement('article');
           el.className = 't-prod' + (p.disp() <= 0 ? ' agotado' : '');
-          el.innerHTML = '<div class="t-foto'+(p.imgs.length>1?' doble':'')+'">'+(p.oferta?'<span class="t-oferta">-10%</span>':'')+'<span class="t-agotado">Agotado</span>'
+          el.innerHTML = '<div class="t-foto'+(p.imgs.length>1?' doble':'')+'">'+'<span class="t-agotado">Agotado</span>'
             + p.imgs.map(function(src){ return '<img src="'+src+'" alt="'+p.nombre+'" loading="lazy" />'; }).join('') + '</div>'
             + '<div class="t-body"><div class="t-cat">'+p.cat+'</div><h3 class="t-nom">'+p.nombre+'</h3>'
             + (p.fos.length ? '<div class="t-fos">'+fos(p.fos)+'</div>' : '')
             + '<div class="t-det">'+p.det+'</div>'
-            + '<div class="t-pie"><div class="t-precio">'+p.precio+'<s>'+p.antes+'</s></div>'
+            + '<div class="t-pie"><div class="t-precio">'+p.precio+'<s>'+p.antes+'</s>'+(p.oferta?'<span class="pct">-10%</span>':'')+'</div>'
             + '<button type="button" class="t-add">Agregar</button><button type="button" class="t-avisa">Avísame</button></div></div>';
           el.querySelectorAll('.t-foto, .t-nom').forEach(function(z){ z.style.cursor='pointer'; z.onclick = function(){ location.href = window.fichaUrl(p.id); }; });
           var b = el.querySelector('.t-add');
@@ -2233,7 +2297,7 @@
           var v = (PACKS.concat(SALSAS)).filter(function(x){ return x.id===o.id; })[0];
           root.querySelector('.f-desc').textContent = v ? v.desc : '';
           root.querySelector('.f-precio').innerHTML = p.precio+' <s>'+p.antes+'</s>';
-          root.querySelector('.f-nota').textContent = p.oferta ? '10% de descuento' : 'Lleva 2 o más y ahorra 10%';
+          root.querySelector('.f-nota').innerHTML = p.oferta ? '<span class="pct">-10%</span>descuento incluido' : 'Lleva 2 o más y ahorra 10%';
           root.querySelector('.f-detalles').innerHTML = '<ul>'+o.det.map(function(d){ return '<li>'+d+'</li>'; }).join('')+'</ul>';
           var mins = root.querySelector('.f-miniaturas'); mins.innerHTML = '';
           o.fotos.forEach(function(src,j){ var b=document.createElement('button'); b.type='button'; b.setAttribute('aria-label','Foto '+(j+1)); b.innerHTML='<img src="'+src+'" alt="" loading="lazy" />'; b.onclick=function(){ verFoto(j); }; mins.appendChild(b); });
