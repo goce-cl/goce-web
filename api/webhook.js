@@ -3,6 +3,8 @@
 // y si está aprobado marcamos el pedido como "pagado" y descontamos stock.
 // Es IDEMPOTENTE: aunque MP avise varias veces, se procesa una sola vez.
 
+const { avisarVenta } = require("../lib/aviso-venta");
+
 const MP_TOKEN = process.env.MP_ACCESS_TOKEN || "";
 const SB = process.env.SUPABASE_URL || "";
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -99,6 +101,9 @@ module.exports = async (req, res) => {
       const demand = {};
       parseItems(rows[0].items).forEach(it => { demand[it.id] = (demand[it.id] || 0) + it.qty; });
       await Promise.all(Object.keys(demand).map(id => descontar(id, demand[id])));
+      // Aviso por correo a Enrique y Gonzalo (una sola vez por venta). Si falla, no
+      // afecta el pago ni el stock.
+      try { await avisarVenta(rows[0], monto); } catch (e) {}
     }
 
     // Marcar pagado en Google (idempotente en Apps Script: si ya está, no hace nada).
