@@ -158,10 +158,17 @@
   @keyframes introFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
   body.intro-on{overflow:hidden}
   @media (prefers-reduced-motion:reduce){ #intro{display:none} }
+  /* Cortina al elegir un link del menú (igual que en el resto del sitio) */
+  #cortina{position:fixed;z-index:9000;background:#1F7FCC url(/cielo.jpg) center top/540px auto repeat;display:none;justify-content:center;align-items:flex-start;
+    box-sizing:border-box;overflow:hidden;pointer-events:none}
+  #cortina.on{display:flex;pointer-events:auto}
+  #cortina.anim,#cortina.anim img{transition:top .7s cubic-bezier(.75,0,.2,1),left .7s cubic-bezier(.75,0,.2,1),width .7s cubic-bezier(.75,0,.2,1),height .7s cubic-bezier(.75,0,.2,1)}
+  #cortina img{display:block;height:auto;position:absolute}
 </style>
 </head>
 <body class="intro-on">
   <div id="intro" aria-hidden="true"><img src="/favicon.png" alt="" /></div>
+  <div id="cortina" aria-hidden="true"><img src="/favicon.png" alt="" /></div>
 
   <header class="nav">
     <nav class="nav-side">
@@ -321,6 +328,7 @@
     {
       slug: "tacos-salame",
       foto: "/recetas/tacos-poster.jpg",
+      ig: "https://www.instagram.com/reel/Dczr6VgOVPk/",
       titulo: "Tacos de salame con GOCE Hot Honey",
       emoji: "",
       salsa: "Ambas",
@@ -535,6 +543,39 @@
     }, 1250);
     setTimeout(function(){ document.body.classList.remove('intro-on'); }, 2050);
     setTimeout(function(){ intro.classList.add('done'); setTimeout(function(){ intro.remove(); }, 400); }, 2250);
+  })();
+</script>
+<script>
+  // Cortina del menú: la pestaña del logo crece hasta tapar todo y luego se carga la otra página
+  (function(){
+    var cortina = document.getElementById('cortina'), ocupada = false;
+    var sinAnim = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function ponerEn(r){ cortina.style.top=r.top+'px'; cortina.style.left=r.left+'px'; cortina.style.width=r.width+'px'; cortina.style.height=r.height+'px'; }
+    function ponerImg(t,l,w){ var ci = cortina.querySelector('img'); ci.style.top=t+'px'; ci.style.left=l+'px'; ci.style.width=w+'px'; }
+    function cubrir(listo){
+      var logo = document.querySelector('.nav-logo'), img = logo && logo.querySelector('img');
+      if(!logo || !img){ listo(); return; }
+      var r = logo.getBoundingClientRect(), ri = img.getBoundingClientRect();
+      cortina.classList.remove('anim'); ponerEn(r); ponerImg(ri.top-r.top, ri.left-r.left, ri.width); cortina.classList.add('on');
+      void cortina.offsetWidth;
+      cortina.classList.add('anim');
+      ponerEn({top:0,left:0,width:window.innerWidth,height:window.innerHeight});
+      var w = Math.min(window.innerWidth*0.42, 180); ponerImg((window.innerHeight-w)/2, (window.innerWidth-w)/2, w);
+      setTimeout(listo, 750);
+    }
+    document.querySelectorAll('.nav a, .footer nav a, .f-logo').forEach(function(a){
+      a.addEventListener('click', function(ev){
+        if(sinAnim || ocupada || !cortina) return;
+        if(ev.metaKey || ev.ctrlKey || ev.shiftKey || a.target === '_blank') return;
+        var href = a.getAttribute('href') || '';
+        if(!href || href.charAt(0) === '#') return;
+        if(href === '/recetas' || href === '/recetas/'){ ev.preventDefault(); window.scrollTo({top:0, behavior:'smooth'}); return; }
+        ev.preventDefault(); ocupada = true;
+        cubrir(function(){ location.href = href; });
+      });
+    });
+    // Si vuelve atrás, que no quede la cortina puesta
+    window.addEventListener('pageshow', function(e){ if(e.persisted && cortina){ cortina.classList.remove('on','anim'); ocupada = false; } });
   })();
 </script>
 </body>
