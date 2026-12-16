@@ -1195,6 +1195,7 @@
   .res-del{grid-column:1/-1;justify-self:start;background:none;border:0;padding:0;color:#ffcf9e;font-size:13px;text-decoration:underline;cursor:pointer}
   .res-line.res-tip{color:#ffcf9e;font-size:13px;margin-top:8px}
   #checkout .res-line.res-desc{margin-top:8px}
+  .res-item .res-nom small{display:block;font-weight:400;font-size:12.5px;color:rgba(255,255,255,.7)}
 </style>
 </head>
 <body class="intro-on">
@@ -1720,9 +1721,31 @@
   // Datos de retiro en tienda (se muestran al elegir "Retiro"). EDITA con tu dirección y horario reales.
   const RETIRO_INFO = "<b>Retiro en Bicka Café</b><br>Av. Luis Pasteur 6156, Vitacura<br>Lun a Vie: 7:30 a 19:30 · Sáb y Dom: 9:30 a 19:30<br>Te contactaremos para coordinar el retiro.";
   const STOCK   = {};                 // se llena con el backend
+  // La canasta guarda lo que la persona eligió (packs y botellas sueltas).
+  // "cart" son las botellas que resultan de eso: es lo que se cobra y se descuenta del stock.
+  const LINEAS = {
+    gozador:   { nombre:'Pack Gozador',          det:'1 Original + 1 Extra Hot', suave:1, extrahot:1 },
+    packsuave: { nombre:'Pack Doble Original',   det:'2 Originales',             suave:2, extrahot:0 },
+    packextra: { nombre:'Pack Doble Extra Hot',  det:'2 Extra Hot',              suave:0, extrahot:2 },
+    suave:     { nombre:'Hot Honey Original',    det:'',                         suave:1, extrahot:0 },
+    extrahot:  { nombre:'Hot Honey Extra Hot',   det:'',                         suave:0, extrahot:1 }
+  };
+  const canasta = { gozador:0, packsuave:0, packextra:0, suave:0, extrahot:0 };
   const cart    = { suave:0, extrahot:0 };
+  function recalcCart(){
+    cart.suave = 0; cart.extrahot = 0;
+    Object.keys(canasta).forEach(function(k){ cart.suave += canasta[k]*LINEAS[k].suave; cart.extrahot += canasta[k]*LINEAS[k].extrahot; });
+  }
+  // Suma o resta unidades de una línea; no deja pasar el stock disponible (máx. 6 por sabor)
+  function cambiarLinea(k, delta){
+    const n = Math.max(0, (canasta[k]||0) + delta);
+    const s = cart.suave + (n-(canasta[k]||0))*LINEAS[k].suave, e = cart.extrahot + (n-(canasta[k]||0))*LINEAS[k].extrahot;
+    if(delta > 0 && (s > maxFor('suave') || e > maxFor('extrahot'))) return false;
+    canasta[k] = n; recalcCart(); return true;
+  }
+  function cabeLinea(k){ return cart.suave + LINEAS[k].suave <= maxFor('suave') && cart.extrahot + LINEAS[k].extrahot <= maxFor('extrahot'); }
   // El carrito se guarda en la sesión para no perderlo al pasar del inicio a Productos
-  try{ const g = JSON.parse(sessionStorage.getItem('goce_cart')||'null'); if(g){ cart.suave = Math.max(0, Math.min(6, g.suave|0)); cart.extrahot = Math.max(0, Math.min(6, g.extrahot|0)); } }catch(e){}
+  try{ const g = JSON.parse(sessionStorage.getItem('goce_canasta')||'null'); if(g){ Object.keys(canasta).forEach(function(k){ canasta[k] = Math.max(0, Math.min(6, g[k]|0)); }); recalcCart(); } }catch(e){}
   let envioSel  = 'despacho';
   const clp = n => '$' + Number(n).toLocaleString('es-CL');
 
@@ -1747,21 +1770,20 @@
   }
   // Botón "Agregar al carrito" del Pack Gozador = 1 de cada una
   function addPack(){
-    cart.suave    = Math.min((cart.suave||0)+1,    maxFor('suave'));
-    cart.extrahot = Math.min((cart.extrahot||0)+1, maxFor('extrahot'));
+    cambiarLinea('gozador', 1);
     trackOnce('add_to_cart', 'combo-gozador');
     renderCart();
   }
   // Botón del Pack Doble Suave = 2 Suave
   function addPackSuave(){
-    cart.suave = Math.min((cart.suave||0)+2, maxFor('suave'));
+    cambiarLinea('packsuave', 1);
     trackOnce('add_to_cart', 'combo-original');
     renderCart();
   }
 
   // Botón del Pack Doble Extra Hot = 2 Extra Hot
   function addPackExtra(){
-    cart.extrahot = Math.min((cart.extrahot||0)+2, maxFor('extrahot'));
+    cambiarLinea('packextra', 1);
     trackOnce('add_to_cart', 'combo-extra');
     renderCart();
   }
@@ -1777,7 +1799,7 @@
       if(stk === null) return;
       // Solo marcamos "agotado" cuando ya no queda stock (sin barra ni contador)
       card.classList.remove('agotado');
-      if(stk <= 0){ card.classList.add('agotado'); cart[id] = 0; }
+      if(stk <= 0){ card.classList.add('agotado'); Object.keys(LINEAS).forEach(function(k){ if(k===id || (id==='pack'&&k==='gozador') || LINEAS[k][id]) canasta[k] = 0; }); recalcCart(); }
     });
     // Banner global de lista de espera cuando NO queda ninguna salsa
     const sStk = STOCK.suave ? STOCK.suave.stock : null;
@@ -1877,7 +1899,7 @@
   // --- Carrito ---
   function setCart(id, delta){
     // El backend revalida el stock al pagar. maxFor limita según lo cargado.
-    cart[id] = Math.max(0, Math.min((cart[id]||0) + delta, maxFor(id)));
+    cambiarLinea(id, delta);
     if(delta > 0) trackOnce('add_to_cart', id);
     renderCart();
   }
@@ -1889,13 +1911,15 @@
       const n = card.querySelector('[data-qty]');
       if(n) n.textContent = cart[id] || 0;
     });
-    try{ sessionStorage.setItem('goce_cart', JSON.stringify(cart)); }catch(e){}
+    try{ sessionStorage.setItem('goce_canasta', JSON.stringify(canasta)); }catch(e){}
     const bar = document.getElementById('cartBar');
     const info = document.getElementById('cartInfo');
     const c = cartCount();
     if(c > 0){
       bar.hidden = false;
-      info.textContent = c + (c === 1 ? ' botella · ' : ' botellas · ') + clp(productosConDescuento());
+      const np = canasta.gozador + canasta.packsuave + canasta.packextra, nb = canasta.suave + canasta.extrahot;
+      const partes = []; if(np) partes.push(np + (np === 1 ? ' pack' : ' packs')); if(nb) partes.push(nb + (nb === 1 ? ' botella' : ' botellas'));
+      info.textContent = partes.join(' + ') + ' · ' + clp(productosConDescuento());
     } else { bar.hidden = true; }
   }
 
@@ -1914,22 +1938,22 @@
   function closeCheckout(){ checkoutEl.classList.remove('open'); document.body.style.overflow=''; }
   // Resumen del pedido con cantidades editables (+ / − / eliminar). Cuenta botellas.
   function renderResumen(){
-    const nombres = { suave:'Hot Honey Original', extrahot:'Hot Honey Extra Hot' };
     let html = '';
-    ['suave','extrahot'].forEach(function(id){
-      const n = cart[id]||0; if(n<=0) return;
-      html += '<div class="res-item"><span class="res-nom">'+nombres[id]+'</span>'
-        + '<span class="res-qty"><button type="button" aria-label="Quitar una" onclick="cambiarEnPedido(\''+id+'\',-1)">&minus;</button><b>'+n+'</b>'
-        + '<button type="button" aria-label="Agregar una"'+(n>=maxFor(id)?' disabled':'')+' onclick="cambiarEnPedido(\''+id+'\',1)">+</button></span>'
-        + '<span class="res-precio">'+clp(n*PRECIO)+'</span>'
-        + '<button type="button" class="res-del" onclick="cambiarEnPedido(\''+id+'\',-'+n+')">Eliminar</button></div>';
+    Object.keys(LINEAS).forEach(function(k){
+      const n = canasta[k]||0; if(n<=0) return;
+      const L = LINEAS[k], precio = n*(L.suave+L.extrahot)*PRECIO;
+      html += '<div class="res-item"><span class="res-nom">'+L.nombre+(L.det?'<small>'+L.det+'</small>':'')+'</span>'
+        + '<span class="res-qty"><button type="button" aria-label="Quitar uno" onclick="cambiarEnPedido(\''+k+'\',-1)">&minus;</button><b>'+n+'</b>'
+        + '<button type="button" aria-label="Agregar uno"'+(cabeLinea(k)?'':' disabled')+' onclick="cambiarEnPedido(\''+k+'\',1)">+</button></span>'
+        + '<span class="res-precio">'+clp(precio)+'</span>'
+        + '<button type="button" class="res-del" onclick="cambiarEnPedido(\''+k+'\',-'+n+')">Eliminar</button></div>';
     });
     if(descuento()>0) html += '<div class="res-line res-desc"><span>Descuento 10% (2 o más botellas)</span><span>&minus;'+clp(descuento())+'</span></div>';
     else html += '<div class="res-line res-tip"><span>Lleva 2 o más botellas y ahorra 10%</span></div>';
     document.getElementById('co-resumen').innerHTML = html;
   }
-  function cambiarEnPedido(id, delta){
-    setCart(id, delta);
+  function cambiarEnPedido(k, delta){
+    cambiarLinea(k, delta); renderCart();
     if(cartCount() <= 0){ closeCheckout(); return; }
     renderResumen(); updateTotal();
   }
