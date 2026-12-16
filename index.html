@@ -893,7 +893,7 @@
   body.pg-productos .nav{background:linear-gradient(rgba(6,45,100,.18),rgba(6,45,100,.18)),#1F7FCC url(cielo.jpg) center top/540px auto repeat;box-shadow:0 2px 12px rgba(0,30,70,.25)}
   .t-head{background:var(--miel);padding:190px 28px 30px;border-bottom:3px solid var(--cafe)}
   .t-head>*{max-width:1240px;margin-left:auto;margin-right:auto}
-  .t-head h1{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--cafe);font-size:clamp(64px,11vw,150px);line-height:.9}
+  .t-head .t-titulo{font-family:var(--display);font-weight:400;text-transform:uppercase;color:var(--cafe);font-size:clamp(64px,11vw,150px);line-height:.9}
   .t-promo{font:700 clamp(15px,1.8vw,19px) var(--cond);text-transform:uppercase;letter-spacing:.04em;margin-top:10px}
   .t-promo b{color:var(--cafe-2)}
   .filtros{margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
@@ -1209,6 +1209,18 @@
       window.PG_FICHA = m ? m[1] : (q ? q[1] : null);
       if(window.PG_FICHA){ document.body.classList.add('pg-productos','pg-ficha'); document.title = (window.PG_FICHA==='packs' ? 'Packs' : 'Salsas') + ' | GOCE Hot Honey'; }
     })();
+    /* Un solo título principal (h1) por página: el de la portada, el de Productos o el nombre del producto */
+    document.addEventListener('DOMContentLoaded', function(){
+      function cambiarTag(el, tag){
+        if(!el) return; var n = document.createElement(tag);
+        for(var i=0;i<el.attributes.length;i++) n.setAttribute(el.attributes[i].name, el.attributes[i].value);
+        while(el.firstChild) n.appendChild(el.firstChild);
+        el.parentNode.replaceChild(n, el);
+      }
+      if(!window.PG_PRODUCTOS && !window.PG_FICHA) return;
+      cambiarTag(document.querySelector('h1.hero-title'), 'div');
+      cambiarTag(document.querySelector(window.PG_FICHA ? 'h2.f-nombre' : 'h2.t-titulo'), 'h1');
+    });
   </script>
   <div id="intro" aria-hidden="true"><img src="favicon.png" alt="" /></div>
   <script>try{if(sessionStorage.getItem("goce_cortina")){sessionStorage.removeItem("goce_cortina");document.documentElement.classList.add("desde-cortina");}}catch(e){}</script>
@@ -1412,7 +1424,7 @@
     </div>
     <div class="f-info">
       <nav class="f-migas"><a href="/productos">Productos</a> / <span class="f-tipo"></span></nav>
-      <h1 class="f-nombre"></h1>
+      <h2 class="f-nombre"></h2>
       <div class="f-fos"></div>
       <p class="f-desc"></p>
       <div class="f-opciones">
@@ -1445,7 +1457,7 @@
 
   <section class="tienda" id="tienda" aria-label="Productos">
     <header class="t-head">
-      <h1>Productos</h1>
+      <h2 class="t-titulo">Productos</h2>
       <p class="t-promo">Lleva <b>2 o más</b> y ahorra <b>10%</b> · Envío a todo Chile según tu región</p>
       <div class="filtros">
         <div class="t-tabs">
@@ -1530,25 +1542,13 @@
         <p class="sub">Suscríbete y entérate de novedades, sorteos y promos</p>
         <form id="joinForm" onsubmit="return handleSubmit(event)">
           <div class="field">
-            <label for="nombre">Nombre completo</label>
-            <input id="nombre" type="text" required placeholder="Tu nombre" />
-          </div>
-          <div class="field">
             <label for="correo">Correo electrónico</label>
-            <input id="correo" type="email" required placeholder="tucorreo@ejemplo.com" />
-          </div>
-          <div class="field">
-            <label for="telefono">Teléfono</label>
-            <input id="telefono" type="tel" required placeholder="+56 9 1234 5678" />
-          </div>
-          <div class="field">
-            <label for="direccion">Perfil de Instagram / TikTok</label>
-            <input id="direccion" type="text" required autocomplete="off" placeholder="@tu_usuario" />
+            <input id="correo" type="email" required autocomplete="email" placeholder="tucorreo@ejemplo.com" />
           </div>
 
           <label class="terms">
             <input type="checkbox" id="acepto" required />
-            <span>Acepto los <a onclick="showTerms()">Términos y Condiciones</a></span>
+            <span>Acepto los <a href="#" role="button" onclick="showTerms();return false;">Términos y Condiciones</a></span>
           </label>
 
           <button class="submit" type="submit">Suscribirme</button>
@@ -2099,10 +2099,10 @@
     e.preventDefault();
     const btn = document.querySelector('#joinForm .submit');
     const data = {
-      nombre:    document.getElementById('nombre').value.trim(),
+      nombre:    '',
       correo:    document.getElementById('correo').value.trim(),
-      telefono:  document.getElementById('telefono').value.trim(),
-      direccion: document.getElementById('direccion').value.trim(),
+      telefono:  '',
+      direccion: '',
       fecha:     new Date().toLocaleString('es-CL')
     };
 

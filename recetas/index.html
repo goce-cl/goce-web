@@ -463,7 +463,7 @@
     const card = document.createElement('div');
     card.className = 'card';
     card.onclick = function(){ abrirReceta(i); };
-    const portada = '<div class="foto"><img class="foto-img" src="'+r.foto+'" alt="'+r.titulo+'" loading="lazy" /><span class="play-badge">Ver receta &rarr;</span></div>';
+    const portada = '<div class="foto"><img class="foto-img" src="'+r.foto+'" alt="Foto de la receta '+r.titulo+'" loading="lazy" /><span class="play-badge">Ver receta &rarr;</span></div>';
     card.innerHTML = portada +
       '<div class="body"><h3>'+r.titulo+'</h3>'+
       '<div class="chips"><span class="chip salsa">'+salsaLabel(r.salsa)+'</span>'+
@@ -476,7 +476,7 @@
   function abrirReceta(i){
     const r = RECETAS[i];
     const media = document.getElementById('mMedia');
-    media.innerHTML = '<div class="m-foto-wrap"><img class="m-img" src="'+r.foto+'" alt="'+r.titulo+'" />'+
+    media.innerHTML = '<div class="m-foto-wrap"><img class="m-img" src="'+r.foto+'" alt="Foto de la receta '+r.titulo+'" />'+
       (r.ig ? '<a class="m-reel" href="'+r.ig+'" target="_blank" rel="noopener">Ver el reel en Instagram &rarr;</a>' : '')+'</div>';
     const ing = r.ingredientes.map(function(x){ return '<li>'+x+'</li>'; }).join('');
     const pas = r.pasos.map(function(x){ return '<li>'+x+'</li>'; }).join('');
