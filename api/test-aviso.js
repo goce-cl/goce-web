@@ -8,11 +8,14 @@ const TOKEN = process.env.SYNC_TOKEN || "";
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method !== "POST") { res.status(405).json({ ok: false, error: "method" }); return; }
+  // En la versión de prueba (Preview) el sitio ya está protegido por el login de Vercel,
+  // así que basta con abrir /api/test-aviso. En goce.cl (Production) exige el token.
+  const esPreview = process.env.VERCEL_ENV === "preview";
+  if (!esPreview && req.method !== "POST") { res.status(405).json({ ok: false, error: "method" }); return; }
   try {
     const d = (typeof req.body === "string") ? JSON.parse(req.body || "{}") : (req.body || {});
     const token = d.token || (req.query && req.query.k) || "";
-    if (!TOKEN || token !== TOKEN) { res.status(403).json({ ok: false }); return; }
+    if (!esPreview && (!TOKEN || token !== TOKEN)) { res.status(403).json({ ok: false }); return; }
     const r = await avisarVenta({
       order_id: "PRUEBA", detalle: "PRUEBA: Pack Gozador x1", envio: "despacho",
       nombre: "Cliente de prueba", telefono: "+56 9 0000 0000", email: "prueba@ejemplo.com",
