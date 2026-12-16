@@ -61,8 +61,32 @@ async function descontar(id, qty) {
   } catch (e) {}
 }
 
+// Prueba del aviso de venta (venta ficticia). Va dentro del webhook porque el plan
+// Hobby de Vercel permite máximo 12 funciones.
+//  - Versión de prueba (Preview, protegida por el login de Vercel): abrir /api/webhook?prueba=aviso
+//  - goce.cl: POST /api/webhook?prueba=aviso con { "token": SYNC_TOKEN }
+async function pruebaAviso(req, res) {
+  const esPreview = process.env.VERCEL_ENV === "preview";
+  if (!esPreview) {
+    const d = (typeof req.body === "string") ? (() => { try { return JSON.parse(req.body || "{}"); } catch (e) { return {}; } })() : (req.body || {});
+    const TOKEN = process.env.SYNC_TOKEN || "";
+    if (req.method !== "POST" || !TOKEN || d.token !== TOKEN) { res.status(403).json({ ok: false }); return; }
+  }
+  try {
+    const r = await avisarVenta({
+      order_id: "PRUEBA", detalle: "PRUEBA: Pack Gozador x1", envio: "despacho",
+      nombre: "Cliente de prueba", telefono: "+56 9 0000 0000", email: "prueba@ejemplo.com",
+      direccion: "Calle Falsa 123", comuna: "Vitacura", region: "Metropolitana"
+    }, 17990);
+    res.status(200).json(r);
+  } catch (e) {
+    res.status(200).json({ ok: false, error: String(e.message || e) });
+  }
+}
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
+  if (req.query && req.query.prueba === "aviso") { await pruebaAviso(req, res); return; }
   try {
     const paymentId = await getPaymentId(req);
     if (!paymentId) { res.status(200).send("sin id"); return; }
