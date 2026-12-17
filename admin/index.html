@@ -252,9 +252,10 @@
   .ocultarlink{font-size:10px;color:#c9ced5;cursor:pointer;margin-left:8px;white-space:nowrap}
   .ocultarlink:hover{color:var(--err);text-decoration:underline}
   .ocultarlink.restaurar{color:var(--accent);font-weight:700}
-  .kebab{border:none;background:none;color:#c9ced5;cursor:pointer;font-size:18px;line-height:.6;padding:1px 8px;margin-left:6px;border-radius:6px}
+  .movcell{position:relative;padding-right:30px}
+  .kebab{position:absolute;top:7px;right:6px;border:none;background:none;color:#c9ced5;cursor:pointer;font-size:18px;line-height:.7;padding:2px 7px;border-radius:6px}
   .kebab:hover{background:#eef0f3;color:var(--dim)}
-  .rowmenu{display:inline-flex;align-items:center;gap:6px;margin-left:8px;font-size:11px;color:var(--dim);white-space:nowrap}
+  .rowmenu{position:absolute;top:5px;right:6px;z-index:5;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;max-width:230px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:11px;color:var(--dim);box-shadow:0 2px 10px rgba(0,0,0,.1)}
   .menuconfirm{border:1px solid var(--err);background:var(--err);color:#fff;border-radius:6px;cursor:pointer;padding:4px 10px;font-size:11px;line-height:1}
   .menucancel{border:1px solid var(--line);background:#fff;color:var(--dim);border-radius:6px;cursor:pointer;padding:4px 10px;font-size:11px;line-height:1}
   .rowoculta{opacity:.7}
@@ -304,8 +305,8 @@
   /* notas por movimiento */
   td .nota{color:#8a94a1;font-style:italic;margin-top:2px}
   td .nota .ed{color:var(--accent);cursor:pointer;font-style:normal;text-decoration:underline;margin-left:5px}
-  td .addnota{color:#c2c8d0;cursor:pointer;margin-top:2px;display:inline-block}
-  td .addnota:hover{color:var(--accent)}
+  td .addnota{color:var(--accent);cursor:pointer;margin-top:5px;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;line-height:1}
+  td .addnota:hover{background:#eef3fb;border-color:var(--accent)}
   .notaedit{display:flex;gap:5px;margin-top:4px;align-items:center}
   .notain{padding:5px 8px !important;min-width:170px}
   .notabtn{border:1px solid var(--line);background:#fff;border-radius:7px;cursor:pointer;padding:5px 9px;font-size:12px;color:var(--dim);line-height:1}
@@ -862,7 +863,7 @@
         }
         return '<tr'+(filtro==="ocultas"?' class="rowoculta"':'')+'><td>'+fecha(x.fecha)+'</td>'
           + '<td><span class="pill" style="color:'+b.color+'">'+b.label+'</span></td>'
-          + '<td class="mini"><div>'+esc(detalle)+'</div>'+(subMeta?('<div class="submeta">'+esc(subMeta)+'</div>'):'')+notaHtml+' '+okBtn+extraHtml+'</td>'
+          + '<td class="mini movcell"><div>'+esc(detalle)+'</div>'+(subMeta?('<div class="submeta">'+esc(subMeta)+'</div>'):'')+notaHtml+' '+okBtn+extraHtml+'</td>'
           + '<td class="r '+(x.credito?"amt":"z")+'" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
           + '<td class="r '+(x.debito?"amt":"z")+'" style="color:var(--err)">'+(x.debito?clp(x.debito):"—")+'</td></tr>';
       }).join("") : '<tr><td colspan="5" class="mini" style="padding:18px;text-align:center">Sin resultados para este filtro o búsqueda.</td></tr>';
