@@ -252,6 +252,11 @@
   .ocultarlink{font-size:10px;color:#c9ced5;cursor:pointer;margin-left:8px;white-space:nowrap}
   .ocultarlink:hover{color:var(--err);text-decoration:underline}
   .ocultarlink.restaurar{color:var(--accent);font-weight:700}
+  .kebab{border:none;background:none;color:#c9ced5;cursor:pointer;font-size:18px;line-height:.6;padding:1px 8px;margin-left:6px;border-radius:6px}
+  .kebab:hover{background:#eef0f3;color:var(--dim)}
+  .rowmenu{display:inline-flex;align-items:center;gap:6px;margin-left:8px;font-size:11px;color:var(--dim);white-space:nowrap}
+  .menuconfirm{border:1px solid var(--err);background:var(--err);color:#fff;border-radius:6px;cursor:pointer;padding:4px 10px;font-size:11px;line-height:1}
+  .menucancel{border:1px solid var(--line);background:#fff;color:var(--dim);border-radius:6px;cursor:pointer;padding:4px 10px;font-size:11px;line-height:1}
   .rowoculta{opacity:.7}
   /* control de transferencias */
   .tctl{flex-wrap:wrap;gap:6px}
@@ -613,6 +618,7 @@
   var saldoEdit = false;
   var NOTAS = {};          // notas por movimiento { clave: texto }
   var notaEdit = null;     // clave del movimiento que se está editando
+  var menuOpen = "";       // clave del movimiento cuyo menú "⋯" está abierto (acciones poco usadas, ej. marcar como prueba)
   var MAYORISTA = {};      // ventas marcadas como mayorista { clave: 1 }
   var GASTOCAT = {};       // categoría de gastos pagados con MP { clave: categoria }
   var CATS = ["Miel","Ingredientes","Botellas y tapas","Etiquetas y packaging","Publicidad","Envíos y logística","Artefactos","Abogados","Contabilidad","Arriendo","Softwares y suscripciones","Otros"];
@@ -777,7 +783,7 @@
       Array.prototype.forEach.call(document.querySelectorAll(".chip"), function(c){
         c.addEventListener("click", function(){
           var k=c.getAttribute("data-f");
-          filtro=k; renderFlujo();
+          filtro=k; menuOpen=""; renderFlujo();
         });
       });
       var q = busqueda.trim().toLowerCase();
@@ -846,9 +852,14 @@
             + '<optgroup label="Gasto personal">' + CATRETIRO.map(function(c){ return '<option'+(pc===c?" selected":"")+'>'+c+'</option>'; }).join("") + '</optgroup>';
           extraHtml = '<div class="rowctl"><span class="canaltag">🏦 Retiro</span><select class="catsel paysel" data-po="'+esc(key)+'">'+op+'</select></div>';
         }
-        var okBtn = (filtro==="ocultas")
-          ? '<span class="ocultarlink restaurar" data-ok="'+esc(key)+'">♻️ restaurar</span>'
-          : '<span class="ocultarlink" data-ok="'+esc(key)+'" title="Marcarla como prueba y ocultarla del panel">🗑️ prueba</span>';
+        var okBtn;
+        if(filtro==="ocultas"){
+          okBtn = '<span class="ocultarlink restaurar" data-ok="'+esc(key)+'">♻️ restaurar</span>';
+        } else if(menuOpen===key){
+          okBtn = '<span class="rowmenu">🗑️ ¿Marcar como prueba? <button class="menuconfirm" data-ok="'+esc(key)+'">Ocultar</button><button class="menucancel">Cancelar</button></span>';
+        } else {
+          okBtn = '<button class="kebab" data-menu="'+esc(key)+'" aria-label="Más acciones" title="Más acciones">⋯</button>';
+        }
         return '<tr'+(filtro==="ocultas"?' class="rowoculta"':'')+'><td>'+fecha(x.fecha)+'</td>'
           + '<td><span class="pill" style="color:'+b.color+'">'+b.label+'</span></td>'
           + '<td class="mini"><div>'+esc(detalle)+'</div>'+(subMeta?('<div class="submeta">'+esc(subMeta)+'</div>'):'')+notaHtml+' '+okBtn+extraHtml+'</td>'
@@ -857,10 +868,19 @@
       }).join("") : '<tr><td colspan="5" class="mini" style="padding:18px;text-align:center">Sin resultados para este filtro o búsqueda.</td></tr>';
       $("count").textContent = (filtro==="todos" && !q) ? (counted.length + " movimientos") : (vista.length + " de " + counted.length);
       Array.prototype.forEach.call(document.querySelectorAll(".notaopen"), function(el){
-        el.addEventListener("click", function(){ notaEdit = el.getAttribute("data-key"); renderFlujo(); });
+        el.addEventListener("click", function(){ notaEdit = el.getAttribute("data-key"); menuOpen=""; renderFlujo(); });
       });
       Array.prototype.forEach.call(document.querySelectorAll(".ocultarlink"), function(el){
         el.addEventListener("click", function(){ var k=el.getAttribute("data-ok"); if(el.classList.contains("restaurar")) restaurarMov(k); else ocultarMov(k); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".kebab"), function(el){
+        el.addEventListener("click", function(){ var k=el.getAttribute("data-menu"); menuOpen = (menuOpen===k) ? "" : k; renderFlujo(); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".menuconfirm"), function(el){
+        el.addEventListener("click", function(){ menuOpen=""; ocultarMov(el.getAttribute("data-ok")); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".menucancel"), function(el){
+        el.addEventListener("click", function(){ menuOpen=""; renderFlujo(); });
       });
       Array.prototype.forEach.call(document.querySelectorAll(".mayotog"), function(el){
         el.addEventListener("click", function(){ toggleMayorista(el.getAttribute("data-may")); });
