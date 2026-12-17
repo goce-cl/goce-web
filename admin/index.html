@@ -1829,17 +1829,39 @@
   }
   function graficoDias(d){
     if(!d.length) return '<div class="wvacio">Sin visitas en este período.</div>';
-    var W=760, H=200, pl=34, pr=10, pt=12, pb=26, max=1;
+    // Línea con puntos, grilla y títulos de ejes (estilo pedido)
+    var W=760, H=300, pl=64, pr=24, pt=44, pb=62, max=1;
     d.forEach(function(x){ if(x.visitantes>max) max=x.visitantes; });
-    var paso = Math.pow(10, Math.floor(Math.log10(max))) ; var tope = Math.ceil(max/paso)*paso; if(tope<5) tope=5;
-    var bw = (W-pl-pr)/d.length, h='';
-    for(var g=0; g<=4; g++){ var y = pt + (H-pt-pb)*(1-g/4); h += '<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#eef0f2"/><text x="'+(pl-6)+'" y="'+(y+4)+'" font-size="10" fill="#697586" text-anchor="end">'+Math.round(tope*g/4)+'</text>'; }
-    var cada = Math.max(1, Math.ceil(d.length/10));
+    var paso = max<=5 ? 1 : max<=10 ? 2 : max<=25 ? 5 : max<=50 ? 10 : max<=125 ? 25 : max<=250 ? 50 : 100;
+    var tope = Math.ceil(max/paso)*paso; if(tope===max) tope += paso;
+    var gw = W-pl-pr, gh = H-pt-pb, n = d.length;
+    function X(i){ return pl + (n===1 ? gw/2 : gw*i/(n-1)); }
+    function Y(v){ return pt + gh*(1 - v/tope); }
+    var h = '<text x="'+pl+'" y="22" font-size="14" font-weight="700" fill="#1b1f24">Evolución de las visitas</text>';
+    // grilla horizontal + valores
+    for(var v=0; v<=tope; v+=paso){
+      h += '<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="#d9dce1" stroke-width="1"/>'
+        + '<text x="'+(pl-10)+'" y="'+(Y(v)+4).toFixed(1)+'" font-size="12" fill="#444" text-anchor="end">'+v+'</text>';
+    }
+    // grilla vertical + fechas
+    var cada = Math.max(1, Math.ceil(n/8));
     d.forEach(function(x,i){
-      var bh = (H-pt-pb)*x.visitantes/tope, xx = pl + i*bw + bw*0.15, ww = Math.max(2, bw*0.7);
+      if(i % cada !== 0 && i !== n-1) return;
       var f = x.fecha.slice(8,10)+"/"+x.fecha.slice(5,7);
-      h += '<rect x="'+xx.toFixed(1)+'" y="'+(H-pb-bh).toFixed(1)+'" width="'+ww.toFixed(1)+'" height="'+Math.max(0,bh).toFixed(1)+'" rx="3" fill="#e8740c"><title>'+f+': '+x.visitantes+' personas, '+x.vistas+' páginas vistas</title></rect>';
-      if(i % cada === 0) h += '<text x="'+(xx+ww/2).toFixed(1)+'" y="'+(H-8)+'" font-size="10" fill="#697586" text-anchor="middle">'+f+'</text>';
+      h += '<line x1="'+X(i).toFixed(1)+'" x2="'+X(i).toFixed(1)+'" y1="'+pt+'" y2="'+(H-pb)+'" stroke="#d9dce1" stroke-width="1"/>'
+        + '<text x="'+X(i).toFixed(1)+'" y="'+(H-pb+20)+'" font-size="12" fill="#444" text-anchor="middle">'+f+'</text>';
+    });
+    h += '<rect x="'+pl+'" y="'+pt+'" width="'+gw+'" height="'+gh+'" fill="none" stroke="#c4c8ce"/>';
+    // títulos de ejes
+    h += '<text x="'+(pl+gw/2)+'" y="'+(H-12)+'" font-size="13" font-style="italic" fill="#333" text-anchor="middle">Día</text>'
+      + '<text transform="translate(18,'+(pt+gh/2)+') rotate(-90)" font-size="13" font-style="italic" fill="#333" text-anchor="middle">Visitas</text>';
+    // línea y puntos
+    var pts = d.map(function(x,i){ return X(i).toFixed(1)+','+Y(x.visitantes).toFixed(1); }).join(' ');
+    h += '<polyline points="'+pts+'" fill="none" stroke="#3366CC" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>';
+    var r = n > 60 ? 3 : 5;
+    d.forEach(function(x,i){
+      var f = x.fecha.slice(8,10)+"/"+x.fecha.slice(5,7);
+      h += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(x.visitantes).toFixed(1)+'" r="'+r+'" fill="#3366CC"><title>'+f+': '+x.visitantes+' personas, '+x.vistas+' páginas vistas</title></circle>';
     });
     return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block">'+h+'</svg>';
   }
@@ -1875,7 +1897,7 @@
     }
     h += '</div>';
     // 3) Visitas por día
-    h += '<div class="wbox"><h3>3. Visitas por día</h3><div class="wsub">Personas distintas cada día. Pasa el mouse por una barra para ver el detalle. Sirve para ver qué post o campaña movió la aguja.</div>'+graficoDias(j.diario)+'</div>';
+    h += '<div class="wbox"><h3>3. Visitas por día</h3><div class="wsub">Personas distintas cada día. Pasa el mouse por un punto para ver el detalle. Sirve para ver qué post o campaña movió la aguja.</div>'+graficoDias(j.diario)+'</div>';
     h += '<div class="wgrid">';
     // 4) Productos
     h += '<div class="wbox"><h3>4. Qué se agrega al carrito</h3><div class="wsub">Unidades agregadas por producto.</div>';
