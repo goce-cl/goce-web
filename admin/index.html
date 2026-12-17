@@ -427,9 +427,9 @@
     </div>
     <div class="controls">
       <select class="sel" id="periodo">
+        <option value="inicio" selected>Desde el inicio</option>
+        <option value="90">Últimos 90 días</option>
         <option value="30">Últimos 30 días</option>
-        <option value="90" selected>Últimos 90 días</option>
-        <option value="180">Desde el inicio</option>
       </select>
       <button class="sync" id="sync">↻ Sincronizar</button>
       <button class="ghost" id="instalar" style="display:none">📲 Instalar app</button>
@@ -1309,6 +1309,8 @@
     if(!REPORTE || !REPORTE.movimientos || !REPORTE.movimientos.length){ box.innerHTML = '<div class="note">Pulsa “Sincronizar” para ver tu planilla mensual.</div>'; return; }
     var movs = REPORTE.movimientos;
     var set = {}; movs.forEach(function(x){ if(x.fecha) set[String(x.fecha).slice(0,7)] = 1; });
+    // también los meses que SOLO tienen gastos externos (de bolsillo), dentro del período, para que no desaparezcan
+    gastosDelPeriodo().forEach(function(g){ if(g.fecha && !esRetiro(g.categoria)) set[String(g.fecha).slice(0,7)] = 1; });
     var meses = Object.keys(set).sort();
     var data = {};
     meses.forEach(function(k){ data[k] = { web:0, ml:0, may:0, otro:0, envios:0, com:0, cats:{}, sinclas:0, devol:0 }; });
@@ -1343,7 +1345,7 @@
       }
     });
     // gastos manuales fuera de MP, por mes (excluye retiros de socio)
-    GASTOS.forEach(function(g){ if(!g.fecha || esRetiro(g.categoria)) return; var d = data[String(g.fecha).slice(0,7)]; if(!d) return; var c = g.categoria || "Otros"; d.cats[c] = (d.cats[c]||0) + (Number(g.monto)||0); });
+    gastosDelPeriodo().forEach(function(g){ if(esRetiro(g.categoria)) return; var d = data[String(g.fecha).slice(0,7)]; if(!d) return; var c = g.categoria || "Otros"; d.cats[c] = (d.cats[c]||0) + (Number(g.monto)||0); });
     // derivados por mes + saldo acumulado
     var per = {}, acum = 0;
     meses.forEach(function(k){
@@ -1538,7 +1540,14 @@
   }
   // engancha los controles de transferencia (venta/aporte/producto/mayorista) dentro de un contenedor
   // ----- carga de datos -----
-  function periodoDias(){ return ($("periodo") && $("periodo").value) || "90"; }
+  // "Desde el inicio" (value "inicio") = días reales desde el arranque del negocio, para que SIEMPRE
+  // cubra julio/agosto en adelante (una ventana fija los dejaría afuera con el tiempo). MP topa en 370.
+  var INICIO_NEGOCIO = "2026-07-01";
+  function diasDesdeInicio(){
+    var ms = Date.now() - new Date(INICIO_NEGOCIO + "T00:00:00-03:00").getTime();
+    return String(Math.min(370, Math.max(90, Math.ceil(ms / 86400000) + 5))); // +5 de colchón para no cortar el 1er día
+  }
+  function periodoDias(){ var v = ($("periodo") && $("periodo").value) || "inicio"; return (v === "inicio") ? diasDesdeInicio() : v; }
   // arma la vista unificada: Cobros (ventas/gastos/depósitos) + Liberaciones (SOLO los payout que enviamos)
   function construirReporte(){
     var dias = Number(periodoDias())||90;
@@ -1573,7 +1582,7 @@
     return REPORTE;
   }
   function cargarUltimo(){
-    try { var p = localStorage.getItem("goce_periodo"); if(p && $("periodo")) $("periodo").value = p; } catch(e){}
+    // El período arranca siempre en "Desde el inicio" (el default del <select>); no restauramos uno corto guardado.
     cargarCobros();         // ventas/gastos/depósitos — instantáneo
     cargarPayouts();        // transferencias enviadas — del último reporte ya generado (si existe)
   }
@@ -1630,7 +1639,7 @@
   var syncing = false;
   function sincronizar(){
     if(syncing) return; syncing = true;
-    var dias = $("periodo").value, t0 = Date.now();
+    var dias = periodoDias(), t0 = Date.now();
     try { localStorage.setItem("goce_periodo", dias); } catch(e){}
     $("sync").disabled = true;
     cargarCobros();  // ventas/gastos/depósitos al instante
