@@ -372,6 +372,12 @@
   .rec2 .n{font-size:24px;font-weight:800}
   .rec2 .d{font-size:12px;color:var(--dim);margin-top:4px;line-height:1.4}
   .wvacio{font-size:13px;color:var(--dim);padding:6px 0;line-height:1.5}
+.vleg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--dim);margin-bottom:6px}
+  .vleg i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+  .gd .gd-t{display:none;pointer-events:none}.gd:hover .gd-t{display:inline}.gd:hover .gd-l{stroke:#9aa0a6}
+  .kpi .dl{font-size:12px;font-weight:700;margin-top:6px}.kpi .dl.up{color:var(--ok)}.kpi .dl.dn{color:var(--err)}.kpi .dl.eq{color:var(--dim)}
+  .wtab tr.tot td{font-weight:800;border-top:2px solid var(--line)}
+  .wtab td.mini2{font-size:12px;color:var(--dim)}
 .gp{cursor:pointer}.gp .gp-t{display:none;pointer-events:none}.gp:hover .gp-t{display:inline}.gp:hover .gp-c{r:7;fill:#1f4fa8}
 </style>
 </head>
@@ -408,6 +414,8 @@
     <div class="navitem" data-tab="socios"><span class="dot"></span>Socios</div>
     <div class="side-group">Publicidad</div>
     <div class="navitem" data-tab="metaads"><span class="dot"></span>Meta Ads</div>
+    <div class="side-group">Ventas</div>
+    <div class="navitem" data-tab="ventas"><span class="dot"></span>Métricas de venta</div>
     <div class="side-group">Página web</div>
     <div class="navitem" data-tab="web"><span class="dot"></span>Métricas página web</div>
   </aside>
@@ -528,6 +536,25 @@
       <div class="note">
         Datos de <b>Google Analytics</b> de goce.cl (solo visitas reales: las pruebas no cuentan). Las personas son anónimas:
         se ve cuántas y qué hacen, nunca quiénes son. Los datos de hoy pueden tardar unas horas en aparecer.
+      </div>
+    </div>
+
+    <!-- ---- PANE MÉTRICAS DE VENTA ---- -->
+    <div class="pane" id="pane-ventas">
+      <div class="prodhead">
+        <select class="adsel" id="v-rango">
+          <option value="7">Últimos 7 días</option>
+          <option value="28" selected>Últimos 28 días</option>
+          <option value="mes">Este mes</option>
+          <option value="90">Últimos 90 días</option>
+          <option value="todo">Todo lo sincronizado</option>
+        </select>
+        <span class="mini" id="v-status"></span>
+      </div>
+      <div id="ventasBox"></div>
+      <div class="note">
+        Ventas de <b>Mercado Pago</b> (página web) y <b>Mercado Libre</b> que trae el panel, más las transferencias marcadas como venta y las ventas mayoristas (en "Otras").
+        Los montos son a <b>precio de venta</b>: lo que pagó el cliente. Para ver más atrás, elige "Desde el inicio" arriba y aprieta Sincronizar.
       </div>
     </div>
 
@@ -1366,7 +1393,7 @@
     box.innerHTML = html;
   }
 
-  function renderAll(){ calcularProductos(); renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderPlanilla(); renderGastos(); renderSocios(); }
+  function renderAll(){ calcularProductos(); if(typeof renderVentas==='function') renderVentas(); renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderPlanilla(); renderGastos(); renderSocios(); }
 
   // ===== SOCIOS (cuenta corriente) =====
   function renderSocios(){
@@ -1927,6 +1954,226 @@
     h += '</div>';
     $("gaBox").innerHTML = h;
   }
+
+  // ================= MÉTRICAS DE VENTA =================
+  var VCOL = { total:"#3366CC", web:"#e8740c", ml:"#c9a000", otras:"#8a9099" };
+  var VNOM = { web:"Página web", ml:"Mercado Libre", otras:"Otras (transferencia y mayorista)" };
+  var DIASEM = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
+  var GAVENTA = {}, gaVentaLoading = {};
+  function p2(n){ return (n<10?"0":"")+n; }
+  function diaKey(d){ return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()); }
+  function addDias(d,n){ var x=new Date(d); x.setDate(x.getDate()+n); return x; }
+  function rangoVentas(){
+    var r=$("v-rango").value, hoy=new Date(); hoy.setHours(0,0,0,0);
+    var ini, pIni=null, pFin=null;
+    if(r==="mes"){
+      ini=new Date(hoy.getFullYear(),hoy.getMonth(),1);
+      pIni=new Date(hoy.getFullYear(),hoy.getMonth()-1,1);
+      pFin=new Date(hoy.getFullYear(),hoy.getMonth()-1,Math.min(hoy.getDate(),new Date(hoy.getFullYear(),hoy.getMonth(),0).getDate()));
+    } else if(r==="todo"){
+      ini=new Date(REPORTE.begin); ini.setHours(0,0,0,0);
+    } else {
+      var n=Number(r)||28; ini=addDias(hoy,-(n-1)); pFin=addDias(ini,-1); pIni=addDias(ini,-n);
+    }
+    var desde=new Date(REPORTE.begin); desde.setHours(0,0,0,0);
+    var hayPrev = !!pIni && pIni.getTime() >= desde.getTime();
+    return { r:r, ini:diaKey(ini), fin:diaKey(hoy), iniD:ini, finD:hoy, pIni:hayPrev?diaKey(pIni):null, pFin:hayPrev?diaKey(pFin):null };
+  }
+  var COMBO = { "1,0":"Botella Suave / Original", "0,1":"Botella Extra Hot", "1,1":"Pack Gozador (Suave + Extra Hot)", "2,0":"2 Suave / Original", "0,2":"2 Extra Hot" };
+  function comboNombre(m,h){ var k=m+","+h; if(COMBO[k]) return COMBO[k]; var a=[]; if(m) a.push(m+" Suave / Original"); if(h) a.push(h+" Extra Hot"); return a.join(" + "); }
+  // una venta normalizada, o null si no es venta
+  function ventaDe(x){
+    if(cuentaDe(x)!=="ventas" || x.tipo==="gasto_mp") return null;
+    if(esTransSocio(x) || esTransferPend(x)) return null;
+    var neto = (x.credito||0) - (x.debito||0);
+    var esMP = x.unidad==="Mercado Libre" || x.unidad==="Mercado Pago";
+    var cp = esMP ? (x.costoPlat!=null ? (Number(x.costoPlat)||0) : Math.abs(x.comision||0)) : 0;
+    var canal = MAYORISTA[movKey(x)] ? "otras" : (x.unidad==="Mercado Libre" ? "ml" : (x.unidad==="Mercado Pago" ? "web" : "otras"));
+    var items = [];
+    if(x.deposito || !esMP){
+      var e = TRANSFER[movKey(x)];
+      if(e && e.items) e.items.forEach(function(it){ var d=prodDef(it.p); if(d) items.push({ m:d.mild, h:d.hot, q:it.q||1 }); });
+    } else {
+      var b = bottlesOf(x.descripcion||""); if(b.total>0) items.push({ m:b.mild, h:b.hot, q:1 });
+    }
+    var d = new Date(x.fecha);
+    return { dia:diaKey(d), dsem:(d.getDay()+6)%7, canal:canal, monto:neto+cp, neto:neto, cp:cp, items:items };
+  }
+  function nPaso(max){
+    var raw = max/4, pw = Math.pow(10, Math.floor(Math.log(raw)/Math.LN10)), opc=[1,2,2.5,5,10];
+    for(var i=0;i<opc.length;i++){ if(opc[i]*pw >= raw) return opc[i]*pw; } return 10*pw;
+  }
+  // gráfico de líneas con varias series (mismo estilo que visitas por día)
+  function graficoSeries(dias, series, titulo, ejeY, fmtEje, fmtVal){
+    var W=760, H=320, pl=72, pr=24, pt=44, pb=62, max=1, n=dias.length;
+    series.forEach(function(s){ s.v.forEach(function(v){ if(v>max) max=v; }); });
+    var paso=nPaso(max), tope=Math.ceil(max/paso)*paso; if(tope===max) tope+=paso;
+    var gw=W-pl-pr, gh=H-pt-pb;
+    function X(i){ return pl + (n===1 ? gw/2 : gw*i/(n-1)); }
+    function Y(v){ return pt + gh*(1 - v/tope); }
+    var h='<text x="'+pl+'" y="22" font-size="14" font-weight="700" fill="#1b1f24">'+titulo+'</text>';
+    for(var v=0; v<=tope+0.0001; v+=paso){
+      h+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="#d9dce1"/>'
+        +'<text x="'+(pl-10)+'" y="'+(Y(v)+4).toFixed(1)+'" font-size="12" fill="#444" text-anchor="end">'+fmtEje(v)+'</text>';
+    }
+    var cada=Math.max(1,Math.ceil(n/8));
+    dias.forEach(function(k,i){
+      if(i%cada!==0 && i!==n-1) return;
+      h+='<line x1="'+X(i).toFixed(1)+'" x2="'+X(i).toFixed(1)+'" y1="'+pt+'" y2="'+(H-pb)+'" stroke="#d9dce1"/>'
+        +'<text x="'+X(i).toFixed(1)+'" y="'+(H-pb+20)+'" font-size="12" fill="#444" text-anchor="middle">'+k.slice(8,10)+'/'+k.slice(5,7)+'</text>';
+    });
+    h+='<rect x="'+pl+'" y="'+pt+'" width="'+gw+'" height="'+gh+'" fill="none" stroke="#c4c8ce"/>';
+    h+='<text x="'+(pl+gw/2)+'" y="'+(H-12)+'" font-size="13" font-style="italic" fill="#333" text-anchor="middle">Día</text>'
+      +'<text transform="translate(16,'+(pt+gh/2)+') rotate(-90)" font-size="13" font-style="italic" fill="#333" text-anchor="middle">'+ejeY+'</text>';
+    var r = n>60 ? 2.5 : 4;
+    series.slice().reverse().forEach(function(s){
+      var pts=s.v.map(function(v,i){ return X(i).toFixed(1)+','+Y(v).toFixed(1); }).join(' ');
+      h+='<polyline points="'+pts+'" fill="none" stroke="'+s.c+'" stroke-width="'+(s.grueso?4:2.5)+'" stroke-linejoin="round" stroke-linecap="round"/>';
+      s.v.forEach(function(v,i){ h+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="'+(s.grueso?r+1:r)+'" fill="'+s.c+'"/>'; });
+    });
+    // zonas para el mouse: un día completo, muestra todos los números de ese día
+    var ancho = n>1 ? gw/(n-1) : gw;
+    dias.forEach(function(k,i){
+      var cx=X(i), tw=190, th=26+series.length*18, tx=cx+12; if(tx+tw>W-pr) tx=cx-12-tw;
+      var t='<g class="gd-t"><rect x="'+tx.toFixed(1)+'" y="'+(pt+6)+'" width="'+tw+'" height="'+th+'" rx="6" fill="#1b1f24" opacity=".94"/>'
+        +'<text x="'+(tx+10).toFixed(1)+'" y="'+(pt+24)+'" font-size="12" font-weight="700" fill="#fff">'+k.slice(8,10)+'/'+k.slice(5,7)+'/'+k.slice(0,4)+'</text>';
+      series.forEach(function(s,j){
+        var yy=pt+24+18*(j+1);
+        t+='<rect x="'+(tx+10).toFixed(1)+'" y="'+(yy-9)+'" width="10" height="10" rx="2" fill="'+s.c+'"/>'
+          +'<text x="'+(tx+26).toFixed(1)+'" y="'+yy+'" font-size="12" fill="#fff">'+esc(s.corto)+'</text>'
+          +'<text x="'+(tx+tw-10).toFixed(1)+'" y="'+yy+'" font-size="12" font-weight="700" fill="#fff" text-anchor="end">'+fmtVal(s.v[i])+'</text>';
+      });
+      t+='</g>';
+      h+='<g class="gd"><rect x="'+(cx-ancho/2).toFixed(1)+'" y="'+pt+'" width="'+ancho.toFixed(1)+'" height="'+gh+'" fill="transparent"/>'
+        +'<line class="gd-l" x1="'+cx.toFixed(1)+'" x2="'+cx.toFixed(1)+'" y1="'+pt+'" y2="'+(H-pb)+'" stroke="transparent" stroke-dasharray="4 3"/>'+t+'</g>';
+    });
+    return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block">'+h+'</svg>';
+  }
+  function deltaHtml(a,b){
+    if(b==null) return '';
+    if(!b) return a>0 ? '<div class="dl up">nuevo vs período anterior</div>' : '<div class="dl eq">igual que el período anterior</div>';
+    var p=Math.round((a-b)*100/b);
+    return '<div class="dl '+(p>0?'up':p<0?'dn':'eq')+'">'+(p>0?'+':'')+p+'% vs período anterior</div>';
+  }
+  function cargarGAVentas(r){
+    var gr = r==="7"?"7d":r==="28"?"28d":r==="mes"?"mes":"90d";
+    if(GAVENTA[gr] || gaVentaLoading[gr]) return;
+    gaVentaLoading[gr]=true;
+    fetch(API+"?action=ga&rango="+gr+"&_="+Date.now(), { headers: auth() })
+      .then(function(x){ return x.json(); })
+      .then(function(j){ gaVentaLoading[gr]=false; GAVENTA[gr] = (j && j.ok) ? j : { ok:false }; renderVentas(); })
+      .catch(function(){ gaVentaLoading[gr]=false; GAVENTA[gr]={ ok:false }; renderVentas(); });
+  }
+  function renderVentas(){
+    var box=$("ventasBox"); if(!box) return;
+    if(!REPORTE || !REPORTE.movimientos){ box.innerHTML='<div class="wvacio">Cargando ventas…</div>'; return; }
+    var R=rangoVentas();
+    var C=function(){ return { n:0, monto:0, neto:0, cp:0, bot:0 }; };
+    var can={ web:C(), ml:C(), otras:C() }, prev={ web:C(), ml:C(), otras:C() };
+    var porDia={}, filas={}, sem=[], sinDet={ web:0, ml:0, otras:0, monto:{web:0,ml:0,otras:0} }, envML=0;
+    for(var i=0;i<7;i++) sem.push({ n:0, monto:0 });
+    REPORTE.movimientos.forEach(function(x){
+      if(cuentaDe(x)==="envios" && x.fecha){ var dk=diaKey(new Date(x.fecha)); if(dk>=R.ini && dk<=R.fin) envML += (x.credito||0)-(x.debito||0); return; }
+      var v=ventaDe(x); if(!v) return;
+      if(R.pIni && v.dia>=R.pIni && v.dia<=R.pFin){ var pc2=prev[v.canal]; pc2.n++; pc2.monto+=v.monto; v.items.forEach(function(it){ pc2.bot+=(it.m+it.h)*it.q; }); return; }
+      if(v.dia<R.ini || v.dia>R.fin) return;
+      var c=can[v.canal]; c.n++; c.monto+=v.monto; c.neto+=v.neto; c.cp+=v.cp;
+      porDia[v.dia]=porDia[v.dia]||{ web:0, ml:0, otras:0 }; porDia[v.dia][v.canal]+=v.monto;
+      sem[v.dsem].n++; sem[v.dsem].monto+=v.monto;
+      if(!v.items.length){ sinDet[v.canal]++; sinDet.monto[v.canal]+=v.monto; return; }
+      var botV=v.items.reduce(function(s,it){ return s+(it.m+it.h)*it.q; },0) || 1;
+      v.items.forEach(function(it){
+        var nom=comboNombre(it.m,it.h), b=(it.m+it.h)*it.q;
+        var f=filas[nom]=filas[nom]||{ nom:nom, bot1:it.m+it.h, u:{web:0,ml:0,otras:0}, m:{web:0,ml:0,otras:0}, mild:0, hot:0 };
+        f.u[v.canal]+=it.q; f.m[v.canal]+=v.monto*b/botV; f.mild+=it.m*it.q; f.hot+=it.h*it.q;
+        c.bot+=b;
+      });
+    });
+    var tot={ n:can.web.n+can.ml.n+can.otras.n, monto:can.web.monto+can.ml.monto+can.otras.monto, bot:can.web.bot+can.ml.bot+can.otras.bot };
+    var ptot=R.pIni ? { n:prev.web.n+prev.ml.n+prev.otras.n, monto:prev.web.monto+prev.ml.monto+prev.otras.monto, bot:prev.web.bot+prev.ml.bot+prev.otras.bot } : null;
+    var hayOtras = can.otras.n>0;
+    var h='';
+    // KPIs
+    function kpi(k,v,cls,d){ return '<div class="kpi '+(cls||'')+'"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(d||'')+'</div>'; }
+    h+='<div class="cards">'
+      + kpi("Ventas totales", clp(tot.monto), "in", deltaHtml(tot.monto, ptot&&ptot.monto))
+      + kpi("Página web", clp(can.web.monto), "", deltaHtml(can.web.monto, ptot&&prev.web.monto))
+      + kpi("Mercado Libre", clp(can.ml.monto), "", deltaHtml(can.ml.monto, ptot&&prev.ml.monto))
+      + kpi("Botellas vendidas", n0(tot.bot), "", deltaHtml(tot.bot, ptot&&ptot.bot))
+      + kpi("Ticket promedio", clp(tot.n?tot.monto/tot.n:0), "ret", deltaHtml(tot.n?tot.monto/tot.n:0, ptot&&(ptot.n?ptot.monto/ptot.n:0)))
+      + '</div>';
+    if(!R.pIni && R.r!=="todo") h+='<div class="mini" style="margin:-6px 0 12px">Para comparar con el período anterior, elige un período más largo arriba ("Desde el inicio") y aprieta Sincronizar.</div>';
+    // 1) gráfico
+    var dias=[]; for(var d=new Date(R.iniD); d.getTime()<=R.finD.getTime(); d=addDias(d,1)) dias.push(diaKey(d));
+    var serie=function(k){ return dias.map(function(dk){ var x=porDia[dk]; return x ? (k==="total" ? x.web+x.ml+x.otras : x[k]) : 0; }); };
+    var series=[ { nom:"Total", corto:"Total", c:VCOL.total, v:serie("total"), grueso:1 }, { nom:"Página web", corto:"Página web", c:VCOL.web, v:serie("web") }, { nom:"Mercado Libre", corto:"Mercado Libre", c:VCOL.ml, v:serie("ml") } ];
+    if(hayOtras) series.push({ nom:VNOM.otras, corto:"Otras", c:VCOL.otras, v:serie("otras") });
+    h+='<div class="wbox"><h3>1. Ventas por día</h3><div class="wsub">Monto vendido cada día. Pasa el mouse sobre un día para ver el número de cada canal.</div>'
+      +'<div class="vleg">'+series.map(function(s){ return '<span><i style="background:'+s.c+'"></i>'+esc(s.nom)+'</span>'; }).join('')+'</div>'
+      + graficoSeries(dias, series, "Evolución de las ventas", "Ventas", clpCorto, clp) + '</div>';
+    // 2 y 3) tablas por producto
+    var lista=Object.keys(filas).map(function(k){ return filas[k]; }).sort(function(a,b){ return (b.u.web+b.u.ml+b.u.otras)-(a.u.web+a.u.ml+a.u.otras); });
+    var cols=["web","ml"].concat(hayOtras?["otras"]:[]);
+    var cab='<tr><th>Producto</th>'+cols.map(function(k){ return '<th>'+(k==="otras"?"Otras":VNOM[k])+'</th>'; }).join('')+'<th>Total</th></tr>';
+    var hayFilas = lista.length || sinDet.web+sinDet.ml+sinDet.otras>0;
+    var tU='<table class="wtab">'+cab, tM='<table class="wtab">'+cab;
+    lista.forEach(function(f){
+      var su=0, sm=0;
+      tU+='<tr><td>'+esc(f.nom)+'</td>'+cols.map(function(k){ su+=f.u[k]; return '<td>'+n0(f.u[k])+'</td>'; }).join('')+'<td><b>'+n0(su)+'</b></td></tr>';
+      tM+='<tr><td>'+esc(f.nom)+'</td>'+cols.map(function(k){ sm+=f.m[k]; return '<td>'+clp(f.m[k])+'</td>'; }).join('')+'<td><b>'+clp(sm)+'</b></td></tr>';
+    });
+    if(sinDet.web+sinDet.ml+sinDet.otras>0){
+      tU+='<tr><td class="mini2">Ventas sin detalle de producto</td>'+cols.map(function(k){ return '<td class="mini2">'+n0(sinDet[k])+'</td>'; }).join('')+'<td class="mini2">'+n0(sinDet.web+sinDet.ml+sinDet.otras)+'</td></tr>';
+      tM+='<tr><td class="mini2">Ventas sin detalle de producto</td>'+cols.map(function(k){ return '<td class="mini2">'+clp(sinDet.monto[k])+'</td>'; }).join('')+'<td class="mini2">'+clp(sinDet.monto.web+sinDet.monto.ml+sinDet.monto.otras)+'</td></tr>';
+    }
+    var mildT=0, hotT=0; lista.forEach(function(f){ mildT+=f.mild; hotT+=f.hot; });
+    tU+='<tr class="tot"><td>Total botellas</td>'+cols.map(function(k){ return '<td>'+n0(can[k].bot)+'</td>'; }).join('')+'<td>'+n0(tot.bot)+'</td></tr></table>';
+    tM+='<tr class="tot"><td>Total vendido</td>'+cols.map(function(k){ return '<td>'+clp(can[k].monto)+'</td>'; }).join('')+'<td>'+clp(tot.monto)+'</td></tr></table>';
+    h+='<div class="wbox"><h3>2. Unidades vendidas por producto</h3><div class="wsub">Cuántas veces se vendió cada producto, por canal. Abajo, el total de botellas (un pack de 2 cuenta 2).'
+      +(mildT+hotT>0?' Por sabor: <b>'+n0(mildT)+'</b> Suave / Original y <b>'+n0(hotT)+'</b> Extra Hot.':'')+'</div>'+(hayFilas?tU:'<div class="wvacio">Sin ventas en este período.</div>')+'</div>';
+    h+='<div class="wbox"><h3>3. Monto vendido por producto</h3><div class="wsub">Lo que pagaron los clientes por cada producto, por canal. Si una venta trae varios productos, el monto se reparte según las botellas.</div>'+(hayFilas?tM:'<div class="wvacio">Sin ventas en este período.</div>')+'</div>';
+    // 4) por canal: ticket y lo que te queda
+    can.ml.neto += envML;
+    h+='<div class="wbox"><h3>4. Lo que te queda por canal</h3><div class="wsub">Lo vendido menos la comisión y el despacho que absorbes. Muestra qué canal deja más plata, no solo cuál vende más.</div>'
+      +'<table class="wtab"><tr><th>Canal</th><th>Ventas</th><th>Vendido</th><th>Ticket promedio</th><th>Comisión y despacho</th><th>Te queda</th><th>% que te queda</th><th>Te queda por botella</th></tr>';
+    cols.forEach(function(k){ var c=can[k];
+      h+='<tr><td>'+VNOM[k]+'</td><td>'+n0(c.n)+'</td><td>'+clp(c.monto)+'</td><td>'+clp(c.n?c.monto/c.n:0)+'</td><td>'+clp(c.monto-c.neto)+'</td><td class="fuerte">'+clp(c.neto)+'</td><td>'+(c.monto?Math.round(c.neto*100/c.monto):0)+'%</td><td>'+(c.bot?clp(c.neto/c.bot):'-')+'</td></tr>'; });
+    h+='</table>'+(envML?'<div class="mini" style="margin-top:8px">En Mercado Libre se suma lo que ML te devuelve por envíos ('+clp(envML)+').</div>':'')+'</div>';
+    // 5) web vs visitas
+    h+='<div class="wgrid">';
+    var gr = R.r==="7"?"7d":R.r==="28"?"28d":R.r==="mes"?"mes":"90d", G=GAVENTA[gr];
+    h+='<div class="wbox"><h3>5. Ventas web vs visitas</h3><div class="wsub">Por semana: personas que entraron a goce.cl y ventas de la página web. Muestra qué semanas convirtieron mejor.</div>';
+    if(!G){ h+='<div class="wvacio">Cargando visitas de Google Analytics…</div>'; cargarGAVentas(R.r); }
+    else if(!G.ok || !G.diario){ h+='<div class="wvacio">No se pudieron cargar las visitas de Google Analytics.</div>'; }
+    else {
+      var vis={}; G.diario.forEach(function(x){ vis[x.fecha]=x.visitantes; });
+      var semanas=[], actual=null;
+      dias.forEach(function(dk,i){
+        if(i%7===0){ actual={ desde:dk, vis:0, n:0, hayGA:false }; semanas.push(actual); }
+        if(vis[dk]!=null){ actual.vis+=vis[dk]; actual.hayGA=true; }
+      });
+      REPORTE.movimientos.forEach(function(x){ var v=ventaDe(x); if(!v || v.canal!=="web" || v.dia<R.ini || v.dia>R.fin) return;
+        var idx=Math.floor((new Date(v.dia+"T12:00:00").getTime()-new Date(R.ini+"T12:00:00").getTime())/(7*86400000)); if(semanas[idx]) semanas[idx].n++; });
+      var conGA=semanas.filter(function(s){ return s.hayGA; });
+      if(!conGA.length) h+='<div class="wvacio">Google Analytics no tiene visitas para estas fechas.</div>';
+      else {
+        h+='<table class="wtab"><tr><th>Semana desde</th><th>Visitas</th><th>Ventas web</th><th>De cada 100, compran</th></tr>';
+        conGA.forEach(function(s){ h+='<tr><td>'+s.desde.slice(8,10)+'/'+s.desde.slice(5,7)+'</td><td>'+n0(s.vis)+'</td><td>'+n0(s.n)+'</td><td'+(s.n?' class="fuerte"':'')+'>'+pc(s.n,s.vis).toLocaleString("es-CL")+'</td></tr>'; });
+        h+='</table><div class="mini" style="margin-top:8px">Visitas = suma de personas por día (alguien que vuelve otro día cuenta de nuevo).</div>';
+      }
+    }
+    h+='</div>';
+    // 6) día de la semana
+    var mxS=Math.max.apply(null, sem.map(function(x){ return x.monto; }).concat([1]));
+    h+='<div class="wbox"><h3>6. Qué día de la semana se vende más</h3><div class="wsub">Monto vendido según el día. Sirve para decidir cuándo publicar en Instagram.</div>';
+    if(!tot.n) h+='<div class="wvacio">Sin ventas en este período.</div>';
+    else sem.forEach(function(x,i){ h+='<div class="hbar" style="grid-template-columns:90px 1fr 120px"><span>'+DIASEM[i]+'</span><div class="bar"><i style="width:'+pc(x.monto,mxS)+'%"></i></div><span>'+clp(x.monto)+' <span class="mini" style="font-weight:600">('+x.n+')</span></span></div>'; });
+    h+='</div></div>';
+    h=h.replace(/<table class="wtab">/g,'<div style="overflow-x:auto"><table class="wtab">').replace(/<\/table>/g,'</table></div>');
+    box.innerHTML=h;
+    var st=$("v-status"); if(st) st.textContent = R.ini.slice(8,10)+'/'+R.ini.slice(5,7)+' al '+R.fin.slice(8,10)+'/'+R.fin.slice(5,7);
+  }
+  $("v-rango").addEventListener("change", renderVentas);
   $("ga-refresh").addEventListener("click", cargarGA);
   $("ga-rango").addEventListener("change", cargarGA);
 
@@ -1940,6 +2187,7 @@
       if($("secTitle")) $("secTitle").textContent = t.textContent.trim();  // título dinámico
       if(tab==="metaads" && !METAADS && !metaLoading) cargarMetaAds();  // carga la primera vez que se abre
       if(tab==="web" && !GAWEB && !gaLoading) cargarGA();
+      if(tab==="ventas") renderVentas();
     });
   });
   $("ads-refresh").addEventListener("click", cargarMetaAds);
