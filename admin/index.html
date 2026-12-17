@@ -1607,7 +1607,7 @@
           unidad: c.canal==="ml" ? "Mercado Libre" : "Mercado Pago",
           credito: netoR, debito:0, bruto:c.bruto, comision:c.comision,
           costoPlat: Math.max(0, c.bruto - netoR),            // comisión + despacho que absorbes en esa venta
-          descripcion:c.descripcion, canal:c.canal, metodo:c.metodo });
+          descripcion:c.descripcion, canal:c.canal, metodo:c.metodo, orderId:c.orderId||"" });
       } else if(c.tipo==="gasto"){
         movs.push({ source:c.id, fecha:c.fecha, desc:"payment", tipo:"gasto_mp",
           credito:0, debito:c.bruto, comision:0,
