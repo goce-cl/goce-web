@@ -629,9 +629,10 @@
     {n:"Pack Doble Extra Hot (2)", mild:0, hot:2}
   ];
   function prodDef(name){ for(var i=0;i<PRODVENTA.length;i++){ if(PRODVENTA[i].n===name) return PRODVENTA[i]; } return null; }
-  var PAYOUTCAT = {};      // clasificación de retiros { clave: categoria } — sin entrada=retiro al banco; cat normal=pago; "Retiro de socio · X"=personal
+  var PAYOUTCAT = {};      // clasificación de retiros { clave: categoria } — sin entrada=sin revisar; BANCO_OK=banco confirmado; cat normal=pago; "Retiro de socio · X"=personal
+  var BANCO_OK = "🏦 Banco (revisado)";  // retiro confirmado como simple traspaso al banco: neutral igual que vacío, pero YA revisado (sale de "Sin clasificar")
   function payoutDe(x){ return (cuentaDe(x)==="retiro") ? (PAYOUTCAT[movKey(x)]||"") : ""; }
-  function esPagoPayout(x){ var c=payoutDe(x); return !!c && !esRetiro(c); }       // pago a proveedor (gasto del negocio)
+  function esPagoPayout(x){ var c=payoutDe(x); return !!c && c!==BANCO_OK && !esRetiro(c); }       // pago a proveedor (gasto del negocio)
   function esRetiroSocioPayout(x){ return esRetiro(payoutDe(x)); }                  // gasto personal pagado con retiro
   var OCULTO = {};         // movimientos marcados como prueba/ocultos { clave_movimiento: 1 } — excluidos de TODO el panel
   var filtro = "todos", busqueda = "", mesFlujo = "";
@@ -770,7 +771,7 @@
       if(nOcultos>0) filtrosUI.push({k:"ocultas", label:"🗑️ Prueba ("+nOcultos+")"});
       $("chips").innerHTML = filtrosUI.map(function(f){
         var lab = f.label;
-        if(f.k==="sinprod"){ var n=(PROD_RESULT&&PROD_RESULT.sinList)?PROD_RESULT.sinList.length:0; lab = "⚠️ Sin clasificar" + (n>0?(" ("+n+")"):" ✓"); }
+        if(f.k==="sinprod"){ var n=counted.filter(faltaClasif).length; lab = "⚠️ Sin clasificar" + (n>0?(" ("+n+")"):" ✓"); }
         return '<span class="chip'+(filtro===f.k?" on":"")+(f.k==="sinprod"?" chip-sinprod":"")+'" data-f="'+f.k+'">'+lab+'</span>';
       }).join("");
       Array.prototype.forEach.call(document.querySelectorAll(".chip"), function(c){
@@ -785,7 +786,7 @@
         : counted;
       var vista = baseLista.filter(function(x){
         if(filtro==="ocultas"){ /* mostrar todos los ocultos para restaurar */ }
-        else if(filtro==="sinprod"){ if(cuentaDe(x)!=="ventas" || !esSinProducto(x)) return false; }
+        else if(filtro==="sinprod"){ if(!faltaClasif(x)) return false; }
         else if(filtro!=="todos" && cuentaDe(x)!==filtro) return false;
         if(q){
           var txt = ((x.tipo==="gasto_mp" && x.gastoNombre)?x.gastoNombre:detalleLabel(x)) + " " + badgeDe(x).label + " " + (NOTAS[movKey(x)]||"") + " " + Math.round(x.credito||0) + " " + Math.round(x.debito||0);
@@ -839,7 +840,8 @@
           extraHtml = '<div class="rowctl"><span class="revtag">↩️ Reversa de un gasto (no es devolución a cliente)</span></div>';
         } else if(cuenta === "retiro"){
           var pc = PAYOUTCAT[key] || "";
-          var op = '<option value="">🏦 Retiro al banco</option>'
+          var op = '<option value=""'+(pc===""?" selected":"")+'>⚠️ Sin revisar</option>'
+            + '<option'+(pc===BANCO_OK?" selected":"")+'>'+BANCO_OK+'</option>'
             + '<optgroup label="Pago a proveedor">' + CATS.map(function(c){ return '<option'+(pc===c?" selected":"")+'>'+c+'</option>'; }).join("") + '</optgroup>'
             + '<optgroup label="Gasto personal">' + CATRETIRO.map(function(c){ return '<option'+(pc===c?" selected":"")+'>'+c+'</option>'; }).join("") + '</optgroup>';
           extraHtml = '<div class="rowctl"><span class="canaltag">🏦 Retiro</span><select class="catsel paysel" data-po="'+esc(key)+'">'+op+'</select></div>';
@@ -1061,6 +1063,15 @@
   function esTransSocio(x){ if(!esTransfer(x)) return false; var t=transTipo(x); return t==="aporte"||t==="reembolso"; } // no es ingreso
   function esTransferPend(x){ return esTransfer(x) && transTipo(x)==="pendiente"; } // depósito sin etiquetar: no cuenta hasta clasificarlo
   function esGastoRetiro(x){ return cuentaDe(x)==="gasto_mp" && esRetiro(GASTOCAT[movKey(x)]); }
+  // ¿este movimiento todavía necesita que yo decida algo? → lista unificada "⚠️ Sin clasificar" (en vivo)
+  function faltaClasif(x){
+    if(esTransferPend(x)) return true;                                        // depósito sin etiquetar: ¿venta o aporte?
+    var cuenta = cuentaDe(x);
+    if(cuenta==="gasto_mp" && !GASTOCAT[movKey(x)]) return true;              // gasto con MP sin categoría
+    if(cuenta==="retiro" && !PAYOUTCAT[movKey(x)]) return true;              // retiro sin revisar (ni banco confirmado, ni pago, ni socio)
+    if(cuenta==="ventas" && !esTransfer(x) && esSinProducto(x)) return true;  // venta sin producto identificado (si ya se escaneó)
+    return false;
+  }
   // una devolución que comparte source con un gasto = reversa de ese gasto (no es devolución a cliente)
   function gastoSrcSet(){ if(!REPORTE) return {}; if(REPORTE.__gsrc) return REPORTE.__gsrc; var s={}; (REPORTE.movimientos||[]).forEach(function(x){ if(cuentaDe(x)==="gasto_mp" && x.source) s[x.source]=1; }); REPORTE.__gsrc=s; return s; }
   function esReversaGasto(x){ return cuentaDe(x)==="devol" && x.source && gastoSrcSet()[x.source]; }
