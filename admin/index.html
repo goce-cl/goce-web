@@ -372,6 +372,7 @@
   .rec2 .n{font-size:24px;font-weight:800}
   .rec2 .d{font-size:12px;color:var(--dim);margin-top:4px;line-height:1.4}
   .wvacio{font-size:13px;color:var(--dim);padding:6px 0;line-height:1.5}
+.gp{cursor:pointer}.gp .gp-t{display:none;pointer-events:none}.gp:hover .gp-t{display:inline}.gp:hover .gp-c{r:7;fill:#1f4fa8}
 </style>
 </head>
 <body>
@@ -1861,7 +1862,13 @@
     var r = n > 60 ? 3 : 5;
     d.forEach(function(x,i){
       var f = x.fecha.slice(8,10)+"/"+x.fecha.slice(5,7);
-      h += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(x.visitantes).toFixed(1)+'" r="'+r+'" fill="#3366CC"><title>'+f+': '+x.visitantes+' personas, '+x.vistas+' páginas vistas</title></circle>';
+      var cx = X(i), cy = Y(x.visitantes);
+      var et = x.visitantes + (x.visitantes===1 ? ' visita' : ' visitas') + ' · ' + f;
+      var ew = et.length*7 + 16, ex = Math.min(Math.max(cx-ew/2, pl), W-pr-ew), ey = cy-38 < 4 ? cy+14 : cy-38;
+      h += '<g class="gp"><circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="12" fill="transparent"/>'
+        + '<circle class="gp-c" cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+r+'" fill="#3366CC"/>'
+        + '<g class="gp-t"><rect x="'+ex.toFixed(1)+'" y="'+ey.toFixed(1)+'" width="'+ew+'" height="24" rx="5" fill="#1b1f24"/>'
+        + '<text x="'+(ex+ew/2).toFixed(1)+'" y="'+(ey+16).toFixed(1)+'" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">'+et+'</text></g></g>';
     });
     return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block">'+h+'</svg>';
   }
@@ -1897,7 +1904,7 @@
     }
     h += '</div>';
     // 3) Visitas por día
-    h += '<div class="wbox"><h3>3. Visitas por día</h3><div class="wsub">Personas distintas cada día. Pasa el mouse por un punto para ver el detalle. Sirve para ver qué post o campaña movió la aguja.</div>'+graficoDias(j.diario)+'</div>';
+    h += '<div class="wbox"><h3>3. Visitas por día</h3><div class="wsub">Personas distintas cada día. Pasa el mouse por un punto para ver el número de ese día. Sirve para ver qué post o campaña movió la aguja.</div>'+graficoDias(j.diario)+'</div>';
     h += '<div class="wgrid">';
     // 4) Productos
     h += '<div class="wbox"><h3>4. Qué se agrega al carrito</h3><div class="wsub">Unidades agregadas por producto.</div>';
