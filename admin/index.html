@@ -725,11 +725,32 @@
     if(/shp/i.test(name) || type==="shipping") return "Cargo por envío";
     return name || "Cargo";
   }
+  // Productos REALES de la orden de ML (producto × cantidad + total de botellas). "" si no hay dato.
+  function productosDesglose(id){
+    if(!MLORDERS) return "";
+    var movs=(REPORTE&&REPORTE.movimientos)||[], oid="";
+    for(var i=0;i<movs.length;i++){ if(String(movs[i].source)===String(id)){ oid=movs[i].orderId||""; break; } }
+    if(!oid || !MLORDERS[oid]) return "";
+    var items=MLORDERS[oid];
+    var h='<div class="dl" style="font-weight:800;color:var(--ink)">📦 Productos (real)</div>';
+    var mild=0, hot=0;
+    items.forEach(function(it){
+      var name=(it.title||"").replace(/\s*-\s*miel picante$/i,"").trim();
+      var vv=(it.variation&&String(it.variation).trim())?(' <span style="color:var(--dim)">· '+esc(it.variation)+'</span>'):"";
+      var q=Number(it.qty)||1;
+      h += '<div class="dl"><span>'+esc(name)+vv+'</span><span>× '+q+'</span></div>';
+      var b=bottlesOf((it.title||"")+" "+(it.variation||"")); mild+=b.mild*q; hot+=b.hot*q;
+    });
+    var tot=mild+hot;
+    if(tot>0){ var p=[]; if(mild)p.push(mild+" Original"); if(hot)p.push(hot+" Extra Hot");
+      h += '<div class="dl tot"><span>🍯 Botellas</span><span>'+tot+(p.length?' ('+p.join(" + ")+')':'')+'</span></div>'; }
+    return h + '<div class="dl" style="height:6px"></div>';
+  }
   function toggleDesglose(id, key, el){
     var box = document.getElementById("dg-"+key); if(!box) return;
     if(box.style.display !== "none"){ box.style.display="none"; el.textContent="ver desglose"; return; }
     box.style.display="block"; el.textContent="ocultar desglose";
-    if(DESGCACHE[id]){ box.innerHTML = DESGCACHE[id]; return; }
+    if(DESGCACHE[id]){ box.innerHTML = productosDesglose(id) + DESGCACHE[id]; return; }
     box.innerHTML = '<div class="dl">Cargando desglose…</div>';
     fetch(API + "?action=pay_detail&id=" + encodeURIComponent(id), { headers: auth() })
       .then(function(r){ return r.json(); })
@@ -747,7 +768,7 @@
         var resto = (bruto - neto) - shown;                  // comisión/cargo no listado en charges (ej: comisión MP web)
         if(resto > 0){ html += dl("Comisión", "-"+clp(resto), "neg"); }
         html += dl("Total recibido", clp(neto), "pos").replace('class="dl"','class="dl tot"');
-        DESGCACHE[id] = html; box.innerHTML = html;
+        DESGCACHE[id] = html; box.innerHTML = productosDesglose(id) + html;
       })
       .catch(function(){ box.innerHTML = '<div class="dl">Error al cargar el desglose.</div>'; });
   }
