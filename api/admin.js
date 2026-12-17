@@ -856,6 +856,25 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // ml_shipment: costos de envío REALES de una orden de ML (bruto, lo que paga el cliente,
+  //              lo que paga GOCE y el descuento/subsidio de ML). Solo montos, sin datos del comprador.
+  if (action === "ml_shipment") {
+    const tok = await mlToken();
+    if (!tok) { res.status(200).json({ ok: false, error: "no-conectado" }); return; }
+    const oid = String((req.query && req.query.order) || "").trim();
+    if (!oid) { res.status(400).json({ ok: false, error: "sin-order" }); return; }
+    try {
+      const or = await fetch("https://api.mercadolibre.com/orders/" + encodeURIComponent(oid), { headers: { Authorization: "Bearer " + tok.access_token }, signal: AbortSignal.timeout(10000) });
+      const oj = await or.json();
+      const sid = (oj && oj.shipping && oj.shipping.id) ? String(oj.shipping.id) : "";
+      if (!sid) { res.status(200).json({ ok: true, shipping_id: "", costs: null, note: "sin-envio" }); return; }
+      const cr = await fetch("https://api.mercadolibre.com/shipments/" + encodeURIComponent(sid) + "/costs", { headers: { Authorization: "Bearer " + tok.access_token }, signal: AbortSignal.timeout(10000) });
+      const cj = await cr.json();
+      res.status(200).json({ ok: true, shipping_id: sid, costs: cj });   // costs = solo montos (gross_amount, receiver, senders[].cost/discounts/compensation)
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   // --- detalle de un pago (items/cantidad) para la pestaña "Productos" del panel ---
   //     Solo devuelve status, descripción e items (sin datos del comprador). Token-gated.
   if (action === "pay_detail") {
