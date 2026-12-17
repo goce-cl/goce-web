@@ -25,7 +25,8 @@
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
-  gtag('config', 'G-30T3SZ4RLB');
+  // Solo cuenta visitas del sitio real (goce.cl): las pruebas locales y de Vercel no ensucian Analytics
+  if(/(^|\.)goce\.cl$/.test(location.hostname)) gtag('config', 'G-30T3SZ4RLB');
 </script>
 <style>
   :root{

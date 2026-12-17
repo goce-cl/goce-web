@@ -867,5 +867,81 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- ga: métricas de la página web desde Google Analytics 4 (Data API) ---
+  //     Credencial: cuenta de servicio de Google con acceso de "Lector" a la propiedad.
+  //     GA_SA_JSON = el JSON completo de la llave (variable de entorno en Vercel, nunca en el código).
+  //     Solo cuenta tráfico de goce.cl (filtra pruebas locales y de Vercel por hostName).
+  if (action === "ga") {
+    let sa = null;
+    try { sa = JSON.parse(process.env.GA_SA_JSON || "null"); } catch (e) { sa = null; }
+    const PROP = String(process.env.GA_PROPERTY_ID || "555268104").replace(/[^0-9]/g, "");
+    if (!sa || !sa.client_email || !sa.private_key) { res.status(200).json({ ok: false, error: "sin-llave-ga" }); return; }
+    const rango = String((req.query && req.query.rango) || "28d");
+    const hoyCL = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date()); // AAAA-MM-DD
+    let desde = "27daysAgo";
+    if (rango === "7d") desde = "6daysAgo";
+    else if (rango === "90d") desde = "89daysAgo";
+    else if (rango === "mes") desde = hoyCL.slice(0, 8) + "01";
+    const fechas = [{ startDate: desde, endDate: "today" }];
+    try {
+      // 1) Token de acceso con la cuenta de servicio (JWT firmado RS256)
+      const b64 = o => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
+      const iat = Math.floor(Date.now() / 1000);
+      const unsigned = b64({ alg: "RS256", typ: "JWT" }) + "." + b64({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/analytics.readonly", aud: "https://oauth2.googleapis.com/token", iat: iat, exp: iat + 3600 });
+      const firma = crypto.createSign("RSA-SHA256").update(unsigned).sign(sa.private_key).toString("base64url");
+      const tr = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "grant_type=" + encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer") + "&assertion=" + unsigned + "." + firma,
+        signal: AbortSignal.timeout(8000)
+      });
+      const tj = await tr.json();
+      if (!tj.access_token) { res.status(200).json({ ok: false, error: "google-token: " + (tj.error_description || tj.error || tr.status) }); return; }
+
+      // 2) Informes
+      const SITIO = { filter: { fieldName: "hostName", inListFilter: { values: ["goce.cl", "www.goce.cl"] } } };
+      const EVENTOS = ["session_start", "view_products", "add_to_cart", "begin_checkout", "purchase"];
+      const conEventos = lista => ({ andGroup: { expressions: [SITIO, { filter: { fieldName: "eventName", inListFilter: { values: lista } } }] } });
+      async function informe(cuerpo, sinFiltroSitio) {
+        const c = Object.assign({ dateRanges: fechas, limit: 1000 }, cuerpo);
+        if (!c.dimensionFilter && !sinFiltroSitio) c.dimensionFilter = SITIO;
+        const r = await fetch("https://analyticsdata.googleapis.com/v1beta/properties/" + PROP + ":runReport", {
+          method: "POST", headers: { Authorization: "Bearer " + tj.access_token, "Content-Type": "application/json" },
+          body: JSON.stringify(c), signal: AbortSignal.timeout(12000)
+        });
+        const j = await r.json();
+        if (j.error) throw new Error(j.error.message || "error GA");
+        return j;
+      }
+      const filas = j => (j.rows || []).map(r => ({ d: (r.dimensionValues || []).map(x => x.value), m: (r.metricValues || []).map(x => Number(x.value) || 0) }));
+      const [rDia, rEmb, rCan, rLan, rPag, rItm] = await Promise.all([
+        informe({ dimensions: [{ name: "date" }], metrics: [{ name: "activeUsers" }, { name: "screenPageViews" }, { name: "sessions" }], orderBys: [{ dimension: { dimensionName: "date" } }], metricAggregations: ["TOTAL"] }),
+        informe({ dimensions: [{ name: "eventName" }], metrics: [{ name: "totalUsers" }, { name: "eventCount" }], dimensionFilter: conEventos(EVENTOS) }),
+        informe({ dimensions: [{ name: "sessionDefaultChannelGroup" }, { name: "eventName" }], metrics: [{ name: "totalUsers" }], dimensionFilter: conEventos(["session_start", "add_to_cart", "begin_checkout", "purchase"]) }),
+        informe({ dimensions: [{ name: "landingPage" }, { name: "eventName" }], metrics: [{ name: "totalUsers" }], dimensionFilter: conEventos(["session_start", "add_to_cart", "begin_checkout", "purchase"]) }),
+        informe({ dimensions: [{ name: "pagePath" }], metrics: [{ name: "screenPageViews" }, { name: "activeUsers" }], orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }], limit: 12 }),
+        informe({ dimensions: [{ name: "itemName" }], metrics: [{ name: "itemsAddedToCart" }], orderBys: [{ metric: { metricName: "itemsAddedToCart" }, desc: true }] })
+          .catch(() => informe({ dimensions: [{ name: "itemName" }], metrics: [{ name: "itemsAddedToCart" }], orderBys: [{ metric: { metricName: "itemsAddedToCart" }, desc: true }] }, true))
+          .catch(() => ({ rows: [] }))
+      ]);
+
+      const t = (rDia.totals && rDia.totals[0] && rDia.totals[0].metricValues) || [];
+      const totales = { visitantes: Number(t[0] && t[0].value) || 0, vistas: Number(t[1] && t[1].value) || 0, sesiones: Number(t[2] && t[2].value) || 0 };
+      const diario = filas(rDia).map(f => ({ fecha: f.d[0].slice(0, 4) + "-" + f.d[0].slice(4, 6) + "-" + f.d[0].slice(6, 8), visitantes: f.m[0], vistas: f.m[1] }));
+      const embudo = {}; EVENTOS.forEach(e => { embudo[e] = 0; });
+      filas(rEmb).forEach(f => { embudo[f.d[0]] = f.m[0]; });
+      const can = {};
+      filas(rCan).forEach(f => { const k = f.d[0] || "(sin dato)"; can[k] = can[k] || { canal: k, visitas: 0, agregan: 0, pagan: 0, compran: 0 };
+        const campo = { session_start: "visitas", add_to_cart: "agregan", begin_checkout: "pagan", purchase: "compran" }[f.d[1]]; if (campo) can[k][campo] += f.m[0]; });
+      const canales = Object.keys(can).map(k => can[k]).sort((a, b) => b.visitas - a.visitas);
+      const rec = { visitas: 0, agregan: 0, pagan: 0, compran: 0 }, otr = { visitas: 0, agregan: 0, pagan: 0, compran: 0 };
+      filas(rLan).forEach(f => { const g = /^\/recetas/.test(f.d[0] || "") ? rec : otr;
+        const campo = { session_start: "visitas", add_to_cart: "agregan", begin_checkout: "pagan", purchase: "compran" }[f.d[1]]; if (campo) g[campo] += f.m[0]; });
+      const paginas = filas(rPag).map(f => ({ ruta: f.d[0], vistas: f.m[0], personas: f.m[1] }));
+      const productos = filas(rItm).filter(f => f.d[0] && f.d[0] !== "(not set)").map(f => ({ nombre: f.d[0], agregados: f.m[0] }));
+      res.status(200).json({ ok: true, rango: rango, desde: desde, totales, diario, embudo, canales, recetas: { recetas: rec, otras: otr }, paginas, productos });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   res.status(400).json({ ok: false, error: "accion-desconocida" });
 };

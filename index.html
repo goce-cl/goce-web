@@ -59,7 +59,8 @@
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
-  gtag('config', 'G-30T3SZ4RLB');
+  // Solo cuenta visitas del sitio real (goce.cl): las pruebas locales y de Vercel no ensucian Analytics
+  if(/(^|\.)goce\.cl$/.test(location.hostname)) gtag('config', 'G-30T3SZ4RLB');
 </script>
 <style>
   :root{
@@ -1844,22 +1845,28 @@
     const r = el ? (el.value||'') : '';
     return ENVIOS[r] || 0;
   }
+  // Cada vez que se agrega algo, Analytics recibe qué producto fue (para "lo más agregado" en el panel)
+  function gaAgregar(k){
+    if(MODO_PRUEBA || !window.gtag || !LINEAS[k]) return;
+    const L = LINEAS[k];
+    try{ gtag('event', 'add_to_cart', { currency:'CLP', value:(L.suave+L.extrahot)*PRECIO, items:[{ item_id:k, item_name:L.nombre, quantity:1 }] }); }catch(e){}
+  }
   // Botón "Agregar al carrito" del Pack Gozador = 1 de cada una
   function addPack(){
-    cambiarLinea('gozador', 1);
+    if(cambiarLinea('gozador', 1)) gaAgregar('gozador');
     trackOnce('add_to_cart', 'combo-gozador');
     renderCart();
   }
   // Botón del Pack Doble Suave = 2 Suave
   function addPackSuave(){
-    cambiarLinea('packsuave', 1);
+    if(cambiarLinea('packsuave', 1)) gaAgregar('packsuave');
     trackOnce('add_to_cart', 'combo-original');
     renderCart();
   }
 
   // Botón del Pack Doble Extra Hot = 2 Extra Hot
   function addPackExtra(){
-    cambiarLinea('packextra', 1);
+    if(cambiarLinea('packextra', 1)) gaAgregar('packextra');
     trackOnce('add_to_cart', 'combo-extra');
     renderCart();
   }
@@ -1948,7 +1955,7 @@
     if (MODO_PRUEBA) return;
     // Google Analytics (GA4) — cuenta el evento. page_view lo registra GA solo,
     // así que no lo reenviamos para no duplicarlo.
-    try{ if(window.gtag && evento !== 'page_view'){ gtag('event', evento, detalle ? { detalle: detalle } : {}); } }catch(e){}
+    try{ if(window.gtag && evento !== 'page_view' && evento !== 'add_to_cart'){ gtag('event', evento, detalle ? { detalle: detalle } : {}); } }catch(e){}
     // (Reenvío a la planilla PAUSADO: /api/track responde 204 sin guardar.)
     try{
       const body = JSON.stringify({ sid: goceSid(), evento: evento, detalle: detalle||'' });
@@ -1975,7 +1982,8 @@
   // --- Carrito ---
   function setCart(id, delta){
     // El backend revalida el stock al pagar. maxFor limita según lo cargado.
-    cambiarLinea(id, delta);
+    const ok = cambiarLinea(id, delta);
+    if(delta > 0 && ok) gaAgregar(id);
     if(delta > 0) trackOnce('add_to_cart', id);
     renderCart();
   }

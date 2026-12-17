@@ -341,6 +341,37 @@
     .mtab td:nth-child(2){display:inline-block;margin-left:10px}
     .mtab td.amt{font-size:16px;font-weight:800;margin-top:4px}
   }
+
+  /* ---------- MÉTRICAS PÁGINA WEB ---------- */
+  .wbox{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:18px 18px 16px;margin-bottom:14px}
+  .wbox h3{font-size:15px;font-weight:800;margin-bottom:4px}
+  .wbox .wsub{font-size:12px;color:var(--dim);margin-bottom:14px;line-height:1.45}
+  .wgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:900px){.wgrid{grid-template-columns:1fr}}
+  .emb{display:flex;flex-direction:column;gap:8px}
+  .emb-f{display:grid;grid-template-columns:150px 1fr 120px;gap:10px;align-items:center;font-size:13px}
+  .emb-f .bar{height:26px;background:var(--line-soft);border-radius:7px;overflow:hidden}
+  .emb-f .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:7px;min-width:3px}
+  .emb-f b{font-weight:800}
+  .emb-f .dr{font-size:12px;color:var(--dim);text-align:right}
+  .emb-f .dr.mal{color:var(--err);font-weight:700}
+  .emb-alerta{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fff4ec;color:#8a3d00;font-size:12.5px;line-height:1.45}
+  @media (max-width:600px){.emb-f{grid-template-columns:110px 1fr;}.emb-f .dr{grid-column:2;text-align:left}}
+  .wtab{width:100%;border-collapse:collapse;font-size:13px}
+  .wtab th{text-align:right;font-size:11px;color:var(--dim);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line)}
+  .wtab th:first-child,.wtab td:first-child{text-align:left}
+  .wtab td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line-soft)}
+  .wtab td.fuerte{font-weight:800;color:var(--ok)}
+  .hbar{display:grid;grid-template-columns:minmax(110px,170px) 1fr 44px;gap:10px;align-items:center;font-size:13px;margin-bottom:8px}
+  .hbar .bar{height:14px;background:var(--line-soft);border-radius:5px;overflow:hidden}
+  .hbar .bar i{display:block;height:100%;background:var(--accent);border-radius:5px;min-width:3px}
+  .hbar span:last-child{text-align:right;font-weight:800}
+  .rec2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .rec2>div{border:1px solid var(--line);border-radius:12px;padding:14px}
+  .rec2 .t{font-size:12px;color:var(--dim);font-weight:700;margin-bottom:6px}
+  .rec2 .n{font-size:24px;font-weight:800}
+  .rec2 .d{font-size:12px;color:var(--dim);margin-top:4px;line-height:1.4}
+  .wvacio{font-size:13px;color:var(--dim);padding:6px 0;line-height:1.5}
 </style>
 </head>
 <body>
@@ -376,6 +407,8 @@
     <div class="navitem" data-tab="socios"><span class="dot"></span>Socios</div>
     <div class="side-group">Publicidad</div>
     <div class="navitem" data-tab="metaads"><span class="dot"></span>Meta Ads</div>
+    <div class="side-group">Página web</div>
+    <div class="navitem" data-tab="web"><span class="dot"></span>Métricas página web</div>
   </aside>
 
   <div class="main">
@@ -475,6 +508,25 @@
           Acá anotas lo que pagas <b>por fuera de Mercado Pago</b> (miel, ají, frascos, etiquetas, publicidad, sueldos…).
           Se restan del resultado del período sincronizado, y según <b>quién pagó</b> cuentan como su aporte arriba. Solo tú ves esto; no aparece en la web.
         </div>
+      </div>
+    </div>
+
+    <!-- ---- PANE MÉTRICAS PÁGINA WEB ---- -->
+    <div class="pane" id="pane-web">
+      <div class="prodhead">
+        <select class="adsel" id="ga-rango">
+          <option value="7d">Últimos 7 días</option>
+          <option value="28d" selected>Últimos 28 días</option>
+          <option value="mes">Este mes</option>
+          <option value="90d">Últimos 90 días</option>
+        </select>
+        <button class="gadd" id="ga-refresh" style="width:auto;margin:0;padding:12px 18px">Actualizar</button>
+        <span class="mini" id="ga-status"></span>
+      </div>
+      <div id="gaBox"></div>
+      <div class="note">
+        Datos de <b>Google Analytics</b> de goce.cl (solo visitas reales: las pruebas no cuentan). Las personas son anónimas:
+        se ve cuántas y qué hacen, nunca quiénes son. Los datos de hoy pueden tardar unas horas en aparecer.
       </div>
     </div>
 
@@ -1742,6 +1794,113 @@
     }).join("");
   }
 
+
+  // ================= MÉTRICAS PÁGINA WEB (Google Analytics) =================
+  var GAWEB = null, gaLoading = false;
+  var CANAL = { "Direct":"Directo (escriben goce.cl o link guardado)", "Organic Social":"Redes sociales (Instagram)", "Organic Search":"Google",
+    "Referral":"Otras páginas", "Paid Social":"Publicidad en redes", "Paid Search":"Google pagado", "Email":"Correo", "Unassigned":"Sin identificar", "Organic Shopping":"Google Shopping" };
+  var PAGINA = { "/":"Portada", "/recetas":"Recetas", "/recetas/":"Recetas", "/productos":"Productos", "/productos/packs":"Packs",
+    "/productos/salsas":"Salsas", "/gracias":"Gracias (compra hecha)", "/gracias/":"Gracias (compra hecha)" };
+  function n0(n){ return (Math.round(n||0)).toLocaleString("es-CL"); }
+  function pc(a,b){ return b>0 ? Math.round(a*1000/b)/10 : 0; }
+  function cargarGA(){
+    if(gaLoading) return;
+    gaLoading = true;
+    $("ga-status").textContent = "Cargando desde Google Analytics…";
+    $("ga-refresh").disabled = true;
+    fetch(API+"?action=ga&rango="+encodeURIComponent($("ga-rango").value)+"&_="+Date.now(), { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        gaLoading = false; $("ga-refresh").disabled = false;
+        if(!j || !j.ok){
+          GAWEB = null; $("ga-status").textContent = "";
+          var err = (j && j.error) || "error";
+          $("gaBox").innerHTML = err === "sin-llave-ga"
+            ? '<div class="adcard"><div class="nm">Falta conectar Google Analytics</div><div class="ob" style="margin-top:8px;line-height:1.5">Aún no está cargada la llave de Google en el servidor (<b>GA_SA_JSON</b>). Avísale a tu asistente para dejarla conectada.</div></div>'
+            : '<div class="adcard"><div class="nm">No se pudo cargar</div><div class="ob" style="margin-top:8px">Google respondió: '+esc(err)+'</div></div>';
+          return;
+        }
+        GAWEB = j;
+        $("ga-status").textContent = "Actualizado " + new Date().toLocaleString("es-CL",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+        renderGA();
+      })
+      .catch(function(){ gaLoading = false; $("ga-refresh").disabled = false; $("ga-status").textContent = "";
+        $("gaBox").innerHTML = '<div class="adcard"><div class="nm">Error de conexión</div></div>'; });
+  }
+  function graficoDias(d){
+    if(!d.length) return '<div class="wvacio">Sin visitas en este período.</div>';
+    var W=760, H=200, pl=34, pr=10, pt=12, pb=26, max=1;
+    d.forEach(function(x){ if(x.visitantes>max) max=x.visitantes; });
+    var paso = Math.pow(10, Math.floor(Math.log10(max))) ; var tope = Math.ceil(max/paso)*paso; if(tope<5) tope=5;
+    var bw = (W-pl-pr)/d.length, h='';
+    for(var g=0; g<=4; g++){ var y = pt + (H-pt-pb)*(1-g/4); h += '<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#eef0f2"/><text x="'+(pl-6)+'" y="'+(y+4)+'" font-size="10" fill="#697586" text-anchor="end">'+Math.round(tope*g/4)+'</text>'; }
+    var cada = Math.max(1, Math.ceil(d.length/10));
+    d.forEach(function(x,i){
+      var bh = (H-pt-pb)*x.visitantes/tope, xx = pl + i*bw + bw*0.15, ww = Math.max(2, bw*0.7);
+      var f = x.fecha.slice(8,10)+"/"+x.fecha.slice(5,7);
+      h += '<rect x="'+xx.toFixed(1)+'" y="'+(H-pb-bh).toFixed(1)+'" width="'+ww.toFixed(1)+'" height="'+Math.max(0,bh).toFixed(1)+'" rx="3" fill="#e8740c"><title>'+f+': '+x.visitantes+' personas, '+x.vistas+' páginas vistas</title></rect>';
+      if(i % cada === 0) h += '<text x="'+(xx+ww/2).toFixed(1)+'" y="'+(H-8)+'" font-size="10" fill="#697586" text-anchor="middle">'+f+'</text>';
+    });
+    return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block">'+h+'</svg>';
+  }
+  function renderGA(){
+    var j = GAWEB, e = j.embudo || {}, h = '';
+    var vis = j.totales.visitantes, compras = e.purchase || 0;
+    h += '<div class="cards">'
+      + '<div class="kpi"><div class="k">Personas que entraron</div><div class="v">'+n0(vis)+'</div></div>'
+      + '<div class="kpi"><div class="k">Páginas vistas</div><div class="v">'+n0(j.totales.vistas)+'</div></div>'
+      + '<div class="kpi in"><div class="k">Compraron</div><div class="v">'+n0(compras)+'</div></div>'
+      + '<div class="kpi ret"><div class="k">De cada 100 que entran, compran</div><div class="v">'+pc(compras, vis).toLocaleString("es-CL")+'</div></div>'
+      + '</div>';
+    // 1) Recorrido de compra
+    var pasos = [["Entraron", e.session_start||vis], ["Vieron los productos", e.view_products||0], ["Agregaron al carrito", e.add_to_cart||0], ["Fueron a pagar", e.begin_checkout||0], ["Compraron", compras]];
+    var base = pasos[0][1] || 1, peor = -1, peorPct = 0;
+    h += '<div class="wbox"><h3>1. Recorrido de compra</h3><div class="wsub">Cuántas personas llegan a cada paso. A la derecha, cuántas se pierden respecto del paso anterior.</div><div class="emb">';
+    pasos.forEach(function(p,i){
+      var perd = i>0 && pasos[i-1][1]>0 ? Math.max(0, 100 - pc(p[1], pasos[i-1][1])) : 0;
+      if(i>1 && pasos[i-1][1]>0 && perd>peorPct){ peorPct=perd; peor=i; }
+      h += '<div class="emb-f"><span>'+p[0]+'</span><div class="bar"><i style="width:'+Math.max(0.6, pc(p[1], base))+'%"></i></div>'
+        + '<span class="dr" data-i="'+i+'"><b style="color:var(--txt)">'+n0(p[1])+'</b>'+(i>0?' · se pierde '+Math.round(perd)+'%':'')+'</span></div>';
+    });
+    h += '</div>';
+    if(peor>0) h += '<div class="emb-alerta">El paso donde más gente se va: de <b>'+pasos[peor-1][0].toLowerCase()+'</b> a <b>'+pasos[peor][0].toLowerCase()+'</b> (se pierde el '+Math.round(peorPct)+'%).</div>';
+    h += '</div>';
+    // 2) Origen
+    h += '<div class="wbox"><h3>2. De dónde llegan los que compran</h3><div class="wsub">No solo cuántos visitan: cuántos de cada origen agregan, van a pagar y compran.</div>';
+    if(!j.canales.length) h += '<div class="wvacio">Sin datos en este período.</div>';
+    else {
+      h += '<table class="wtab"><tr><th>Origen</th><th>Visitas</th><th>Agregan</th><th>Van a pagar</th><th>Compran</th><th>% compra</th></tr>';
+      j.canales.forEach(function(c){ h += '<tr><td>'+esc(CANAL[c.canal]||c.canal)+'</td><td>'+n0(c.visitas)+'</td><td>'+n0(c.agregan)+'</td><td>'+n0(c.pagan)+'</td><td'+(c.compran?' class="fuerte"':'')+'>'+n0(c.compran)+'</td><td>'+pc(c.compran,c.visitas).toLocaleString("es-CL")+'%</td></tr>'; });
+      h += '</table>';
+    }
+    h += '</div>';
+    // 3) Visitas por día
+    h += '<div class="wbox"><h3>3. Visitas por día</h3><div class="wsub">Personas distintas cada día. Pasa el mouse por una barra para ver el detalle. Sirve para ver qué post o campaña movió la aguja.</div>'+graficoDias(j.diario)+'</div>';
+    h += '<div class="wgrid">';
+    // 4) Productos
+    h += '<div class="wbox"><h3>4. Qué se agrega al carrito</h3><div class="wsub">Unidades agregadas por producto.</div>';
+    if(!j.productos.length) h += '<div class="wvacio">Aún sin datos: la web empezó a contar qué producto se agrega el 17 de diciembre de 2026. Se irá llenando con las próximas visitas.</div>';
+    else { var mx = j.productos[0].agregados || 1; j.productos.forEach(function(p){ h += '<div class="hbar"><span>'+esc(p.nombre)+'</span><div class="bar"><i style="width:'+pc(p.agregados,mx)+'%"></i></div><span>'+n0(p.agregados)+'</span></div>'; }); }
+    h += '</div>';
+    // 5) Recetas
+    var r = j.recetas.recetas, o = j.recetas.otras;
+    h += '<div class="wbox"><h3>5. ¿Las recetas llevan a comprar?</h3><div class="wsub">Compara a quienes entraron a la web por una receta con quienes entraron por otra página.</div><div class="rec2">'
+      + '<div><div class="t">Entraron por una receta</div><div class="n">'+n0(r.visitas)+'</div><div class="d">'+pc(r.agregan,r.visitas).toLocaleString("es-CL")+'% agregó al carrito<br>'+pc(r.compran,r.visitas).toLocaleString("es-CL")+'% compró</div></div>'
+      + '<div><div class="t">Entraron por otra página</div><div class="n">'+n0(o.visitas)+'</div><div class="d">'+pc(o.agregan,o.visitas).toLocaleString("es-CL")+'% agregó al carrito<br>'+pc(o.compran,o.visitas).toLocaleString("es-CL")+'% compró</div></div>'
+      + '</div></div>';
+    h += '</div>';
+    // 6) Páginas
+    h += '<div class="wbox"><h3>Páginas más vistas</h3><div class="wsub">Qué se revisa más dentro de la web.</div>';
+    if(!j.paginas.length) h += '<div class="wvacio">Sin datos en este período.</div>';
+    else { var agr = {}, lst = []; j.paginas.forEach(function(p){ var k = PAGINA[p.ruta] || p.ruta; if(!agr[k]){ agr[k] = { ruta:k, vistas:0 }; lst.push(agr[k]); } agr[k].vistas += p.vistas; });
+      lst.sort(function(a,b){ return b.vistas - a.vistas; });
+      var mp = lst[0].vistas || 1; lst.forEach(function(p){ h += '<div class="hbar"><span title="'+esc(p.ruta)+'">'+esc(PAGINA[p.ruta]||p.ruta)+'</span><div class="bar"><i style="width:'+pc(p.vistas,mp)+'%"></i></div><span>'+n0(p.vistas)+'</span></div>'; }); }
+    h += '</div>';
+    $("gaBox").innerHTML = h;
+  }
+  $("ga-refresh").addEventListener("click", cargarGA);
+  $("ga-rango").addEventListener("change", cargarGA);
+
   Array.prototype.forEach.call(document.querySelectorAll(".navitem"), function(t){
     t.addEventListener("click", function(){
       Array.prototype.forEach.call(document.querySelectorAll(".navitem"), function(x){ x.classList.remove("on"); });
@@ -1751,6 +1910,7 @@
       $("pane-"+tab).classList.add("on");
       if($("secTitle")) $("secTitle").textContent = t.textContent.trim();  // título dinámico
       if(tab==="metaads" && !METAADS && !metaLoading) cargarMetaAds();  // carga la primera vez que se abre
+      if(tab==="web" && !GAWEB && !gaLoading) cargarGA();
     });
   });
   $("ads-refresh").addEventListener("click", cargarMetaAds);
