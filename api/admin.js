@@ -109,6 +109,30 @@ async function sbSet(clave, valor) {
   return r.status < 300;
 }
 
+// Devuelve un token de ML válido {access_token, refresh_token, user_id, ...} (refresca si venció).
+// null si la cuenta no está conectada o falta la credencial. Los secretos viven en Vercel.
+async function mlToken() {
+  let tok = null;
+  try { const raw = await sbGet("ml_token"); if (raw) tok = JSON.parse(raw); } catch (e) {}
+  if (!tok || !tok.refresh_token) return null;
+  if (tok.access_token && tok.expires_at && Date.now() < tok.expires_at - 60000) return tok; // aún válido
+  const ID = process.env.ML_CLIENT_ID || "", SEC = process.env.ML_CLIENT_SECRET || "";
+  if (!ID || !SEC) return null;
+  try {
+    const r = await fetch("https://api.mercadolibre.com/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+      body: new URLSearchParams({ grant_type: "refresh_token", client_id: ID, client_secret: SEC, refresh_token: tok.refresh_token }).toString(),
+      signal: AbortSignal.timeout(12000)
+    });
+    const j = await r.json();
+    if (!j || !j.access_token) return null;
+    const store = { access_token: j.access_token, refresh_token: j.refresh_token || tok.refresh_token, user_id: j.user_id || tok.user_id, expires_at: Date.now() + ((j.expires_in || 21600) * 1000), nickname: tok.nickname || "" };
+    await sbSet("ml_token", JSON.stringify(store));
+    return store;
+  } catch (e) { return null; }
+}
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const action = (req.query && req.query.action) || "";
@@ -324,7 +348,9 @@ module.exports = async (req, res) => {
             tipo: tipo,
             canal: canal,
             col: col ? 1 : 0,
-            netoReal: netoReal
+            netoReal: netoReal,
+            orderId: (p.order && p.order.id) ? String(p.order.id) : "",      // id de la orden de ML (para cruzar botellas reales)
+            orderType: (p.order && p.order.type) ? String(p.order.type) : ""
           });
         });
         offset += 100; guard++;
@@ -758,6 +784,74 @@ module.exports = async (req, res) => {
         signal: AbortSignal.timeout(8000)
       });
       res.status(200).json({ ok: r.status < 300, status: r.status });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
+  // ===== Mercado Libre: conexión OAuth + órdenes reales (token-gated) =====
+  // Secretos (ML_CLIENT_ID, ML_CLIENT_SECRET) en Vercel. Redirect fijo = la propia página del panel.
+  const ML_REDIRECT = "https://goce.cl/admin";
+
+  // ml_status: ¿está conectada la cuenta de ML?
+  if (action === "ml_status") {
+    let tok = null;
+    try { const raw = await sbGet("ml_token"); if (raw) tok = JSON.parse(raw); } catch (e) {}
+    res.status(200).json({ ok: true, connected: !!(tok && tok.refresh_token), user_id: (tok && tok.user_id) || null, nickname: (tok && tok.nickname) || null });
+    return;
+  }
+
+  // ml_exchange: cambia el "code" de autorización por tokens y los guarda en Supabase.
+  if (action === "ml_exchange") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const ID = process.env.ML_CLIENT_ID || "", SEC = process.env.ML_CLIENT_SECRET || "";
+    if (!ID || !SEC) { res.status(500).json({ ok: false, error: "sin-ml-cred" }); return; }
+    const code = String((body && body.code) || "").trim();
+    if (!code) { res.status(400).json({ ok: false, error: "sin-code" }); return; }
+    try {
+      const r = await fetch("https://api.mercadolibre.com/oauth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+        body: new URLSearchParams({ grant_type: "authorization_code", client_id: ID, client_secret: SEC, code: code, redirect_uri: ML_REDIRECT }).toString(),
+        signal: AbortSignal.timeout(12000)
+      });
+      const j = await r.json();
+      if (!j || !j.access_token) { res.status(200).json({ ok: false, error: (j && (j.message || j.error)) || "sin-token" }); return; }
+      let nickname = "";
+      try { const ur = await fetch("https://api.mercadolibre.com/users/me", { headers: { Authorization: "Bearer " + j.access_token }, signal: AbortSignal.timeout(8000) }); const uj = await ur.json(); nickname = (uj && uj.nickname) || ""; } catch (e) {}
+      const store = { access_token: j.access_token, refresh_token: j.refresh_token, user_id: j.user_id, expires_at: Date.now() + ((j.expires_in || 21600) * 1000), nickname: nickname };
+      await sbSet("ml_token", JSON.stringify(store));
+      res.status(200).json({ ok: true, nickname: nickname, user_id: j.user_id });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
+  // ml_orders: trae las órdenes reales de ML (solo título, cantidad y variación de cada ítem;
+  //            NUNCA datos del comprador) y las devuelve en un mapa por id de orden.
+  if (action === "ml_orders") {
+    const tok = await mlToken();
+    if (!tok || !tok.user_id) { res.status(200).json({ ok: false, error: "no-conectado" }); return; }
+    const dias = Math.min(370, Math.max(1, parseInt((req.query && req.query.dias) || "90", 10) || 90));
+    const from = new Date(Date.now() - dias * 86400000).toISOString();
+    const map = {}; let offset = 0, guard = 0, total = 0;
+    try {
+      do {
+        const url = "https://api.mercadolibre.com/orders/search?seller=" + encodeURIComponent(tok.user_id)
+          + "&order.date_created.from=" + encodeURIComponent(from)
+          + "&sort=date_desc&limit=50&offset=" + offset;
+        const r = await fetch(url, { headers: { Authorization: "Bearer " + tok.access_token }, signal: AbortSignal.timeout(12000) });
+        const j = await r.json();
+        if (!j || !Array.isArray(j.results)) break;
+        total = (j.paging && j.paging.total) || 0;
+        j.results.forEach(o => {
+          const items = (o.order_items || []).map(it => {
+            const v = (it.item && Array.isArray(it.item.variation_attributes)) ? it.item.variation_attributes.map(a => a.value_name || "").join(" ") : "";
+            return { title: (it.item && it.item.title) || "", qty: Number(it.quantity) || 1, variation: v };
+          });
+          map[String(o.id)] = items;
+        });
+        offset += 50; guard++;
+      } while (offset < total && guard < 12);
+      res.status(200).json({ ok: true, orders: map, total: Object.keys(map).length });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }

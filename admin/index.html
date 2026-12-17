@@ -307,6 +307,12 @@
   td .nota .ed{color:var(--accent);cursor:pointer;font-style:normal;text-decoration:underline;margin-left:5px}
   td .addnota{color:var(--accent);cursor:pointer;margin-top:5px;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;line-height:1}
   td .addnota:hover{background:#eef3fb;border-color:var(--accent)}
+  /* Mercado Libre + botellas reales */
+  .mlbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;background:#fafbfc}
+  .mlrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  #ml-state{font-size:13px;font-weight:600}
+  .botline{font-size:11px;color:var(--dim);margin-top:3px}
+  .botline .botreal{display:inline-block;background:#e7f5ec;color:#138a4a;border-radius:999px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px;vertical-align:middle}
   .notaedit{display:flex;gap:5px;margin-top:4px;align-items:center}
   .notain{padding:5px 8px !important;min-width:170px}
   .notabtn{border:1px solid var(--line);background:#fff;border-radius:7px;cursor:pointer;padding:5px 9px;font-size:12px;color:var(--dim);line-height:1}
@@ -480,6 +486,13 @@
 
     <!-- ---- PANE PRODUCTOS ---- -->
     <div class="pane" id="pane-productos">
+      <div class="mlbox">
+        <div class="mlrow">
+          <span class="mini" id="ml-state">Mercado Libre: comprobando…</span>
+          <button class="gadd" id="ml-connect" style="display:none">🔗 Conectar Mercado Libre</button>
+        </div>
+        <div class="note" id="ml-note">Conecta tu cuenta de Mercado Libre para ver las <b>botellas reales</b> de cada venta (la cantidad exacta de cada orden), en vez de estimarlas por el título.</div>
+      </div>
       <div class="prodhead">
         <button class="gadd" id="prod-calc">🍯 Calcular productos vendidos</button>
         <span class="mini" id="prod-status"></span>
@@ -646,7 +659,7 @@
   var FILTROS = [{k:"todos",label:"Todos"},{k:"ventas",label:"Ventas"},{k:"gasto_mp",label:"Gastos"},{k:"retiro",label:"Retiros"},{k:"sinprod",label:"⚠️ Sin clasificar"}];
   function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
-  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarMayorista(); cargarGastocat(); cargarTransfer(); cargarPayoutcat(); cargarOculto(); cargarUltimo(); }
+  function showPanel(){ $("loginWrap").classList.add("hide"); $("panel").classList.add("show"); initGastosForm(); cargarGastos(); cargarSaldo(); cargarNotas(); cargarMayorista(); cargarGastocat(); cargarTransfer(); cargarPayoutcat(); cargarOculto(); cargarUltimo(); if(!handleMlRedirect()){ mlStatus(); } }
   function showLogin(){ $("panel").classList.remove("show"); $("loginWrap").classList.remove("hide"); setTimeout(function(){ $("pass").focus(); },50); }
 
   // ----- Plan de cuentas (solo movimientos reales; se excluyen los reserve_for_*) -----
@@ -835,6 +848,7 @@
             extraHtml = '<div class="rowctl"><span class="canaltag">🛒 Web</span>'
               + '<span class="mayotog'+(may?" on":"")+'" data-may="'+esc(key)+'">'+(may?"★ Mayorista":"marcar mayorista")+'</span></div>';
           }
+          extraHtml += bottlesLine(x);     // botellas REALES de la orden de ML (vacío si aún no hay dato real)
           extraHtml += desgloseHtml(x, key);
         } else if(cuenta === "gasto_mp"){
           var gc = GASTOCAT[key] || "";
@@ -1624,7 +1638,7 @@
     fetch(API + "?action=movimientos&dias=" + periodoDias(), { headers: auth() })
       .then(function(r){ if(r.status===401){ setToken(""); showLogin(); throw new Error("401"); } return r.json(); })
       .then(function(j){
-        if(j && j.ok && Array.isArray(j.movimientos)){ COBROS=j.movimientos; construirReporte(); renderAll(); setEstadoReporte(); }
+        if(j && j.ok && Array.isArray(j.movimientos)){ COBROS=j.movimientos; construirReporte(); renderAll(); setEstadoReporte(); if(MLCONN.connected) cargarMlOrders(); }
         else { estado("No se pudieron cargar los movimientos. Reintenta.", false); }
       })
       .catch(function(e){ if(String(e.message)!=="401") estado("No se pudo cargar. Reintenta.", false); });
@@ -1713,6 +1727,83 @@
     GASTOS = GASTOS.filter(function(x){ return String(x.id)!==String(id); });
     renderGastos(); renderResultado(); renderPlanilla(); renderDesglose(); renderSocios();
     guardarGastos();
+  }
+
+  // ===== MERCADO LIBRE: conexión para contar botellas reales por venta =====
+  var ML_CLIENT_ID_PUB = "7867696352021515";          // el Client ID es público; el secreto vive en Vercel
+  var ML_REDIRECT_PUB = "https://goce.cl/admin";
+  var MLCONN = { connected:false, nickname:"" };
+  var MLORDERS = null;    // mapa { orderId: [ {title, qty, variation} ] } con las órdenes reales de ML
+  var mlCargando = false;
+
+  function mlStatus(){
+    var st=$("ml-state"), btn=$("ml-connect");
+    return fetch(API + "?action=ml_status", { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        MLCONN.connected = !!(j && j.connected);
+        MLCONN.nickname = (j && j.nickname) || "";
+        if(MLCONN.connected){
+          if(st) st.innerHTML = "🟢 Mercado Libre conectado" + (MLCONN.nickname?(" · "+esc(MLCONN.nickname)):"");
+          if(btn){ btn.textContent="🔄 Reconectar"; btn.style.display=""; }
+          cargarMlOrders();
+        } else {
+          if(st) st.textContent = "⚪ Mercado Libre no conectado";
+          if(btn){ btn.textContent="🔗 Conectar Mercado Libre"; btn.style.display=""; }
+        }
+      })
+      .catch(function(){ if(st) st.textContent="Mercado Libre: no se pudo comprobar"; });
+  }
+
+  function mlConnect(){
+    var state = "g" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    try{ sessionStorage.setItem("ml_state", state); }catch(e){}
+    window.location.href = "https://auth.mercadolibre.cl/authorization?response_type=code&client_id=" + ML_CLIENT_ID_PUB
+      + "&redirect_uri=" + encodeURIComponent(ML_REDIRECT_PUB) + "&state=" + encodeURIComponent(state);
+  }
+
+  // Al volver de ML: ?code=...&state=... → canjea el código por el token (una sola vez) y limpia la URL.
+  function handleMlRedirect(){
+    var q = new URLSearchParams(window.location.search);
+    var code = q.get("code"); if(!code) return false;
+    var state = q.get("state"), saved="";
+    try{ saved = sessionStorage.getItem("ml_state")||""; }catch(e){}
+    try{ history.replaceState({}, "", window.location.pathname); }catch(e){}   // limpia la URL (no re-procesar al recargar)
+    try{ sessionStorage.removeItem("ml_state"); }catch(e){}
+    var st=$("ml-state"); if(st) st.textContent="Conectando con Mercado Libre…";
+    if(saved && state && saved!==state){ if(st) st.textContent="⚠️ No se pudo verificar la conexión. Intenta de nuevo."; mlStatus(); return true; }
+    fetch(API + "?action=ml_exchange", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ code: code }) })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(j && j.ok){ if(st) st.innerHTML="✅ ¡Mercado Libre conectado!"+(j.nickname?(" · "+esc(j.nickname)):""); setTimeout(mlStatus, 600); }
+        else { if(st) st.textContent="⚠️ No se pudo conectar: "+esc((j&&j.error)||"error"); }
+      })
+      .catch(function(){ if(st) st.textContent="⚠️ Error al conectar con Mercado Libre."; });
+    return true;
+  }
+
+  // Trae las órdenes reales de ML del período y re-renderiza (botellas verdaderas por venta).
+  function cargarMlOrders(){
+    if(!MLCONN.connected || mlCargando) return;
+    mlCargando = true;
+    fetch(API + "?action=ml_orders&dias=" + periodoDias(), { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        mlCargando = false;
+        if(j && j.ok && j.orders){ MLORDERS = j.orders; renderFlujo(); renderProductos && renderProductos(); }
+      })
+      .catch(function(){ mlCargando = false; });
+  }
+
+  // Línea de botellas REALES de una venta (vacía si no hay dato real para esa orden).
+  function bottlesLine(x){
+    var oid = x && x.orderId ? String(x.orderId) : "";
+    if(!(MLORDERS && oid && MLORDERS[oid])) return "";   // sin conexión o sin match → no mostramos nada (dato fidedigno o nada)
+    var mild=0, hot=0;
+    MLORDERS[oid].forEach(function(it){ var b=bottlesOf((it.title||"")+" "+(it.variation||"")); var q=Number(it.qty)||1; mild+=b.mild*q; hot+=b.hot*q; });
+    var tot = mild+hot; if(tot<=0) return "";
+    var p=[]; if(mild) p.push(mild+" Original"); if(hot) p.push(hot+" Extra Hot");
+    return '<div class="botline">🍯 '+tot+' botella'+(tot>1?'s':'')+(p.length?' · '+p.join(" + "):'')+'<span class="botreal">real</span></div>';
   }
 
   // ----- arranque / login -----
@@ -2246,6 +2337,7 @@
   $("buscar").addEventListener("input", function(){ busqueda = this.value; renderFlujo(); });
   $("g-add").addEventListener("click", agregarGasto);
   $("prod-calc").addEventListener("click", calcularProductos);
+  (function(){ var mb=$("ml-connect"); if(mb) mb.addEventListener("click", mlConnect); })();
   $("logout").addEventListener("click", function(){ setToken(""); showLogin(); });
 
   // ----- PWA: instalación + service worker -----
