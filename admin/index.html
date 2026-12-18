@@ -746,11 +746,34 @@
       h += '<div class="dl tot"><span>🍯 Botellas</span><span>'+tot+(p.length?' ('+p.join(" + ")+')':'')+'</span></div>'; }
     return h + '<div class="dl" style="height:6px"></div>';
   }
+  // Bloque de ENVÍO REAL (costos de ML por orden): se carga aparte y se agrega al desglose.
+  var ENVCACHE = {};
+  function appendEnvio(id, box){
+    var movs=(REPORTE&&REPORTE.movimientos)||[], oid="";
+    for(var i=0;i<movs.length;i++){ if(String(movs[i].source)===String(id)){ oid=movs[i].orderId||""; break; } }
+    if(!oid) return;                               // venta sin orden ML (ej. web) → sin bloque de envío
+    var div=document.createElement("div"); box.appendChild(div);
+    function dl(lab,val,cls){ return '<div class="dl"><span>'+esc(lab)+'</span><span'+(cls?' class="'+cls+'"':'')+'>'+val+'</span></div>'; }
+    function paint(e){
+      var h='<div class="dl" style="height:8px"></div><div class="dl" style="font-weight:800;color:var(--ink)">🚚 Envío (real)</div>';
+      h+=dl("Costo total del envío", clp(e.bruto));
+      h+=dl("Pagó el cliente", clp(e.pagaCliente), e.pagaCliente>0?"pos":"");
+      h+=dl("Pagó GOCE (despacho)", (e.pagaGoce>0?"-":"")+clp(e.pagaGoce), e.pagaGoce>0?"neg":"");
+      if(e.subsidioML>0) h+=dl("Subsidio de Mercado Libre", "+"+clp(e.subsidioML), "pos");
+      div.innerHTML=h;
+    }
+    if(ENVCACHE[oid]){ paint(ENVCACHE[oid]); return; }
+    div.innerHTML='<div class="dl">Cargando envío…</div>';
+    fetch(API+"?action=ml_shipment&order="+encodeURIComponent(oid), { headers: auth() })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if(j&&j.ok&&j.envio){ ENVCACHE[oid]=j.envio; paint(j.envio); } else { div.innerHTML=""; } })
+      .catch(function(){ div.innerHTML=""; });
+  }
   function toggleDesglose(id, key, el){
     var box = document.getElementById("dg-"+key); if(!box) return;
     if(box.style.display !== "none"){ box.style.display="none"; el.textContent="ver desglose"; return; }
     box.style.display="block"; el.textContent="ocultar desglose";
-    if(DESGCACHE[id]){ box.innerHTML = productosDesglose(id) + DESGCACHE[id]; return; }
+    if(DESGCACHE[id]){ box.innerHTML = productosDesglose(id) + DESGCACHE[id]; appendEnvio(id, box); return; }
     box.innerHTML = '<div class="dl">Cargando desglose…</div>';
     fetch(API + "?action=pay_detail&id=" + encodeURIComponent(id), { headers: auth() })
       .then(function(r){ return r.json(); })
@@ -768,7 +791,7 @@
         var resto = (bruto - neto) - shown;                  // comisión/cargo no listado en charges (ej: comisión MP web)
         if(resto > 0){ html += dl("Comisión", "-"+clp(resto), "neg"); }
         html += dl("Total recibido", clp(neto), "pos").replace('class="dl"','class="dl tot"');
-        DESGCACHE[id] = html; box.innerHTML = productosDesglose(id) + html;
+        DESGCACHE[id] = html; box.innerHTML = productosDesglose(id) + html; appendEnvio(id, box);
       })
       .catch(function(){ box.innerHTML = '<div class="dl">Error al cargar el desglose.</div>'; });
   }

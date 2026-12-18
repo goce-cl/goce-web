@@ -869,8 +869,20 @@ module.exports = async (req, res) => {
       const sid = (oj && oj.shipping && oj.shipping.id) ? String(oj.shipping.id) : "";
       if (!sid) { res.status(200).json({ ok: true, shipping_id: "", costs: null, note: "sin-envio" }); return; }
       const cr = await fetch("https://api.mercadolibre.com/shipments/" + encodeURIComponent(sid) + "/costs", { headers: { Authorization: "Bearer " + tok.access_token }, signal: AbortSignal.timeout(10000) });
-      const cj = await cr.json();
-      res.status(200).json({ ok: true, shipping_id: sid, costs: cj });   // costs = solo montos (gross_amount, receiver, senders[].cost/discounts/compensation)
+      const cj = await cr.json() || {};
+      // Depuramos: SOLO montos (nunca user_id del comprador ni direcciones).
+      const recv = cj.receiver || {};
+      const snd = (Array.isArray(cj.senders) && cj.senders[0]) ? cj.senders[0] : {};
+      const sum = (arr, ks) => Array.isArray(arr) ? arr.reduce((s, d) => { for (const k of ks) { if (d && d[k] != null) return s + (Number(d[k]) || 0); } return s; }, 0) : 0;
+      const subsidio = (Number(snd.compensation) || 0) + (Number(snd.save) || 0)
+        + sum(snd.discounts, ["promoted_amount", "amount", "rate"]) + sum(snd.compensations, ["amount", "promoted_amount"]);
+      const envio = {
+        bruto: Math.round(Number(cj.gross_amount) || 0),       // costo total del envío
+        pagaCliente: Math.round(Number(recv.cost) || 0),        // lo que pagó el comprador
+        pagaGoce: Math.round(Number(snd.cost) || 0),            // lo que pagó GOCE (despacho absorbido)
+        subsidioML: Math.round(subsidio)                        // descuento/compensación de ML al vendedor
+      };
+      res.status(200).json({ ok: true, envio: envio });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }
