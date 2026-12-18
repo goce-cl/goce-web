@@ -1681,22 +1681,25 @@
     });
     (LIBOUT||[]).forEach(function(x){ movs.push(x); });  // payouts: transferencias que enviamos (desc "payout")
     // Subsidio de envío de ML: lo FUSIONAMOS dentro de su venta (es el mismo dinero), no como línea aparte.
-    // Cadena de cruce: fila subsidio.source = id del registro "envío" → su orderId = id del ENVÍO → orden ML → venta.
+    // Usamos los pagos de envío APROBADOS (tipo:"envio", col=1 = GOCE cobra) → se reconoce igual que la venta
+    // (al aprobarse, no al liberarse), así las ventas recientes ya muestran su neto real.
+    // Cadena: registro envío → su orderId = id del ENVÍO → orden ML (MLSHIPS) → venta por orderId.
     var ventaPorOrden = {}; movs.forEach(function(m){ if(m.desc==="payment" && !m.tipo && m.bruto && m.orderId) ventaPorOrden[String(m.orderId)] = m; });
-    var envioShip = {}; (COBROS||[]).forEach(function(c){ if(c.tipo==="envio" && c.id) envioShip[String(c.id)] = String(c.orderId||""); });
     var ordenPorShip = {}; if(MLSHIPS){ for(var _oid in MLSHIPS){ ordenPorShip[String(MLSHIPS[_oid])] = String(_oid); } }
-    (ENVIOSML||[]).forEach(function(x){
-      var neto = (Number(x.credito)||0) - (Number(x.debito)||0);
-      var shipId = envioShip[String(x.source)] || "";
-      var ordId  = shipId ? (ordenPorShip[shipId] || "") : "";
+    var enviosFusionados = {};                      // ids de "envio" ya fusionados (para no duplicar desde Liberaciones)
+    (COBROS||[]).forEach(function(c){
+      if(c.tipo!=="envio" || c.estado!=="approved") return;             // solo envíos aprobados (excluye reversados)
+      var ordId = ordenPorShip[String(c.orderId||"")] || "";            // c.orderId = id del envío
       var v = ordId ? ventaPorOrden[ordId] : null;
-      if(v && neto !== 0){                         // fusiona: el subsidio pasa a ser parte del neto real de esa venta
-        v.subsidioEnv = (v.subsidioEnv||0) + neto;
-        v.credito = (Number(v.credito)||0) + neto;
-        return;                                    // no se muestra como línea suelta
-      }
-      movs.push(x);                                // sin venta que calce (ej. cargo raro) → queda como línea aparte
+      if(!v) return;
+      var monto = c.col ? (Number(c.bruto)||0) : -(Number(c.bruto)||0); // GOCE cobra (+) / paga (−)
+      if(!monto) return;
+      v.subsidioEnv = (v.subsidioEnv||0) + monto;
+      v.credito = (Number(v.credito)||0) + monto;
+      enviosFusionados[String(c.id)] = 1;
     });
+    // Filas de envío de Liberaciones que NO corresponden a un pago "envio" ya fusionado (p.ej. cargos sueltos) → aparte.
+    (ENVIOSML||[]).forEach(function(x){ if(!enviosFusionados[String(x.source)]) movs.push(x); });
     // separa los marcados como prueba/ocultos: NO entran a ningún cálculo (se guardan aparte para poder restaurarlos)
     var visibles=[], ocultos=[];
     movs.forEach(function(x){ if(OCULTO[movKey(x)]) ocultos.push(x); else visibles.push(x); });
