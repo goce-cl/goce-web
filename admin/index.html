@@ -711,11 +711,15 @@
   function desgloseHtml(x, key){
     if(!x.source || !(x.bruto>0)) return "";                 // solo ventas con pago real de MP/ML
     var cp = (x.costoPlat!=null) ? (Number(x.costoPlat)||0) : 0;
+    var sub = Math.round(x.subsidioEnv||0);                  // subsidio de envío de ML ya fusionado en el neto
     var neto = Math.round(x.credito||0), id = String(x.source);
-    var resumen = cp>0 ? ('💵 '+clp(x.bruto)+' − '+clp(cp)+' comisión/despacho = '+clp(neto)+' neto')
-                       : ('💵 '+clp(x.bruto)+' · sin descuentos');
+    var resumen;
+    if(cp>0 && sub>0)   resumen = '💵 '+clp(x.bruto)+' − '+clp(cp)+' comisión/despacho + '+clp(sub)+' subsidio envío ML = '+clp(neto)+' neto';
+    else if(cp>0)       resumen = '💵 '+clp(x.bruto)+' − '+clp(cp)+' comisión/despacho = '+clp(neto)+' neto';
+    else if(sub>0)      resumen = '💵 '+clp(x.bruto)+' + '+clp(sub)+' subsidio envío ML = '+clp(neto)+' neto';
+    else                resumen = '💵 '+clp(x.bruto)+' · sin descuentos';
     return '<div class="desg"><span>'+resumen+'</span>'
-      + (cp>0 ? '<span class="ver" data-id="'+esc(id)+'" data-k="'+esc(key)+'">ver desglose</span>' : '')
+      + ((cp>0||sub>0) ? '<span class="ver" data-id="'+esc(id)+'" data-k="'+esc(key)+'">ver desglose</span>' : '')
       + '<div class="desgbox" id="dg-'+esc(key)+'" style="display:none"></div></div>';
   }
   function chargeNombre(name, type){
@@ -746,6 +750,14 @@
       h += '<div class="dl tot"><span>🍯 Botellas</span><span>'+tot+(p.length?' ('+p.join(" + ")+')':'')+'</span></div>'; }
     return h + '<div class="dl" style="height:6px"></div>';
   }
+  // Reconciliación del subsidio de envío ya fusionado: muestra "+ subsidio" y el neto real al final del detalle.
+  function subsidioDesglose(id){
+    var movs=(REPORTE&&REPORTE.movimientos)||[], v=null;
+    for(var i=0;i<movs.length;i++){ if(String(movs[i].source)===String(id)){ v=movs[i]; break; } }
+    if(!v || !(v.subsidioEnv>0)) return "";
+    return '<div class="dl"><span>+ Subsidio de envío (ML)</span><span class="pos">+'+clp(v.subsidioEnv)+'</span></div>'
+         + '<div class="dl tot"><span>Neto real (con subsidio)</span><span class="pos">'+clp(v.credito)+'</span></div>';
+  }
   // Bloque de ENVÍO REAL (costos de ML por orden): se carga aparte y se agrega al desglose.
   var ENVCACHE = {};
   function appendEnvio(id, box){
@@ -773,7 +785,7 @@
     var box = document.getElementById("dg-"+key); if(!box) return;
     if(box.style.display !== "none"){ box.style.display="none"; el.textContent="ver desglose"; return; }
     box.style.display="block"; el.textContent="ocultar desglose";
-    if(DESGCACHE[id]){ box.innerHTML = productosDesglose(id) + DESGCACHE[id]; appendEnvio(id, box); return; }
+    if(DESGCACHE[id]){ box.innerHTML = productosDesglose(id) + DESGCACHE[id] + subsidioDesglose(id); appendEnvio(id, box); return; }
     box.innerHTML = '<div class="dl">Cargando desglose…</div>';
     fetch(API + "?action=pay_detail&id=" + encodeURIComponent(id), { headers: auth() })
       .then(function(r){ return r.json(); })
@@ -791,7 +803,7 @@
         var resto = (bruto - neto) - shown;                  // comisión/cargo no listado en charges (ej: comisión MP web)
         if(resto > 0){ html += dl("Comisión", "-"+clp(resto), "neg"); }
         html += dl("Total recibido", clp(neto), "pos").replace('class="dl"','class="dl tot"');
-        DESGCACHE[id] = html; box.innerHTML = productosDesglose(id) + html; appendEnvio(id, box);
+        DESGCACHE[id] = html; box.innerHTML = productosDesglose(id) + html + subsidioDesglose(id); appendEnvio(id, box);
       })
       .catch(function(){ box.innerHTML = '<div class="dl">Error al cargar el desglose.</div>'; });
   }
@@ -1180,11 +1192,14 @@
     var pagosPayout = 0;
     (REPORTE.movimientos).forEach(function(x){ if(!esPagoPayout(x)) return; var m=x.debito-x.credito; if(m>0) pagosPayout += m; });
     // ventas por canal: web / Mercado Libre / mayorista (marcada a mano) / otros (transferencias)
-    var vWeb=0, vML=0, vMay=0, vOtro=0;
+    // OJO: en esta vista mostramos la venta a "precio completo" y el subsidio en su propia línea,
+    // así que aquí descontamos el subsidio ya fusionado (subsidioEnv) para no contarlo dos veces.
+    var vWeb=0, vML=0, vMay=0, vOtro=0, subsTot=0;
     (REPORTE.movimientos).forEach(function(x){
       if(cuentaDe(x)!=="ventas") return;
       if(esTransSocio(x)||esTransferPend(x)) return;     // aporte/reembolso/depósito sin etiquetar fuera de ventas
-      var net = x.credito - x.debito;
+      subsTot += (Number(x.subsidioEnv)||0);
+      var net = x.credito - x.debito - (Number(x.subsidioEnv)||0);  // neto del pago, sin el subsidio de envío
       if(MAYORISTA[movKey(x)]) vMay += net;
       else if(x.unidad==="Mercado Libre") vML += net;
       else if(x.unidad==="Mercado Pago") vWeb += net;
@@ -1213,13 +1228,14 @@
     function row(lab,val,cls,sub){ return '<div class="row'+(sub?" sub":"")+'"><span class="lab">'+lab+'</span><span class="val '+(cls||"")+'">'+val+'</span></div>'; }
     function row2(lab,val){ return '<div class="row sub sub2"><span class="lab">'+lab+'</span><span class="val">'+val+'</span></div>'; }
     var html = '<div class="pnl">';
-    var vBrutas = g.ventas + cpTot;  // ventas a precio completo (neto + lo absorbido)
+    var enviosDisplay = g.envios + subsTot;  // subsidio total (el fusionado en ventas + el que quedó suelto)
+    var vBrutas = (vWeb+vML+vMay+vOtro) + cpTot;  // ventas a precio completo (neto del pago + lo absorbido), sin el subsidio
     html += row("Ventas (precio completo)", clp(vBrutas), vBrutas>=0?"pos":"neg");
     if(Math.round(vWeb+cpWeb)!==0) html += row2("🛒 Web", clp(vWeb+cpWeb));
     if(Math.round(vML+cpML)!==0) html += row2("🟡 Mercado Libre", clp(vML+cpML));
     if(Math.round(vMay+cpMay)!==0) html += row2("🤝 Mayorista", clp(vMay+cpMay));
     if(Math.round(vOtro+cpOtro)!==0) html += row2("💸 Otros (transferencias)", clp(vOtro+cpOtro));
-    if(Math.round(g.envios)!==0) html += row("+ Subsidio de envío (ML)", clp(g.envios), g.envios>=0?"pos":"neg", true);
+    if(Math.round(enviosDisplay)!==0) html += row("+ Subsidio de envío (ML)", clp(enviosDisplay), enviosDisplay>=0?"pos":"neg", true);
     if(Math.round(ajustes)!==0) html += row("Devoluciones y disputas", clp(ajustes), "", true);
     html += row("− Comisiones y despacho (ML/MP)", (cpTot?("-"+clp(cpTot)):"$0"), cpTot?"neg":"");
     html += row("− Gastos pagados con MP", (gastosMP?("-"+clp(gastosMP)):"$0"), gastosMP?"neg":"");
@@ -1230,7 +1246,7 @@
     var per = REPORTE.begin ? ("Período "+fecha(REPORTE.begin)+" → "+fecha(REPORTE.end)) : "";
     html += '<div class="note">'+per+'. <b>No incluye los retiros al banco</b> ('+clp(retiros)+') porque es tu plata, no un gasto. '
           + 'Las ventas van a precio completo; la comisión de ML/MP y el despacho ('+clp(cpTot)+') se muestran en su propia línea.'
-          + (Math.round(g.envios)>0 ? ' El <b>subsidio de envío</b> que ML te reembolsa ('+clp(g.envios)+') se suma aparte (aparece al liberarse la venta).' : '')
+          + (Math.round(enviosDisplay)>0 ? ' El <b>subsidio de envío</b> que ML te reembolsa ('+clp(enviosDisplay)+') se suma aparte (aparece al liberarse la venta).' : '')
           + '</div>';
     $("pnlBox").innerHTML = html;
   }
@@ -1410,9 +1426,11 @@
       if(cuenta === "ventas"){
         if(esTransSocio(x)) return;                 // aporte/reembolso de socio no es ingreso
         var cp = x.costoPlat!=null ? (Number(x.costoPlat)||0) : Math.abs(x.comision||0);
+        var sub = Number(x.subsidioEnv)||0;         // subsidio de envío fusionado → va a su fila "Envíos", no al canal
         var canal = MAYORISTA[movKey(x)] ? "may" : (x.unidad==="Mercado Libre" ? "ml" : (x.unidad==="Mercado Pago" ? "web" : "otro"));
-        d[canal] += (x.credito - x.debito) + cp;   // precio completo = neto real + comisión/despacho absorbido
+        d[canal] += (x.credito - x.debito - sub) + cp;   // precio completo = neto del pago + comisión/despacho absorbido
         d.com += cp;
+        if(sub) d.envios += sub;
       } else if(cuenta === "envios"){
         var come = Math.abs(x.comision||0);
         d.envios += (x.credito - x.debito) + come;
@@ -1662,7 +1680,23 @@
       }
     });
     (LIBOUT||[]).forEach(function(x){ movs.push(x); });  // payouts: transferencias que enviamos (desc "payout")
-    (ENVIOSML||[]).forEach(function(x){ movs.push(x); }); // subsidio de envío de ML (desc "shipping") — ingreso que no viene en el neto del pago
+    // Subsidio de envío de ML: lo FUSIONAMOS dentro de su venta (es el mismo dinero), no como línea aparte.
+    // Cadena de cruce: fila subsidio.source = id del registro "envío" → su orderId = id del ENVÍO → orden ML → venta.
+    var ventaPorOrden = {}; movs.forEach(function(m){ if(m.desc==="payment" && !m.tipo && m.bruto && m.orderId) ventaPorOrden[String(m.orderId)] = m; });
+    var envioShip = {}; (COBROS||[]).forEach(function(c){ if(c.tipo==="envio" && c.id) envioShip[String(c.id)] = String(c.orderId||""); });
+    var ordenPorShip = {}; if(MLSHIPS){ for(var _oid in MLSHIPS){ ordenPorShip[String(MLSHIPS[_oid])] = String(_oid); } }
+    (ENVIOSML||[]).forEach(function(x){
+      var neto = (Number(x.credito)||0) - (Number(x.debito)||0);
+      var shipId = envioShip[String(x.source)] || "";
+      var ordId  = shipId ? (ordenPorShip[shipId] || "") : "";
+      var v = ordId ? ventaPorOrden[ordId] : null;
+      if(v && neto !== 0){                         // fusiona: el subsidio pasa a ser parte del neto real de esa venta
+        v.subsidioEnv = (v.subsidioEnv||0) + neto;
+        v.credito = (Number(v.credito)||0) + neto;
+        return;                                    // no se muestra como línea suelta
+      }
+      movs.push(x);                                // sin venta que calce (ej. cargo raro) → queda como línea aparte
+    });
     // separa los marcados como prueba/ocultos: NO entran a ningún cálculo (se guardan aparte para poder restaurarlos)
     var visibles=[], ocultos=[];
     movs.forEach(function(x){ if(OCULTO[movKey(x)]) ocultos.push(x); else visibles.push(x); });
@@ -1778,6 +1812,7 @@
   var ML_REDIRECT_PUB = "https://goce.cl/admin";
   var MLCONN = { connected:false, nickname:"" };
   var MLORDERS = null;    // mapa { orderId: [ {title, qty, variation} ] } con las órdenes reales de ML
+  var MLSHIPS = null;     // mapa { orderId: idDeEnvío } — para cruzar el subsidio de envío con su venta
   var mlCargando = false;
 
   function mlStatus(){
@@ -1834,7 +1869,12 @@
       .then(function(r){ return r.json(); })
       .then(function(j){
         mlCargando = false;
-        if(j && j.ok && j.orders){ MLORDERS = j.orders; renderFlujo(); renderProductos && renderProductos(); }
+        if(j && j.ok && j.orders){
+          MLORDERS = j.orders; MLSHIPS = j.ships || {};
+          // con el mapa de envíos ya podemos fusionar el subsidio dentro de cada venta → recalculamos y re-render completo
+          if(COBROS){ construirReporte(); renderAll(); setEstadoReporte(); }
+          else { renderFlujo(); renderProductos && renderProductos(); }
+        }
       })
       .catch(function(){ mlCargando = false; });
   }
@@ -2173,7 +2213,9 @@
       var b = bottlesOf(x.descripcion||""); if(b.total>0) items.push({ m:b.mild, h:b.hot, q:1 });
     }
     var d = new Date(x.fecha);
-    return { dia:diaKey(d), dsem:(d.getDay()+6)%7, canal:canal, monto:neto+cp, neto:neto, cp:cp, items:items };
+    // monto = lo que pagó el cliente (bruto, SIN el subsidio de envío de ML); neto = lo que te queda (CON el subsidio fusionado)
+    var sub = Number(x.subsidioEnv)||0;
+    return { dia:diaKey(d), dsem:(d.getDay()+6)%7, canal:canal, monto:(neto-sub)+cp, neto:neto, cp:cp, items:items };
   }
   function nPaso(max){
     var raw = max/4, pw = Math.pow(10, Math.floor(Math.log(raw)/Math.LN10)), opc=[1,2,2.5,5,10];
