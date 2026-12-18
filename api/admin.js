@@ -832,7 +832,7 @@ module.exports = async (req, res) => {
     if (!tok || !tok.user_id) { res.status(200).json({ ok: false, error: "no-conectado" }); return; }
     const dias = Math.min(370, Math.max(1, parseInt((req.query && req.query.dias) || "90", 10) || 90));
     const from = new Date(Date.now() - dias * 86400000).toISOString();
-    const map = {}; let offset = 0, guard = 0, total = 0;
+    const map = {}; const ships = {}; let offset = 0, guard = 0, total = 0;
     try {
       do {
         const url = "https://api.mercadolibre.com/orders/search?seller=" + encodeURIComponent(tok.user_id)
@@ -848,10 +848,13 @@ module.exports = async (req, res) => {
             return { title: (it.item && it.item.title) || "", qty: Number(it.quantity) || 1, variation: v };
           });
           map[String(o.id)] = items;
+          // id de envío de la orden (para cruzar el subsidio de envío con su venta). Solo el id, sin datos del comprador.
+          const sid = (o.shipping && o.shipping.id) ? String(o.shipping.id) : "";
+          if (sid) ships[String(o.id)] = sid;
         });
         offset += 50; guard++;
       } while (offset < total && guard < 12);
-      res.status(200).json({ ok: true, orders: map, total: Object.keys(map).length });
+      res.status(200).json({ ok: true, orders: map, ships: ships, total: Object.keys(map).length });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }
