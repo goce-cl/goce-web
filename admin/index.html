@@ -635,7 +635,7 @@
   var menuOpen = "";       // clave del movimiento cuyo menú "⋯" está abierto (acciones poco usadas, ej. marcar como prueba)
   var MAYORISTA = {};      // ventas marcadas como mayorista { clave: 1 }
   var GASTOCAT = {};       // categoría de gastos pagados con MP { clave: categoria }
-  var CATS = ["Miel","Ingredientes","Botellas y tapas","Etiquetas y packaging","Publicidad","Envíos y logística","Artefactos","Abogados","Contabilidad","Arriendo","Softwares y suscripciones","Otros"];
+  var CATS = ["Miel","Ingredientes","Botellas y tapas","Etiquetas y packaging","Publicidad","Envíos y logística","Artefactos","Abogados","Contabilidad","Impuestos (SII)","Arriendo","Softwares y suscripciones","Otros"];
   var PERSONAS = ["Enrique","Gonzalo"];
   var CATRETIRO = PERSONAS.map(function(p){ return "Retiro de socio · "+p; }); // gasto personal pagado con tarjeta de la empresa
   function esRetiro(cat){ return !!cat && cat.indexOf("Retiro de socio")===0; }
@@ -697,7 +697,7 @@
     if(a>=1000) return s+"$"+Math.round(a/1000)+"k"; return s+"$"+a; }
   var CATCOLOR = { "Miel":"#138a4a","Ingredientes":"#2bb673","Botellas y tapas":"#e8a73c","Etiquetas y packaging":"#d9a400",
     "Publicidad":"#3b82c4","Envíos y logística":"#8b6fc9","Artefactos":"#2bb0a0","Abogados":"#c65d8a","Contabilidad":"#b0843a",
-    "Arriendo":"#e07b53","Softwares y suscripciones":"#4ea0d4","Otros":"#9aa0a6","Sin clasificar (MP)":"#c4cad0" };
+    "Arriendo":"#e07b53","Softwares y suscripciones":"#4ea0d4","Impuestos (SII)":"#9c4a4a","Otros":"#9aa0a6","Sin clasificar (MP)":"#c4cad0" };
   var CATFALL = ["#138a4a","#e8a73c","#3b82c4","#8b6fc9","#e07b53","#2bb0a0","#c65d8a","#9aa0a6"];
   function catColor(name, i){ return CATCOLOR[name] || CATFALL[i % CATFALL.length]; }
   function fecha(s){ s=String(s||"");
