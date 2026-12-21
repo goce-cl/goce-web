@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>Revienta el picante | GOCE Hot Honey</title>
+<meta name="description" content="Juega con los gozadores de GOCE: revienta las burbujas de picante con un chorro de hot honey." />
+<link rel="icon" type="image/png" href="/favicon.png" />
+<link rel="apple-touch-icon" href="/favicon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="GOCE" />
+<meta property="og:title" content="Revienta el picante · GOCE" />
+<meta property="og:description" content="Juega con los gozadores de GOCE: revienta las burbujas de picante con un chorro de hot honey." />
+<meta property="og:url" content="https://goce.cl/juego" />
+<meta property="og:image" content="https://goce.cl/fondo-poster.jpg" />
+<meta property="og:locale" content="es_CL" />
+<!-- Google tag (gtag.js) — GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-30T3SZ4RLB"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  // Solo cuenta visitas del sitio real (goce.cl): las pruebas locales y de Vercel no ensucian Analytics
+  if(/(^|\.)goce\.cl$/.test(location.hostname)) gtag('config', 'G-30T3SZ4RLB');
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{ --crema:#FFF3E3; --rojo:#B80404; --rojo-2:#8F0303; --durazno:#F2AA8A; --cafe:#2E1006; --display:'Anton',Impact,sans-serif; --cond:'Barlow Condensed','Arial Narrow',sans-serif; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{
+    /* El mismo cielo de goce.cl */
+    background:linear-gradient(rgba(6,45,100,.18),rgba(6,45,100,.18)),#1F7FCC url(/cielo.jpg) center top/540px auto repeat;
+    font-family:var(--cond);color:var(--crema);
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none;
+  }
+  #juego{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block}
+
+  .top{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;z-index:5;pointer-events:none}
+  .top a,.top button{pointer-events:auto}
+  .logo img{height:34px;display:block;filter:drop-shadow(0 2px 6px rgba(0,30,70,.35))}
+  .btn-pausa{font-family:var(--cond);font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;color:var(--cafe);background:var(--crema);border:2.5px solid var(--cafe);border-radius:99px;padding:6px 14px;cursor:pointer;box-shadow:0 3px 0 var(--cafe)}
+  .btn-pausa[hidden]{display:none}
+
+  /* Pantallas (menú, pausa, fin) */
+  .pantalla{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:70px 18px 24px;background:rgba(6,45,100,.30)}
+  .pantalla[hidden]{display:none}
+  .caja{width:min(560px,100%);max-height:100%;overflow:auto;text-align:center;background:var(--crema);color:var(--cafe);border:3px solid var(--cafe);border-radius:22px;padding:22px 20px 20px;box-shadow:0 8px 0 var(--cafe),0 20px 50px rgba(0,30,70,.35)}
+  .caja h1,.caja h2{font-family:var(--display);font-weight:400;text-transform:uppercase;line-height:.95;color:var(--rojo)}
+  .caja h1{font-size:clamp(40px,9vw,62px)}
+  .caja h2{font-size:clamp(32px,7vw,46px)}
+  .caja p{font-size:18px;line-height:1.3;margin-top:8px}
+  .caja .chico{font-size:15px;opacity:.8}
+  .elige{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 6px}
+  .goz{background:#fff;border:3px solid var(--cafe);border-radius:16px;padding:8px 6px 10px;cursor:pointer;font-family:var(--cond);color:var(--cafe);transition:transform .12s}
+  .goz canvas{width:100%;height:140px;display:block}
+  .goz b{display:block;font-family:var(--display);font-weight:400;font-size:24px;text-transform:uppercase;line-height:1}
+  .goz span{font-size:14px;font-weight:700;opacity:.75}
+  .goz.sel{background:#FFE3C2;box-shadow:0 5px 0 var(--cafe);transform:translateY(-3px)}
+  .goz.sel.rojo{background:#FFD6D0}
+  .modo{display:flex;gap:8px;justify-content:center;margin:10px 0 4px}
+  .modo button{font-family:var(--cond);font-weight:800;font-size:16px;text-transform:uppercase;padding:8px 14px;border-radius:99px;border:2.5px solid var(--cafe);background:#fff;color:var(--cafe);cursor:pointer}
+  .modo button.sel{background:var(--cafe);color:var(--crema)}
+  .modo[hidden]{display:none}
+  .jugar{margin-top:14px;font-family:var(--display);font-weight:400;font-size:30px;letter-spacing:.02em;text-transform:uppercase;color:var(--crema);background:var(--rojo);border:3px solid var(--cafe);border-radius:16px;padding:10px 34px;cursor:pointer;box-shadow:0 6px 0 var(--cafe)}
+  .jugar:active{transform:translateY(4px);box-shadow:0 2px 0 var(--cafe)}
+  .links{margin-top:14px;font-size:16px;font-weight:700}
+  .links a{color:var(--rojo)}
+  .controles{margin-top:12px;font-size:15px;line-height:1.35;opacity:.85}
+  kbd{font-family:inherit;font-weight:800;border:2px solid var(--cafe);border-radius:6px;padding:0 5px;background:#fff}
+  .fin-pje{font-family:var(--display);font-size:56px;color:var(--cafe);line-height:1;margin-top:6px}
+  #finImg{width:150px;height:150px;display:block;margin:4px auto 0}
+
+  /* Controles táctiles */
+  .tactil{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));z-index:6;display:flex;justify-content:space-between;align-items:flex-end;padding:0 14px;pointer-events:none}
+  .tactil[hidden]{display:none}
+  .tactil .izq{display:flex;gap:10px}
+  .tactil button{pointer-events:auto;width:72px;height:72px;border-radius:50%;border:3px solid var(--cafe);background:rgba(255,243,227,.88);color:var(--cafe);font-family:var(--display);font-size:30px;line-height:1;touch-action:none;box-shadow:0 4px 0 var(--cafe)}
+  .tactil button.on{transform:translateY(3px);box-shadow:0 1px 0 var(--cafe);background:#FFE3C2}
+  .tactil .disparo{width:92px;height:92px;background:rgba(242,170,138,.95);font-size:20px;text-transform:uppercase}
+</style>
+</head>
+<body>
+<canvas id="juego" aria-label="Juego Revienta el picante"></canvas>
+
+<div class="top">
+  <a class="logo" href="/" aria-label="Volver a goce.cl"><img src="/logo-goce.png" alt="GOCE" /></a>
+  <button class="btn-pausa" id="btnPausa" hidden>Pausa</button>
+</div>
+
+<!-- Menú -->
+<div class="pantalla" id="menu">
+  <div class="caja">
+    <h1>Revienta el picante</h1>
+    <p>Reviéntalas con un chorro de hot honey. Cada burbuja se parte en dos más chicas. Que no te toquen.</p>
+    <div class="elige" id="elige">
+      <button class="goz sel" data-p="original" type="button"><canvas width="220" height="280"></canvas><b>Original</b><span>El gozador naranjo</span></button>
+      <button class="goz rojo" data-p="extrahot" type="button"><canvas width="220" height="280"></canvas><b>Extra Hot</b><span>El gozador rojo</span></button>
+    </div>
+    <div class="modo" id="modo">
+      <button type="button" class="sel" data-n="1">1 jugador</button>
+      <button type="button" data-n="2">2 jugadores</button>
+    </div>
+    <button class="jugar" id="btnJugar" type="button">Jugar</button>
+    <div class="controles" id="ayuda"></div>
+    <div class="links"><a href="/">Volver a goce.cl</a></div>
+  </div>
+</div>
+
+<!-- Pausa -->
+<div class="pantalla" id="pausa" hidden>
+  <div class="caja">
+    <h2>Pausa</h2>
+    <button class="jugar" id="btnSeguir" type="button">Seguir</button>
+    <div class="links"><a href="#" id="btnSalir">Salir al menú</a></div>
+  </div>
+</div>
+
+<!-- Fin -->
+<div class="pantalla" id="fin" hidden>
+  <div class="caja">
+    <canvas id="finImg" width="220" height="280"></canvas>
+    <h2>Se acabó</h2>
+    <div class="fin-pje" id="finPje">0</div>
+    <p id="finTxt"></p>
+    <button class="jugar" id="btnOtra" type="button">Jugar de nuevo</button>
+    <div class="links"><a href="#" id="btnMenu">Cambiar de gozador</a> &nbsp;·&nbsp; <a href="/">Volver a goce.cl</a></div>
+  </div>
+</div>
+
+<div class="tactil" id="tactil" hidden>
+  <div class="izq">
+    <button type="button" data-k="izq" aria-label="Mover a la izquierda">&lsaquo;</button>
+    <button type="button" data-k="der" aria-label="Mover a la derecha">&rsaquo;</button>
+  </div>
+  <button type="button" class="disparo" data-k="tiro" aria-label="Disparar">Tirar</button>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  // ===================== Personajes (láminas con fondo transparente) =====================
+  // Coordenadas de cada cuadro dentro de la lámina (iguales en la naranja y la roja).
+  var CUADROS = {
+    quieto:  [40,16,220,276],
+    correr: [[40,282,216,480],[250,284,438,480],[468,284,648,480],[680,284,866,480],[894,284,1078,480],[1104,282,1294,480],[1328,284,1514,480]],
+    tiro:    [348,690,528,912],
+    choque:  [532,684,704,912],
+    salto:   [580,480,752,700],
+    cabeza:  [44,20,216,150],
+    miel:    [356,916,492,1012]
+  };
+  var HOJAS = { original: new Image(), extrahot: new Image() };
+  HOJAS.original.src = 'gozador-original.webp';
+  HOJAS.extrahot.src = 'gozador-extrahot.webp';
+  var ESCALA = 0.5;          // tamaño del personaje en el juego
+
+  function dibujarCuadro(ctx, hoja, c, x, yPie, esc, espejo){
+    var w = c[2]-c[0], h = c[3]-c[1];
+    ctx.save();
+    ctx.translate(x, yPie);
+    if(espejo) ctx.scale(-1, 1);
+    ctx.drawImage(hoja, c[0], c[1], w, h, -w*esc/2, -h*esc, w*esc, h*esc);
+    ctx.restore();
+  }
+  function retrato(canvas, quien, cuadro){
+    var ctx = canvas.getContext('2d'), hoja = HOJAS[quien];
+    var pintar = function(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      var c = cuadro || CUADROS.quieto, w = c[2]-c[0], h = c[3]-c[1];
+      var e = Math.min(canvas.width/w, canvas.height/h)*0.95;
+      dibujarCuadro(ctx, hoja, c, canvas.width/2, canvas.height - (canvas.height-h*e)/2, e, false);
+    };
+    if(hoja.complete && hoja.naturalWidth) pintar(); else hoja.addEventListener('load', pintar);
+  }
+
+  // ===================== Lienzo =====================
+  var cv = document.getElementById('juego'), ctx = cv.getContext('2d');
+  var tocable = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  var H = 640, W = 900, PISO = H - 64, TECHO = 64;   // unidades del juego (alto fijo, ancho según pantalla)
+  var dpr = 1, k = 1;
+  function medir(){
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var vw = window.innerWidth, vh = window.innerHeight;
+    // Alto base 640. En celular vertical el área se alarga hacia arriba para llenar la pantalla.
+    H = 640; W = H * vw / vh;
+    if(W < 440){ W = 440; H = W * vh / vw; }
+    W = Math.min(1200, W);
+    PISO = H - 64 - (tocable ? 96 : 0);   // en táctil el piso sube para dejar espacio a los botones
+    TECHO = 64;
+    cv.width = Math.round(vw*dpr); cv.height = Math.round(vh*dpr);
+    k = cv.height / H;
+    if(W * k > cv.width) k = cv.width / W;
+  }
+  window.addEventListener('resize', function(){ medir(); if(estado !== 'juego') pintar(); });
+  medir();
+
+  // ===================== Estado =====================
+  var G = 1000;                                   // gravedad
+  var ALTO = [0, 150, 230, 300, 370];             // altura máxima del rebote por tamaño
+  var RADIO = [0, 13, 21, 32, 46];
+  var PUNTOS = [0, 200, 150, 100, 50];
+  var NIVELES = [[2],[3],[2,2],[4],[3,3],[4,2],[4,3],[4,4],[3,3,3],[4,4,3],[4,4,4]];
+  var estado = 'menu', nivel = 1, puntaje = 0, vidas = 3, reloj = 0, relojMax = 1, velo = 1;
+  var jugadores = [], bolas = [], efectos = [], avisos = null, pausaEstado = '';
+  var eleccion = 'original', modo = 1;
+  var record = 0; try{ record = +localStorage.getItem('goce_juego_record') || 0; }catch(e){}
+
+  function track(ev, p){ try{ if(window.gtag) gtag('event', ev, p || {}); }catch(e){} }
+
+  function nuevoJugador(quien, x, teclas){
+    return { quien: quien, x: x, dir: 1, mov: 0, tiro: null, tPose: 0, anim: 0, vivo: true, teclas: teclas };
+  }
+  function armarNivel(){
+    bolas = []; efectos = [];
+    var def = NIVELES[Math.min(nivel, NIVELES.length) - 1];
+    velo = 1 + Math.max(0, nivel - NIVELES.length) * 0.06;
+    def.forEach(function(s, i){
+      bolas.push({ x: W*(i+1)/(def.length+1), y: TECHO + 90 + RADIO[s], vx: (i % 2 ? -1 : 1) * 120 * velo, vy: 0, s: s });
+    });
+    var peso = def.reduce(function(a, s){ return a + Math.pow(2, s); }, 0);
+    relojMax = reloj = 25 + peso * 2.2;
+    jugadores.forEach(function(j, i){
+      j.x = modo === 2 ? W*(i ? 0.65 : 0.35) : W/2; j.tiro = null; j.mov = 0; j.tPose = 0; j.vivo = true;
+    });
+    avisos = { txt: 'Nivel ' + nivel, t: 1.6 };
+  }
+  function empezar(){
+    puntaje = 0; vidas = 3; nivel = 1;
+    var otro = eleccion === 'original' ? 'extrahot' : 'original';
+    jugadores = [nuevoJugador(eleccion, W/2, modo === 2 ? 'p1' : 'todo')];
+    if(modo === 2) jugadores.push(nuevoJugador(otro, W/2, 'p2'));
+    armarNivel();
+    estado = 'juego';
+    ocultar('menu'); ocultar('fin'); ocultar('pausa');
+    document.getElementById('btnPausa').hidden = false;
+    document.getElementById('tactil').hidden = !tocable;
+    track('juego_inicio', { gozador: eleccion, jugadores: modo });
+    ultimo = performance.now();
+  }
+
+  // ===================== Teclado y táctil =====================
+  var T = {};
+  var MAPA = { ArrowLeft:'izq1', ArrowRight:'der1', ArrowUp:'tiro1', Space:'tiro1', Enter:'tiro1', KeyA:'izq2', KeyD:'der2', KeyW:'tiro2' };
+  window.addEventListener('keydown', function(e){
+    if((e.code === 'KeyP' || e.code === 'Escape') && (estado === 'juego' || estado === 'pausa')){ alternarPausa(); e.preventDefault(); return; }
+    if(estado === 'menu' && e.code === 'Enter'){ empezar(); e.preventDefault(); return; }
+    var m = MAPA[e.code]; if(!m) return;
+    if(estado === 'juego'){ e.preventDefault(); }
+    if(!T[m] && m.indexOf('tiro') === 0) disparoPendiente[m] = true;
+    T[m] = true;
+  });
+  window.addEventListener('keyup', function(e){ var m = MAPA[e.code]; if(m) T[m] = false; });
+  var disparoPendiente = {};
+  document.querySelectorAll('.tactil button').forEach(function(b){
+    var kk = b.getAttribute('data-k') + '1';
+    var on = function(e){ e.preventDefault(); if(!T[kk] && kk === 'tiro1') disparoPendiente.tiro1 = true; T[kk] = true; b.classList.add('on'); };
+    var off = function(e){ e.preventDefault(); T[kk] = false; b.classList.remove('on'); };
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off);
+    b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+  });
+  function entrada(j){
+    var izq, der, tiro;
+    if(j.teclas === 'p2'){ izq = T.izq2; der = T.der2; tiro = disparoPendiente.tiro2; disparoPendiente.tiro2 = false; }
+    else if(j.teclas === 'p1'){ izq = T.izq1; der = T.der1; tiro = disparoPendiente.tiro1; disparoPendiente.tiro1 = false; }
+    else { izq = T.izq1 || T.izq2; der = T.der1 || T.der2; tiro = disparoPendiente.tiro1 || disparoPendiente.tiro2; disparoPendiente.tiro1 = disparoPendiente.tiro2 = false; }
+    return { mov: (der ? 1 : 0) - (izq ? 1 : 0), tiro: tiro };
+  }
+
+  // ===================== Lógica =====================
+  var ultimo = performance.now();
+  function paso(dt){
+    if(avisos){ avisos.t -= dt; if(avisos.t <= 0) avisos = null; }
+    if(estado === 'choque' || estado === 'nivelOk'){
+      pausaEstado -= dt;
+      efectos.forEach(function(f){ f.t -= dt; });
+      if(pausaEstado <= 0){
+        if(estado === 'nivelOk'){ nivel++; armarNivel(); estado = 'juego'; }
+        else if(vidas > 0){ armarNivel(); estado = 'juego'; }
+        else terminar();
+      }
+      return;
+    }
+    if(estado !== 'juego') return;
+    // Si hay aviso de "Nivel N" las bolas esperan
+    var quietas = avisos && avisos.t > 0.6;
+
+    jugadores.forEach(function(j){
+      var e = entrada(j);
+      j.mov = e.mov;
+      if(e.mov) j.dir = e.mov;
+      j.x = Math.max(26, Math.min(W - 26, j.x + e.mov * 270 * dt));
+      j.anim += dt * (e.mov ? 14 : 0);
+      if(j.tPose > 0) j.tPose -= dt;
+      if(e.tiro && !j.tiro){ j.tiro = { x: j.x, y: PISO - 40 }; j.tPose = 0.22; }
+      if(j.tiro){ j.tiro.y -= 760 * dt; if(j.tiro.y <= TECHO) j.tiro = null; }
+    });
+
+    if(!quietas){
+      reloj -= dt;
+      bolas.forEach(function(b){
+        var r = RADIO[b.s];
+        b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+        if(b.y + r > PISO){ b.y = PISO - r; b.vy = -Math.sqrt(2 * G * ALTO[b.s]); }
+        if(b.y - r < TECHO){ b.y = TECHO + r; b.vy = Math.abs(b.vy); }
+        if(b.x - r < 0){ b.x = r; b.vx = Math.abs(b.vx); }
+        if(b.x + r > W){ b.x = W - r; b.vx = -Math.abs(b.vx); }
+      });
+    }
+
+    // Chorro contra burbujas
+    jugadores.forEach(function(j){
+      if(!j.tiro) return;
+      for(var i = 0; i < bolas.length; i++){
+        var b = bolas[i], r = RADIO[b.s];
+        if(Math.abs(b.x - j.tiro.x) < r + 4 && b.y + r > j.tiro.y){
+          reventar(i); j.tiro = null; break;
+        }
+      }
+    });
+
+    // Burbujas contra gozadores
+    if(!quietas){
+      for(var n = 0; n < jugadores.length; n++){
+        var j = jugadores[n];
+        for(var i = 0; i < bolas.length; i++){
+          var b = bolas[i], r = RADIO[b.s];
+          var cx = Math.max(j.x - 18, Math.min(b.x, j.x + 18));
+          var cy = Math.max(PISO - 92, Math.min(b.y, PISO - 6));
+          if((b.x - cx)*(b.x - cx) + (b.y - cy)*(b.y - cy) < r*r*0.85){ chocar(j); return; }
+        }
+      }
+      if(reloj <= 0){ chocar(null); return; }
+    }
+
+    if(!bolas.length){
+      var bono = Math.ceil(reloj) * 10;
+      puntaje += bono;
+      estado = 'nivelOk'; pausaEstado = 2.2;
+      avisos = { txt: '¡Nivel ' + nivel + ' listo!', sub: 'Bono por tiempo +' + bono, t: 2.2 };
+      jugadores.forEach(function(j){ j.tiro = null; });
+      track('juego_nivel', { nivel: nivel });
+    }
+    efectos = efectos.filter(function(f){ f.t -= dt; return f.t > 0; });
+  }
+  function reventar(i){
+    var b = bolas[i];
+    puntaje += PUNTOS[b.s];
+    efectos.push({ x: b.x, y: b.y, r: RADIO[b.s], t: 0.35, T: 0.35 });
+    bolas.splice(i, 1);
+    if(b.s > 1){
+      var s = b.s - 1, sube = -Math.min(Math.sqrt(2 * G * ALTO[s]), 480) * 0.8;
+      bolas.push({ x: b.x - 4, y: b.y, vx: -120 * velo, vy: sube, s: s });
+      bolas.push({ x: b.x + 4, y: b.y, vx:  120 * velo, vy: sube, s: s });
+    }
+  }
+  function chocar(j){
+    vidas--;
+    jugadores.forEach(function(x){ x.tiro = null; });
+    if(j) j.vivo = false; else jugadores.forEach(function(x){ x.vivo = false; });
+    estado = 'choque'; pausaEstado = 1.6;
+    avisos = { txt: j ? '¡Auch!' : '¡Se acabó el tiempo!', sub: vidas > 0 ? (vidas === 1 ? 'Te queda 1 vida' : 'Te quedan ' + vidas + ' vidas') : '', t: 1.6 };
+  }
+  function terminar(){
+    estado = 'fin';
+    var nuevo = puntaje > record;
+    if(nuevo){ record = puntaje; try{ localStorage.setItem('goce_juego_record', String(record)); }catch(e){} }
+    document.getElementById('finPje').textContent = puntaje.toLocaleString('es-CL');
+    document.getElementById('finTxt').textContent = nuevo && puntaje > 0 ? '¡Nuevo récord! Llegaste al nivel ' + nivel + '.' : 'Llegaste al nivel ' + nivel + '. Tu récord: ' + record.toLocaleString('es-CL') + '.';
+    retrato(document.getElementById('finImg'), jugadores[0].quien, CUADROS.choque);
+    document.getElementById('btnPausa').hidden = true;
+    document.getElementById('tactil').hidden = true;
+    mostrar('fin');
+    track('juego_fin', { nivel: nivel, puntaje: puntaje });
+  }
+
+  // ===================== Dibujo =====================
+  var nubes = [];
+  for(var i = 0; i < 60; i++) nubes.push({ dx: i * 34 + (i % 3) * 7, r: 28 + ((i * 37) % 17), dy: (i * 13) % 12 });
+  function pintarPiso(){
+    ctx.save();
+    ctx.fillStyle = '#FFF8EE'; ctx.strokeStyle = '#2E1006'; ctx.lineWidth = 6;
+    var trazar = function(){ ctx.beginPath(); nubes.forEach(function(n){ if(n.dx - n.r > W + 40) return; ctx.moveTo(n.dx + n.r - 20, PISO + 18 + n.dy); ctx.arc(n.dx - 20, PISO + 18 + n.dy, n.r, 0, Math.PI*2); }); };
+    trazar(); ctx.stroke(); trazar(); ctx.fill();
+    ctx.fillRect(-10, PISO + 30, W + 20, H);
+    ctx.restore();
+  }
+  function pintarBola(b){
+    var r = RADIO[b.s];
+    ctx.save();
+    var g = ctx.createRadialGradient(b.x - r*0.35, b.y - r*0.4, r*0.1, b.x, b.y, r);
+    g.addColorStop(0, '#FF8A5C'); g.addColorStop(0.55, '#E4271A'); g.addColorStop(1, '#9E0505');
+    ctx.fillStyle = g; ctx.strokeStyle = '#2E1006'; ctx.lineWidth = Math.max(2.5, r * 0.09);
+    ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    // brillo
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.beginPath(); ctx.ellipse(b.x - r*0.38, b.y - r*0.42, r*0.22, r*0.13, -0.6, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(b.x - r*0.12, b.y - r*0.62, r*0.06, 0, Math.PI*2); ctx.fill();
+    // ají dibujado al centro en las grandes
+    if(b.s >= 3){
+      ctx.translate(b.x + r*0.12, b.y + r*0.12); ctx.rotate(-0.5);
+      ctx.fillStyle = '#FFF3E3'; ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.ellipse(0, 0, r*0.38, r*0.13, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#2E9E4A';
+      ctx.beginPath(); ctx.ellipse(-r*0.42, -r*0.02, r*0.09, r*0.08, 0, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function pintarChorro(t, j){
+    var base = PISO - 40, tt = performance.now() / 90;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#2E1006'; ctx.lineWidth = 11;
+    trazoOndulado(t.x, base, t.y, tt); ctx.stroke();
+    ctx.strokeStyle = '#F5A30B'; ctx.lineWidth = 6.5;
+    trazoOndulado(t.x, base, t.y, tt); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,230,150,.9)'; ctx.lineWidth = 2;
+    trazoOndulado(t.x - 1.5, base, t.y, tt); ctx.stroke();
+    // gota en la punta
+    ctx.fillStyle = '#F5A30B'; ctx.strokeStyle = '#2E1006'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(t.x, t.y - 14); ctx.quadraticCurveTo(t.x + 9, t.y + 2, t.x, t.y + 6); ctx.quadraticCurveTo(t.x - 9, t.y + 2, t.x, t.y - 14); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  function trazoOndulado(x, y0, y1, tt){
+    ctx.beginPath(); ctx.moveTo(x, y0);
+    for(var y = y0; y > y1; y -= 8) ctx.lineTo(x + Math.sin(y / 14 + tt) * 2.2, y);
+    ctx.lineTo(x, y1);
+  }
+  function pintarJugador(j){
+    var hoja = HOJAS[j.quien]; if(!hoja.complete) return;
+    var c;
+    if(!j.vivo) c = CUADROS.choque;
+    else if(estado === 'nivelOk') c = CUADROS.salto;
+    else if(j.tPose > 0) c = CUADROS.tiro;
+    else if(j.mov) c = CUADROS.correr[Math.floor(j.anim) % CUADROS.correr.length];
+    else c = CUADROS.quieto;
+    var y = PISO + 10;
+    if(estado === 'nivelOk') y -= Math.abs(Math.sin(performance.now() / 160)) * 26;
+    dibujarCuadro(ctx, hoja, c, j.x, y, ESCALA, j.dir < 0 && c !== CUADROS.tiro && c !== CUADROS.choque);
+  }
+  function pintarEfectos(){
+    efectos.forEach(function(f){
+      var p = 1 - f.t / f.T, hoja = HOJAS.original;
+      if(!hoja.complete) return;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p);
+      var c = CUADROS.miel, w = c[2]-c[0], h = c[3]-c[1], e = (f.r * 2.6 / w) * (0.7 + p * 0.6);
+      ctx.drawImage(hoja, c[0], c[1], w, h, f.x - w*e/2, f.y - h*e/2, w*e, h*e);
+      ctx.restore();
+    });
+  }
+  function texto(t, x, y, tam, alin, color){
+    ctx.font = tam + 'px Anton, Impact, sans-serif';
+    ctx.textAlign = alin || 'left'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = tam * 0.16; ctx.strokeStyle = '#2E1006';
+    ctx.strokeText(t, x, y);
+    ctx.fillStyle = color || '#FFF3E3'; ctx.fillText(t, x, y);
+  }
+  function pintarHud(){
+    var y = 30;
+    texto('NIVEL ' + nivel, W/2, y + 6, 26, 'center');
+    texto(puntaje.toLocaleString('es-CL'), W - 18, y + 50, 26, 'right');
+    // vidas como cabecitas
+    var hoja = HOJAS[jugadores[0] ? jugadores[0].quien : 'original'], c = CUADROS.cabeza;
+    for(var i = 0; i < vidas; i++){
+      if(hoja.complete) ctx.drawImage(hoja, c[0], c[1], c[2]-c[0], c[3]-c[1], 14 + i * 36, y + 34, 34, 34 * (c[3]-c[1])/(c[2]-c[0]));
+    }
+    // barra de tiempo
+    var bw = Math.min(W * 0.4, 320), bx = W/2 - bw/2, by = y + 30, f = Math.max(0, reloj / relojMax);
+    ctx.fillStyle = 'rgba(46,16,6,.55)'; ctx.fillRect(bx, by, bw, 10);
+    ctx.fillStyle = f < 0.25 ? '#E4271A' : '#F5A30B'; ctx.fillRect(bx, by, bw * f, 10);
+    ctx.strokeStyle = '#2E1006'; ctx.lineWidth = 2.5; ctx.strokeRect(bx, by, bw, 10);
+    if(avisos){
+      var a = Math.min(1, avisos.t * 3);
+      ctx.save(); ctx.globalAlpha = a;
+      texto(avisos.txt.toUpperCase(), W/2, H * 0.36, 58, 'center');
+      if(avisos.sub) texto(avisos.sub, W/2, H * 0.36 + 52, 26, 'center', '#FFE3C2');
+      ctx.restore();
+    }
+  }
+  function pintar(){
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    var ox = (cv.width - W * k) / 2, oy = cv.height - H * k;
+    ctx.setTransform(k, 0, 0, k, ox, oy);
+    pintarPiso();
+    if(estado === 'menu') return;
+    jugadores.forEach(function(j){ if(j.tiro) pintarChorro(j.tiro, j); });
+    bolas.forEach(pintarBola);
+    pintarEfectos();
+    jugadores.forEach(pintarJugador);
+    pintarHud();
+  }
+  function bucle(t){
+    var dt = Math.min(0.033, (t - ultimo) / 1000); ultimo = t;
+    if(estado === 'juego' || estado === 'choque' || estado === 'nivelOk') paso(dt);
+    if(estado !== 'menu' || true) pintar();
+    requestAnimationFrame(bucle);
+  }
+  requestAnimationFrame(function(t){ ultimo = t; bucle(t); });
+
+  // ===================== Pantallas =====================
+  function mostrar(id){ document.getElementById(id).hidden = false; }
+  function ocultar(id){ document.getElementById(id).hidden = true; }
+  function alternarPausa(){
+    if(estado === 'pausa'){ estado = pausaDe; ocultar('pausa'); ultimo = performance.now(); }
+    else if(estado === 'juego'){ pausaDe = estado; estado = 'pausa'; mostrar('pausa'); T = {}; }
+  }
+  var pausaDe = 'juego';
+  document.getElementById('btnPausa').addEventListener('click', alternarPausa);
+  document.getElementById('btnSeguir').addEventListener('click', alternarPausa);
+  document.addEventListener('visibilitychange', function(){ if(document.hidden && estado === 'juego') alternarPausa(); });
+  function irMenu(e){
+    if(e) e.preventDefault();
+    estado = 'menu'; jugadores = []; bolas = [];
+    ocultar('pausa'); ocultar('fin'); mostrar('menu');
+    document.getElementById('btnPausa').hidden = true;
+    document.getElementById('tactil').hidden = true;
+  }
+  document.getElementById('btnSalir').addEventListener('click', irMenu);
+  document.getElementById('btnMenu').addEventListener('click', irMenu);
+  document.getElementById('btnJugar').addEventListener('click', empezar);
+  document.getElementById('btnOtra').addEventListener('click', empezar);
+
+  document.querySelectorAll('.goz').forEach(function(b){
+    retrato(b.querySelector('canvas'), b.getAttribute('data-p'));
+    b.addEventListener('click', function(){
+      eleccion = b.getAttribute('data-p');
+      document.querySelectorAll('.goz').forEach(function(x){ x.classList.toggle('sel', x === b); });
+    });
+  });
+  document.querySelectorAll('#modo button').forEach(function(b){
+    b.addEventListener('click', function(){
+      modo = +b.getAttribute('data-n');
+      document.querySelectorAll('#modo button').forEach(function(x){ x.classList.toggle('sel', x === b); });
+      ayuda();
+    });
+  });
+  function ayuda(){
+    var a = document.getElementById('ayuda');
+    if(tocable) a.innerHTML = 'Muévete con las flechas de abajo y aprieta <b>Tirar</b>.';
+    else if(modo === 2) a.innerHTML = 'Jugador 1: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> y <kbd>&uarr;</kbd> para tirar. Jugador 2: <kbd>A</kbd> <kbd>D</kbd> y <kbd>W</kbd>.<br>Elige el gozador del jugador 1; el otro es para el jugador 2. <kbd>P</kbd> pausa.';
+    else a.innerHTML = 'Muévete con <kbd>&larr;</kbd> <kbd>&rarr;</kbd> y tira con <kbd>Espacio</kbd>. <kbd>P</kbd> pausa.' + (record ? '<br>Tu récord: ' + record.toLocaleString('es-CL') : '');
+  }
+  if(tocable) document.getElementById('modo').hidden = true;
+  ayuda();
+})();
+</script>
+</body>
+</html>
