@@ -153,11 +153,12 @@
     miel:    [356,916,492,1012]
   };
   var HOJAS = { original: new Image(), extrahot: new Image() };
-  HOJAS.original.src = 'gozador-original.webp';
-  HOJAS.extrahot.src = 'gozador-extrahot.webp';
+  HOJAS.original.src = '/juego/gozador-original.webp';
+  HOJAS.extrahot.src = '/juego/gozador-extrahot.webp';
   var ESCALA = 0.5;          // tamaño del personaje en el juego
 
   function dibujarCuadro(ctx, hoja, c, x, yPie, esc, espejo){
+    if(!hoja.complete || !hoja.naturalWidth) return;
     var w = c[2]-c[0], h = c[3]-c[1];
     ctx.save();
     ctx.translate(x, yPie);
@@ -443,7 +444,7 @@
   function pintarEfectos(){
     efectos.forEach(function(f){
       var p = 1 - f.t / f.T, hoja = HOJAS.original;
-      if(!hoja.complete) return;
+      if(!hoja.complete || !hoja.naturalWidth) return;
       ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p);
       var c = CUADROS.miel, w = c[2]-c[0], h = c[3]-c[1], e = (f.r * 2.6 / w) * (0.7 + p * 0.6);
       ctx.drawImage(hoja, c[0], c[1], w, h, f.x - w*e/2, f.y - h*e/2, w*e, h*e);
@@ -464,7 +465,7 @@
     // vidas como cabecitas
     var hoja = HOJAS[jugadores[0] ? jugadores[0].quien : 'original'], c = CUADROS.cabeza;
     for(var i = 0; i < vidas; i++){
-      if(hoja.complete) ctx.drawImage(hoja, c[0], c[1], c[2]-c[0], c[3]-c[1], 14 + i * 36, y + 34, 34, 34 * (c[3]-c[1])/(c[2]-c[0]));
+      if(hoja.complete && hoja.naturalWidth) ctx.drawImage(hoja, c[0], c[1], c[2]-c[0], c[3]-c[1], 14 + i * 36, y + 34, 34, 34 * (c[3]-c[1])/(c[2]-c[0]));
     }
     // barra de tiempo
     var bw = Math.min(W * 0.4, 320), bx = W/2 - bw/2, by = y + 30, f = Math.max(0, reloj / relojMax);
