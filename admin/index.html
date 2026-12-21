@@ -1256,12 +1256,14 @@
     // ventas por canal: web / Mercado Libre / mayorista (marcada a mano) / otros (transferencias)
     // OJO: en esta vista mostramos la venta a "precio completo" y el subsidio en su propia línea,
     // así que aquí descontamos el subsidio ya fusionado (subsidioEnv) para no contarlo dos veces.
-    var vWeb=0, vML=0, vMay=0, vOtro=0, subsTot=0;
+    var vWeb=0, vML=0, vMay=0, vOtro=0, subsPos=0, cargoTot=0;
     (REPORTE.movimientos).forEach(function(x){
       if(cuentaDe(x)!=="ventas") return;
       if(esTransSocio(x)||esTransferPend(x)) return;     // aporte/reembolso/depósito sin etiquetar fuera de ventas
-      subsTot += (Number(x.subsidioEnv)||0);
-      var net = x.credito - x.debito - (Number(x.subsidioEnv)||0);  // neto del pago, sin el subsidio de envío
+      var se = Number(x.subsidioEnv)||0;
+      if(se > 0) subsPos += se;        // subsidio (ingreso) → línea "Subsidio de envío"
+      else if(se < 0) cargoTot += (-se); // cargo de despacho (costo) → línea "Comisiones y despacho"
+      var net = x.credito - x.debito - se;  // neto del pago, sin el ajuste de envío
       if(MAYORISTA[movKey(x)]) vMay += net;
       else if(x.unidad==="Mercado Libre") vML += net;
       else if(x.unidad==="Mercado Pago") vWeb += net;
@@ -1290,7 +1292,8 @@
     function row(lab,val,cls,sub){ return '<div class="row'+(sub?" sub":"")+'"><span class="lab">'+lab+'</span><span class="val '+(cls||"")+'">'+val+'</span></div>'; }
     function row2(lab,val){ return '<div class="row sub sub2"><span class="lab">'+lab+'</span><span class="val">'+val+'</span></div>'; }
     var html = '<div class="pnl">';
-    var enviosDisplay = g.envios + subsTot;  // subsidio total (el fusionado en ventas + el que quedó suelto)
+    var enviosDisplay = g.envios + subsPos;  // SOLO subsidios (+); los cargos (−) van a comisiones/despacho
+    var despDisplay = cpTot + cargoTot;      // comisión + despacho absorbido + cargos de envío que pagaste
     var vBrutas = (vWeb+vML+vMay+vOtro) + cpTot;  // ventas a precio completo (neto del pago + lo absorbido), sin el subsidio
     html += row("Ventas (precio completo)", clp(vBrutas), vBrutas>=0?"pos":"neg");
     if(Math.round(vWeb+cpWeb)!==0) html += row2("🛒 Web", clp(vWeb+cpWeb));
@@ -1299,7 +1302,7 @@
     if(Math.round(vOtro+cpOtro)!==0) html += row2("💸 Otros (transferencias)", clp(vOtro+cpOtro));
     if(Math.round(enviosDisplay)!==0) html += row("+ Subsidio de envío (ML)", clp(enviosDisplay), enviosDisplay>=0?"pos":"neg", true);
     if(Math.round(ajustes)!==0) html += row("Devoluciones y disputas", clp(ajustes), "", true);
-    html += row("− Comisiones y despacho (ML/MP)", (cpTot?("-"+clp(cpTot)):"$0"), cpTot?"neg":"");
+    html += row("− Comisiones y despacho (ML/MP)", (despDisplay?("-"+clp(despDisplay)):"$0"), despDisplay?"neg":"");
     html += row("− Gastos pagados con MP", (gastosMP?("-"+clp(gastosMP)):"$0"), gastosMP?"neg":"");
     if(pagosPayout>0) html += row("− Pagos a proveedores (vía retiro)", "-"+clp(pagosPayout), "neg");
     html += row("− Gastos fuera de MP", (totalGastos?("-"+clp(totalGastos)):"$0"), totalGastos?"neg":"");
@@ -1307,7 +1310,7 @@
     html += '</div>';
     var per = REPORTE.begin ? ("Período "+fecha(REPORTE.begin)+" → "+fecha(REPORTE.end)) : "";
     html += '<div class="note">'+per+'. <b>No incluye los retiros al banco</b> ('+clp(retiros)+') porque es tu plata, no un gasto. '
-          + 'Las ventas van a precio completo; la comisión de ML/MP y el despacho ('+clp(cpTot)+') se muestran en su propia línea.'
+          + 'Las ventas van a precio completo; la comisión de ML/MP y el despacho ('+clp(despDisplay)+') se muestran en su propia línea.'
           + (Math.round(enviosDisplay)>0 ? ' El <b>subsidio de envío</b> que ML te reembolsa ('+clp(enviosDisplay)+') se suma aparte (aparece al liberarse la venta).' : '')
           + '</div>';
     $("pnlBox").innerHTML = html;
@@ -1507,11 +1510,13 @@
         var vneto = (x.credito - x.debito - sub) + cp;   // precio completo = neto del pago + comisión/despacho absorbido
         d[canal] += vneto; rec(ck, canal, x, vneto);
         d.com += cp; if(cp) rec(ck, "com", x, cp);
-        if(sub){ d.envios += sub; rec(ck, "envios", x, sub); }
+        if(sub > 0){ d.envios += sub; rec(ck, "envios", x, sub); }          // subsidio (ingreso) → fila "Subsidio de envío"
+        else if(sub < 0){ d.com += (-sub); rec(ck, "com", x, (-sub), "Cargo de envío · "+detLab(x)); }  // cargo de despacho (costo) → fila "Comisiones y despacho"
       } else if(cuenta === "envios"){
         var come = Math.abs(x.comision||0);
         var eamt = (x.credito - x.debito) + come;
-        d.envios += eamt; rec(ck, "envios", x, eamt);
+        if(eamt >= 0){ d.envios += eamt; rec(ck, "envios", x, eamt); }        // subsidio suelto (ingreso)
+        else { d.com += (-eamt); rec(ck, "com", x, (-eamt), (x.descripcion||"Cargo de envío (ML)")); }  // cargo suelto (costo)
         d.com += come; if(come) rec(ck, "com", x, come);
       } else if(cuenta === "devol" || cuenta === "disputa"){
         if(esReversaGasto(x)){                // reversa de un gasto: resta de su categoría, no es devolución a cliente
