@@ -1721,27 +1721,38 @@
     if(hR>0){ if(esPack){ r["Pack Extra Hot"] += Math.floor(hR/2); r["Hot Honey Extra Hot"] += hR%2; } else { r["Hot Honey Extra Hot"] += hR; } }
     return r;
   }
-  function acumProd(acc, mild, hot, text){
+  function acumProd(acc, mild, hot, text, net, chan){
     var cls = clasifProd(mild, hot, text);
-    PRODCANON.forEach(function(p){ var n=cls[p]; if(n>0){ acc[p]=acc[p]||{veces:0,bot:0}; acc[p].veces+=n; acc[p].bot+=n*bppProd(p); } });
+    var totBot = Math.max(0,Math.round(mild||0)) + Math.max(0,Math.round(hot||0));
+    net = Number(net)||0;
+    PRODCANON.forEach(function(p){ var n=cls[p]; if(n>0){
+      var o = acc[p] = acc[p] || {veces:0, bot:0, ing:0, ml:0, web:0};
+      var pBot = n*bppProd(p);
+      o.veces += n; o.bot += pBot;
+      if(totBot>0) o.ing += net * pBot / totBot;    // ingreso repartido por botella
+      if(chan==="ml") o.ml += n; else o.web += n;    // unidades por canal
+    } });
   }
   // INSTANTÁNEO: cuenta botellas leyendo la descripción de cada venta de Cobros (ML y Web traen el producto).
   function calcularProductos(){
     if(!REPORTE || !REPORTE.movimientos){ return; }
-    var apiProd={}, apiHot=0, apiMild=0, apiBot=0, conItems=0, sinList=[];
-    var mayHot=0, mayMild=0, mayBot=0, mayVentas=0;   // mayorista: por sabor (botella suelta, sin packs), aparte del retail
+    var apiProd={}, apiHot=0, apiMild=0, apiBot=0, apiIng=0, conItems=0, sinList=[];
+    var mayHot=0, mayMild=0, mayBot=0, mayVentas=0, mayIng=0;   // mayorista: por sabor (botella suelta, sin packs), aparte del retail
     REPORTE.movimientos.forEach(function(x){
       if(cuentaDe(x)!=="ventas") return;
       var net = x.credito - x.debito;
       var esMay = !!MAYORISTA[movKey(x)];
+      var chan = (x.unidad==="Mercado Libre") ? "ml" : "web";   // canal: ML vs Web/otro
       if(x.deposito){
         // depósito recibido: solo cuenta botellas si lo marcaste "venta" con productos; si está pendiente, a clasificar
         var e=TRANSFER[movKey(x)];
         if(e && e.tipo==="venta" && e.items && e.items.length){
-          if(esMay) mayVentas++; else conItems++;
+          if(esMay){ mayVentas++; mayIng+=net; } else { conItems++; apiIng+=net; }
+          var saleTot=0; e.items.forEach(function(it){ var d=prodDef(it.p); if(d) saleTot += (d.mild+d.hot)*(it.q||1); });
           e.items.forEach(function(it){ var d=prodDef(it.p); if(!d) return; var q=it.q||1, bt=(d.mild+d.hot)*q;
+            var itNet = saleTot>0 ? net*bt/saleTot : 0;   // reparte el monto del depósito por botella
             if(esMay){ mayMild+=d.mild*q; mayHot+=d.hot*q; mayBot+=bt; }   // mayorista: solo botellas por sabor
-            else { acumProd(apiProd, d.mild*q, d.hot*q, it.p); apiMild+=d.mild*q; apiHot+=d.hot*q; apiBot+=bt; } });
+            else { acumProd(apiProd, d.mild*q, d.hot*q, it.p, itNet, chan); apiMild+=d.mild*q; apiHot+=d.hot*q; apiBot+=bt; } });
         } else if(!e || e.tipo==="pendiente"){
           sinList.push({ key:movKey(x), monto:net, fecha:x.fecha, dep:1 });
         }
@@ -1749,22 +1760,24 @@
       }
       var b=bottlesOf(x.descripcion||"");
       if(b.total>0){
-        if(esMay){ mayVentas++; mayMild+=b.mild; mayHot+=b.hot; mayBot+=b.total; }   // mayorista: solo botellas por sabor
-        else { conItems++; acumProd(apiProd, b.mild, b.hot, x.descripcion||""); apiMild+=b.mild; apiHot+=b.hot; apiBot+=b.total; }
+        if(esMay){ mayVentas++; mayIng+=net; mayMild+=b.mild; mayHot+=b.hot; mayBot+=b.total; }   // mayorista: solo botellas por sabor
+        else { conItems++; apiIng+=net; acumProd(apiProd, b.mild, b.hot, x.descripcion||"", net, chan); apiMild+=b.mild; apiHot+=b.hot; apiBot+=b.total; }
       }
     });
-    PROD_RESULT={ _rep:REPORTE, apiProd:apiProd, apiHot:apiHot, apiMild:apiMild, apiBot:apiBot,
+    PROD_RESULT={ _rep:REPORTE, apiProd:apiProd, apiHot:apiHot, apiMild:apiMild, apiBot:apiBot, apiIng:apiIng,
       conItems:conItems, sinList:sinList, totalVentas:conItems, errores:0,
-      mayHot:mayHot, mayMild:mayMild, mayBot:mayBot, mayVentas:mayVentas };
+      mayHot:mayHot, mayMild:mayMild, mayBot:mayBot, mayVentas:mayVentas, mayIng:mayIng };
     renderProductos();
   }
   function renderProductos(){
     var box=$("productosBox"); if(!box) return;
     var R=PROD_RESULT; if(!R){ box.innerHTML=""; return; }
-    var arr=PRODCANON.map(function(k){ var o=R.apiProd[k]||{veces:0,bot:0}; return {t:k, veces:o.veces, bot:o.bot}; }).sort(function(a,b){ return b.bot-a.bot; });
+    var arr=PRODCANON.map(function(k){ var o=R.apiProd[k]||{veces:0,bot:0,ing:0,ml:0,web:0}; return {t:k, veces:o.veces, bot:o.bot, ing:o.ing||0, ml:o.ml||0, web:o.web||0}; }).sort(function(a,b){ return b.bot-a.bot; });
     var hayMay = (R.mayVentas||0) > 0;
+    var totBotR = R.apiBot || 0;
     var h='<div class="prodkpis">'
       + '<div class="prodkpi"><div class="k">Botellas vendidas'+(hayMay?' (retail)':'')+'</div><div class="v">'+R.apiBot+'</div><div class="s">'+R.conItems+' ventas'+(hayMay?' retail':'')+' con producto</div></div>'
+      + '<div class="prodkpi"><div class="k">Facturado'+(hayMay?' (retail)':'')+'</div><div class="v">'+clp(R.apiIng||0)+'</div><div class="s">ingreso neto de productos</div></div>'
       + '</div>';
     var sm=R.apiMild, sh=R.apiHot, st=sm+sh;
     if(st>0){ var pm=Math.round(sm/st*100), ph=100-pm;
@@ -1775,12 +1788,21 @@
         + '</div>';
     }
     h += '<div class="tablewrap"><div class="thead"><h3>Productos vendidos'+(hayMay?' (retail)':'')+'</h3><span class="mini">'+R.conItems+' ventas</span></div>'
-      + '<div class="scroll"><table><thead><tr><th>Producto</th><th class="r">Unidades</th><th class="r">Botellas</th></tr></thead><tbody>';
-    arr.forEach(function(x){ h += '<tr><td class="mini">'+esc(x.t)+'</td><td class="r">'+x.veces+'</td><td class="r"><b>'+x.bot+'</b></td></tr>'; });
-    h += '</tbody></table></div></div>';
+      + '<div class="scroll"><table><thead><tr><th>Producto</th><th class="r">Unidades</th><th class="r">Botellas</th><th class="r">%</th><th class="r">Ingresos</th><th class="r">Precio prom.</th></tr></thead><tbody>';
+    arr.forEach(function(x){ var pct = totBotR>0 ? Math.round(x.bot/totBotR*100) : 0; var ppu = x.veces>0 ? Math.round(x.ing/x.veces) : 0;
+      h += '<tr><td class="mini">'+esc(x.t)+'</td><td class="r">'+x.veces+'</td><td class="r"><b>'+x.bot+'</b></td><td class="r">'+pct+'%</td><td class="r">'+clp(x.ing)+'</td><td class="r">'+clp(ppu)+'</td></tr>'; });
+    h += '</tbody></table></div><div class="note" style="margin-top:8px">En órdenes con varios productos, el ingreso se reparte por botella. <b>Precio prom.</b> = ingreso ÷ unidades.</div></div>';
+    // ----- Por canal (C) -----
+    var cArr = arr.filter(function(x){ return (x.ml+x.web)>0; });
+    if(cArr.length){
+      h += '<div class="tablewrap" style="margin-top:16px"><div class="thead"><h3>Por canal</h3><span class="mini">unidades · ML vs Web</span></div>'
+        + '<div class="scroll"><table><thead><tr><th>Producto</th><th class="r">🟡 Mercado Libre</th><th class="r">🛒 Web / otro</th></tr></thead><tbody>';
+      cArr.forEach(function(x){ h += '<tr><td class="mini">'+esc(x.t)+'</td><td class="r">'+x.ml+'</td><td class="r">'+x.web+'</td></tr>'; });
+      h += '</tbody></table></div></div>';
+    }
     // ----- Mayorista: aparte del retail -----
     if(hayMay){
-      h += '<div class="tablewrap" style="margin-top:16px"><div class="thead"><h3>🤝 Mayorista</h3><span class="mini">'+R.mayVentas+' venta'+(R.mayVentas>1?'s':'')+' · '+R.mayBot+' botellas</span></div>'
+      h += '<div class="tablewrap" style="margin-top:16px"><div class="thead"><h3>🤝 Mayorista</h3><span class="mini">'+R.mayVentas+' venta'+(R.mayVentas>1?'s':'')+' · '+R.mayBot+' botellas · '+clp(R.mayIng||0)+'</span></div>'
         + '<div class="scroll"><table><thead><tr><th>Sabor</th><th class="r">Botellas</th></tr></thead><tbody>';
       if(R.mayMild>0) h += '<tr><td class="mini">Hot Honey Original</td><td class="r"><b>'+R.mayMild+'</b></td></tr>';
       if(R.mayHot>0)  h += '<tr><td class="mini">Hot Honey Extra Hot</td><td class="r"><b>'+R.mayHot+'</b></td></tr>';
