@@ -1196,6 +1196,18 @@
   .res-del{grid-column:1/-1;justify-self:start;background:none;border:0;padding:0;color:#ffcf9e;font-size:13px;text-decoration:underline;cursor:pointer}
   .res-line.res-tip{color:#ffcf9e;font-size:13px;margin-top:8px}
   #checkout .res-line.res-desc{margin-top:8px}
+  /* Cupón de descuento en el checkout */
+  .cupon{margin:-4px 0 16px}
+  .cupon-abrir{background:none;border:0;padding:4px 0;color:#ffcf9e;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+  .cupon-form{display:flex;gap:8px;margin-top:6px}
+  .cupon-form[hidden]{display:none}
+  .cupon-form input{flex:1;min-width:0;font-size:16px;text-transform:uppercase;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff}
+  .cupon-form input:focus{outline:2px solid #F2AA8A;outline-offset:1px}
+  .cupon-form button{padding:0 18px;min-height:44px;border-radius:10px;border:0;background:#F2AA8A;color:#2E1006;font-weight:800;cursor:pointer}
+  .cupon-form button:disabled{opacity:.6;cursor:default}
+  .cupon-msg{font-size:13.5px;margin-top:6px;color:#ffcf9e}
+  .cupon-msg.ok{color:#8fe3a8;font-weight:700}
+  .cupon-msg button{background:none;border:0;padding:0 0 0 8px;color:#fff;text-decoration:underline;font:inherit;font-weight:400;cursor:pointer}
   .res-item .res-nom small{display:block;font-weight:400;font-size:12.5px;color:rgba(255,255,255,.7)}
 
   /* ====== Canasto: botón arriba a la izquierda + panel lateral ====== */
@@ -1711,6 +1723,15 @@
             <div id="co-retiro-info" class="retiro-info opt-panel" hidden></div>
           </div>
 
+          <div class="cupon" id="co-cupon">
+            <button type="button" class="cupon-abrir" id="cuponAbrir" onclick="abrirCupon()">¿Tienes un cupón de descuento?</button>
+            <div class="cupon-form" id="cuponForm" hidden>
+              <input id="co-cupon-in" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código del cupón" aria-label="Código del cupón" />
+              <button type="button" id="cuponBtn" onclick="aplicarCupon()">Aplicar</button>
+            </div>
+            <div class="cupon-msg" id="cuponMsg" aria-live="polite"></div>
+          </div>
+
           <div class="total-box"><span>Total<small id="co-desglose"></small></span><b id="co-total">$0</b></div>
 
           <div class="field"><label for="co-nombre">Nombre</label><input id="co-nombre" name="nombre" required autocomplete="given-name" placeholder="Tu nombre" /></div>
@@ -1747,6 +1768,7 @@
     <div class="cn-pie" id="cnPie">
       <div class="cn-fila"><span>Productos</span><span id="cnSub"></span></div>
       <div class="cn-fila dcto" id="cnDctoFila"><span>Descuento 10%</span><span id="cnDcto"></span></div>
+      <div class="cn-fila dcto" id="cnCupFila" hidden><span id="cnCupNom">Cupón</span><span id="cnCup"></span></div>
       <div class="cn-fila total"><span>Total</span><span id="cnTotal"></span></div>
       <p class="cn-nota">El envío se calcula al pagar. Retiro en tienda gratis.</p>
       <button type="button" class="cn-pagar" onclick="cerrarCanasto();openCheckout()">Ir a pagar</button>
@@ -1836,8 +1858,18 @@
   function maxFor(id){ const info = STOCK[id]; return info ? Math.min(6, info.stock) : 6; }
   // Descuento del 10% cuando el pedido lleva 2 o más unidades (cualquier combinación)
   function descuento(){ return cartCount() >= 2 ? Math.floor(cartCount()*PRECIO*DESCUENTO_PCT/10)*10 : 0; }  // igual que api/checkout.js: 2 botellas = $17.990
-  // Productos ya con el descuento aplicado (sin envío)
-  function productosConDescuento(){ return cartCount()*PRECIO - descuento(); }
+  // Cupón aplicado (validado por /api/checkout). Se SUMA al 10%. El servidor recalcula todo al pagar.
+  let CUPON = null;   // { codigo, tipo: 'pct'|'monto', valor, minBotellas }
+  function cuponCumple(){ return !!CUPON && !(CUPON.minBotellas && cartCount() < CUPON.minBotellas); }
+  function descuentoCupon(){
+    if(!cuponCumple()) return 0;
+    const sub = cartCount()*PRECIO;
+    if(CUPON.tipo === 'monto') return Math.max(0, Math.min(Math.round(CUPON.valor), sub - descuento()));
+    return Math.floor(sub*Math.min(100, CUPON.valor)/100/10)*10;   // igual que api/checkout.js
+  }
+  function cuponEtiqueta(){ return CUPON ? 'Cupón ' + CUPON.codigo + (CUPON.tipo === 'pct' ? ' (' + CUPON.valor + '%)' : '') : ''; }
+  // Productos ya con los descuentos aplicados (sin envío)
+  function productosConDescuento(){ return cartCount()*PRECIO - descuento() - descuentoCupon(); }
   // Envío según la región elegida (retiro = gratis; 0 hasta que elija región)
   function envioCosto(){
     if(envioSel==='retiro') return 0;
@@ -2040,6 +2072,9 @@
     document.getElementById('cnSub').textContent = clp(cartSubtotal());
     document.getElementById('cnDctoFila').hidden = descuento() <= 0;
     document.getElementById('cnDcto').innerHTML = '&minus;' + clp(descuento());
+    document.getElementById('cnCupFila').hidden = descuentoCupon() <= 0;
+    document.getElementById('cnCupNom').textContent = cuponEtiqueta();
+    document.getElementById('cnCup').innerHTML = '&minus;' + clp(descuentoCupon());
     document.getElementById('cnTotal').textContent = clp(total);
   }
   function cambiarEnCanasto(k, delta){ cambiarLinea(k, delta); renderCart(); }
@@ -2090,6 +2125,7 @@
     setEnvio('despacho');
     checkoutEl.classList.add('open');
     document.body.style.overflow = 'hidden';
+    cuponPendiente();
   }
   function closeCheckout(){ checkoutEl.classList.remove('open'); document.body.style.overflow=''; }
   // Resumen del pedido con cantidades editables (+ / − / eliminar). Cuenta botellas.
@@ -2106,7 +2142,84 @@
     });
     if(descuento()>0) html += '<div class="res-line res-desc"><span>Descuento 10% (2 o más botellas)</span><span>&minus;'+clp(descuento())+'</span></div>';
     else html += '<div class="res-line res-tip"><span>Lleva 2 o más botellas y ahorra 10%</span></div>';
+    if(descuentoCupon()>0) html += '<div class="res-line res-desc"><span>'+cuponEtiqueta()+'</span><span>&minus;'+clp(descuentoCupon())+'</span></div>';
     document.getElementById('co-resumen').innerHTML = html;
+    pintarCupon();
+  }
+  // --- Cupón de descuento ---
+  const CUPON_ERR = {
+    cupon_invalido: 'Ese cupón no existe o ya no está activo.',
+    cupon_vencido: 'Ese cupón ya venció.',
+    cupon_agotado: 'Ese cupón ya se usó el máximo de veces.'
+  };
+  function cuponError(res){
+    if(res && res.error === 'cupon_minimo') return 'Ese cupón funciona desde ' + res.minBotellas + ' botellas.';
+    return CUPON_ERR[res && res.error] || 'No pudimos revisar el cupón. Inténtalo de nuevo.';
+  }
+  function abrirCupon(){
+    document.getElementById('cuponAbrir').hidden = true;
+    document.getElementById('cuponForm').hidden = false;
+    document.getElementById('co-cupon-in').focus();
+  }
+  function pintarCupon(msg){
+    const m = document.getElementById('cuponMsg'); if(!m) return;
+    const form = document.getElementById('cuponForm'), abrir = document.getElementById('cuponAbrir');
+    if(CUPON){
+      form.hidden = true; abrir.hidden = true;
+      m.className = 'cupon-msg ok';
+      m.innerHTML = '';
+      const t = document.createElement('span');
+      t.textContent = cuponCumple() ? cuponEtiqueta() + ' aplicado' : cuponEtiqueta() + ': funciona desde ' + CUPON.minBotellas + ' botellas';
+      const q = document.createElement('button'); q.type = 'button'; q.textContent = 'Quitar'; q.onclick = quitarCupon;
+      m.appendChild(t); m.appendChild(q);
+    } else {
+      m.className = 'cupon-msg';
+      m.textContent = msg || '';
+    }
+  }
+  function quitarCupon(){
+    CUPON = null;
+    try{ sessionStorage.removeItem('goce_cupon'); }catch(e){}
+    document.getElementById('cuponAbrir').hidden = true;
+    document.getElementById('cuponForm').hidden = false;
+    document.getElementById('co-cupon-in').value = '';
+    renderCart(); renderResumen(); updateTotal();
+  }
+  async function aplicarCupon(){
+    const inp = document.getElementById('co-cupon-in'), btn = document.getElementById('cuponBtn');
+    const codigo = inp.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if(!codigo){ pintarCupon('Escribe el código de tu cupón.'); inp.focus(); return; }
+    btn.disabled = true; btn.textContent = 'Revisando…';
+    try{
+      const r = await fetch('/api/checkout', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ validarCupon: codigo, items: itemsStr() }) });
+      const res = await r.json();
+      if(res && res.ok && res.cupon){
+        CUPON = res.cupon;
+        try{ sessionStorage.setItem('goce_cupon', CUPON.codigo); }catch(e){}
+        track('cupon_aplicado', CUPON.codigo);
+        renderCart(); renderResumen(); updateTotal();
+      } else pintarCupon(cuponError(res));
+    }catch(err){ pintarCupon('No pudimos revisar el cupón. Revisa tu conexión.'); }
+    btn.disabled = false; btn.textContent = 'Aplicar';
+  }
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' && e.target && e.target.id === 'co-cupon-in'){ e.preventDefault(); aplicarCupon(); }
+  });
+  // Link con cupón (goce.cl/?cupon=CODIGO): se guarda y se aplica al abrir el checkout.
+  (function(){
+    try{
+      const c = new URLSearchParams(location.search).get('cupon');
+      if(c) sessionStorage.setItem('goce_cupon', c.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30));
+    }catch(e){}
+  })();
+  function cuponPendiente(){
+    if(CUPON) return;
+    let c = ''; try{ c = sessionStorage.getItem('goce_cupon') || ''; }catch(e){}
+    if(!c) return;
+    document.getElementById('cuponAbrir').hidden = true;
+    document.getElementById('cuponForm').hidden = false;
+    document.getElementById('co-cupon-in').value = c;
+    aplicarCupon();
   }
   function cambiarEnPedido(k, delta){
     cambiarLinea(k, delta); renderCart();
@@ -2179,7 +2292,8 @@
       nombre: (f.nombre.value.trim() + ' ' + f.apellido.value.trim()).trim(), rut: f.rut.value.trim(), telefono: f.telefono.value.trim(), email: f.email.value.trim(),
       direccion: envioSel==='despacho' ? dirCompleta : '',
       comuna:    envioSel==='despacho' ? f.comuna.value.trim()    : '',
-      region:    envioSel==='despacho' ? f.region.value.trim()    : ''
+      region:    envioSel==='despacho' ? f.region.value.trim()    : '',
+      cupon:     cuponCumple() ? CUPON.codigo : ''
     };
     const loading = document.getElementById('loading');
     const orig = btn.textContent; btn.disabled = true; btn.textContent = 'Redirigiendo…';
@@ -2190,6 +2304,10 @@
       if(res && res.ok && res.initPoint){ window.location.href = res.initPoint; return false; }  // el overlay queda hasta redirigir
       loading.hidden = true;
       if(res && res.error === 'sold_out'){ alert('¡Se agotó parte de tu pedido! Recarga la página y revisa el stock.'); }
+      else if(res && /^cupon_/.test(res.error || '')){
+        CUPON = null; try{ sessionStorage.removeItem('goce_cupon'); }catch(e){}
+        renderCart(); renderResumen(); updateTotal(); pintarCupon(cuponError(res) + ' Revisa el total y vuelve a pagar.');
+      }
       else { alert('No pudimos iniciar el pago. Inténtalo de nuevo en un momento.'); }
     }catch(err){
       loading.hidden = true;

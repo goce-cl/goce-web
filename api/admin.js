@@ -481,6 +481,49 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- cupones de descuento: lista PRIVADA en Supabase (config, clave admin_cupones). La usa
+  //     /api/checkout para validar. Los usos salen de los pedidos PAGADOS con "cupon CODIGO" en el detalle. ---
+  if (action === "cupones_get") {
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: true, cupones: [], usos: {} }); return; }
+    try {
+      let cupones = [];
+      try { const raw = await sbGet("admin_cupones"); if (raw) cupones = JSON.parse(raw) || []; } catch (e) {}
+      const usos = {};
+      const r = await fetch(SB + "/rest/v1/pedidos?select=detalle,total,paid_at&estado=eq.pagado&detalle=ilike." + encodeURIComponent("*cupon *"), { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(8000) });
+      const rows = await r.json();
+      if (Array.isArray(rows)) rows.forEach(function (x) {
+        const m = /cupon ([A-Z0-9_-]+)/.exec(String(x.detalle || ""));
+        if (!m) return;
+        const u = usos[m[1]] || (usos[m[1]] = { n: 0, total: 0, ultimo: "" });
+        u.n++; u.total += Number(x.total) || 0;
+        if (x.paid_at && String(x.paid_at) > u.ultimo) u.ultimo = String(x.paid_at);
+      });
+      res.status(200).json({ ok: true, cupones: Array.isArray(cupones) ? cupones : [], usos: usos });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+  if (action === "cupones_save") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    try {
+      const body = (typeof req.body === "string") ? JSON.parse(req.body || "{}") : (req.body || {});
+      const vistos = {};
+      const limpio = (Array.isArray(body.cupones) ? body.cupones : []).map(function (c) {
+        const codigo = String(c.codigo || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 30);
+        const tipo = c.tipo === "monto" ? "monto" : "pct";
+        let valor = Math.round(Number(c.valor) || 0);
+        if (tipo === "pct") valor = Math.min(90, Math.max(0, valor)); else valor = Math.max(0, Math.min(200000, valor));
+        const vence = /^\d{4}-\d{2}-\d{2}$/.test(String(c.vence || "")) ? String(c.vence) : "";
+        return { codigo: codigo, tipo: tipo, valor: valor, activo: c.activo !== false, vence: vence,
+                 maxUsos: Math.max(0, parseInt(c.maxUsos, 10) || 0), minBotellas: Math.max(0, parseInt(c.minBotellas, 10) || 0),
+                 creado: String(c.creado || new Date().toISOString().slice(0, 10)).slice(0, 10) };
+      }).filter(function (c) { if (!c.codigo || !c.valor || vistos[c.codigo]) return false; vistos[c.codigo] = 1; return true; }).slice(0, 200);
+      const okk = await sbSet("admin_cupones", JSON.stringify(limpio));
+      res.status(200).json({ ok: !!okk, cupones: limpio });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   // --- gastos externos (fuera de MP): persistidos PRIVADOS en Supabase (tabla config, clave admin_gastos).
   //     El endpoint público /api/config nunca expone claves admin_*. ---
   if (action === "gastos_list") {

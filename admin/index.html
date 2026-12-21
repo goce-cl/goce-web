@@ -148,6 +148,11 @@
   .gastos h3{font-size:15px;font-weight:800;margin-bottom:12px}
   .gform{display:grid;grid-template-columns:120px 1fr 110px 150px 130px;gap:8px;margin-bottom:14px}
   .gform input, .gform select{width:100%}
+  .cform{grid-template-columns:1.4fr 150px 130px 150px 150px 160px}
+  @media(max-width:900px){ .cform{grid-template-columns:1fr 1fr} }
+  .cpill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}
+  .cpill.on{background:#e3f5e8;color:#1d7a3a}.cpill.off{background:#eee;color:#666}.cpill.ven{background:#fdecea;color:#a3271b}
+  .cbtn{background:none;border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer;font-size:12px;margin-left:4px}
   .gadd{padding:9px 16px;border:0;border-radius:9px;cursor:pointer;font-weight:800;color:#fff;
     background:linear-gradient(180deg,var(--accent2),var(--accent));box-shadow:0 1px 3px rgba(232,116,12,.3)}
   .gdel{cursor:pointer;color:var(--err);background:none;border:0;font-size:15px;padding:2px 6px}
@@ -428,6 +433,7 @@
     <div class="navitem" data-tab="metaads"><span class="dot"></span>Meta Ads</div>
     <div class="side-group">Ventas</div>
     <div class="navitem" data-tab="ventas"><span class="dot"></span>Métricas de venta</div>
+    <div class="navitem" data-tab="cupones"><span class="dot"></span>Cupones</div>
     <div class="side-group">Página web</div>
     <div class="navitem" data-tab="web"><span class="dot"></span>Métricas página web</div>
   </aside>
@@ -574,6 +580,36 @@
       <div class="note">
         Ventas de <b>Mercado Pago</b> (página web) y <b>Mercado Libre</b> que trae el panel, más las transferencias marcadas como venta y las ventas mayoristas (en "Otras").
         Los montos son a <b>precio de venta</b>: lo que pagó el cliente. Para ver más atrás, elige "Desde el inicio" arriba y aprieta Sincronizar.
+      </div>
+    </div>
+
+    <!-- ---- PANE CUPONES ---- -->
+    <div class="pane" id="pane-cupones">
+      <div class="gastos">
+        <h3>Crear cupón</h3>
+        <div class="gform cform">
+          <input class="in" type="text" id="c-codigo" placeholder="Código, ej: GOCENAVIDAD5" maxlength="30" autocomplete="off" />
+          <select class="sel" id="c-tipo"><option value="pct">% de descuento</option><option value="monto">$ de descuento</option></select>
+          <input class="in" type="number" id="c-valor" placeholder="Cuánto (5 = 5%)" min="1" />
+          <input class="in" type="date" id="c-vence" title="Vence (opcional)" />
+          <input class="in" type="number" id="c-max" placeholder="Máx. usos (opcional)" min="0" />
+          <input class="in" type="number" id="c-min" placeholder="Mín. botellas (opcional)" min="0" />
+          <button class="gadd" id="c-add" style="grid-column:1/-1">+ Crear cupón</button>
+        </div>
+        <span class="mini" id="c-status"></span>
+        <div class="tablewrap" style="margin-top:10px">
+          <div class="thead"><h3 style="font-size:13px">Cupones</h3></div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Código</th><th>Descuento</th><th>Condiciones</th><th class="r">Usos</th><th class="r">Vendido con él</th><th>Estado</th><th></th></tr></thead>
+              <tbody id="c-rows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="note">
+          El cliente escribe el código en el checkout de goce.cl y el descuento <b>se suma</b> al 10% por 2 o más botellas. Se aplica solo a los productos, no al envío.
+          Los usos cuentan solo compras <b>pagadas</b>. Un cupón pausado deja de funcionar al tiro. También puedes compartir el link <b>goce.cl/?cupon=CODIGO</b>: el cupón queda escrito en el checkout.
+        </div>
       </div>
     </div>
 
@@ -2412,6 +2448,66 @@
     box.innerHTML=h;
     var st=$("v-status"); if(st) st.textContent = R.ini.slice(8,10)+'/'+R.ini.slice(5,7)+' al '+R.fin.slice(8,10)+'/'+R.fin.slice(5,7);
   }
+
+  // ===================== CUPONES =====================
+  var CUPONES = null, CUSOS = {}, cupLoading = false;
+  function hoyKey(){ var d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+  function cargarCupones(){
+    if(cupLoading) return; cupLoading = true;
+    $("c-status").textContent = "Cargando…";
+    fetch(API + "?action=cupones_get", { headers: auth() }).then(function(r){ return r.json(); }).then(function(d){
+      cupLoading = false;
+      if(!d || !d.ok){ $("c-status").textContent = "No se pudieron cargar los cupones."; return; }
+      CUPONES = d.cupones || []; CUSOS = d.usos || {};
+      $("c-status").textContent = ""; renderCupones();
+    }).catch(function(){ cupLoading = false; $("c-status").textContent = "No se pudieron cargar los cupones."; });
+  }
+  function guardarCupones(msg){
+    $("c-status").textContent = "Guardando…";
+    return fetch(API + "?action=cupones_save", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify({ cupones: CUPONES }) })
+      .then(function(r){ return r.json(); }).then(function(d){
+        if(d && d.ok){ CUPONES = d.cupones; $("c-status").textContent = msg || "Guardado."; renderCupones(); }
+        else $("c-status").textContent = "No se pudo guardar. Intenta de nuevo.";
+      }).catch(function(){ $("c-status").textContent = "No se pudo guardar. Intenta de nuevo."; });
+  }
+  function renderCupones(){
+    var hoy = hoyKey();
+    if(!CUPONES || !CUPONES.length){ $("c-rows").innerHTML = '<tr><td colspan="7" class="mini">Todavía no hay cupones.</td></tr>'; return; }
+    $("c-rows").innerHTML = CUPONES.map(function(c, i){
+      var u = CUSOS[c.codigo] || { n:0, total:0 };
+      var cond = [];
+      if(c.vence) cond.push("vence " + c.vence.split("-").reverse().join("/"));
+      if(c.maxUsos) cond.push("máx. " + c.maxUsos + " usos");
+      if(c.minBotellas) cond.push("desde " + c.minBotellas + " botellas");
+      var vencido = c.vence && c.vence < hoy, agotado = c.maxUsos && u.n >= c.maxUsos;
+      var est = !c.activo ? '<span class="cpill off">Pausado</span>' : vencido ? '<span class="cpill ven">Vencido</span>' : agotado ? '<span class="cpill ven">Agotado</span>' : '<span class="cpill on">Activo</span>';
+      return '<tr><td><b>' + esc(c.codigo) + '</b></td>'
+        + '<td>' + (c.tipo === "monto" ? clp(c.valor) : c.valor + "%") + '</td>'
+        + '<td class="mini">' + (cond.length ? esc(cond.join(" · ")) : "Sin límites") + '</td>'
+        + '<td class="r">' + u.n + '</td><td class="r">' + clp(u.total) + '</td>'
+        + '<td>' + est + '</td>'
+        + '<td class="r"><button class="cbtn" data-ctog="' + i + '">' + (c.activo ? "Pausar" : "Activar") + '</button>'
+        + '<button class="cbtn" data-cdel="' + i + '">Borrar</button></td></tr>';
+    }).join("");
+  }
+  $("c-add").addEventListener("click", function(){
+    var codigo = $("c-codigo").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    var valor = Math.round(Number($("c-valor").value) || 0), tipo = $("c-tipo").value;
+    if(!codigo){ $("c-status").textContent = "Escribe un código (letras y números, sin espacios)."; return; }
+    if(valor <= 0){ $("c-status").textContent = "Escribe cuánto descuenta."; return; }
+    if(tipo === "pct" && valor > 90){ $("c-status").textContent = "El porcentaje no puede pasar de 90%."; return; }
+    if(!CUPONES){ $("c-status").textContent = "Espera a que carguen los cupones."; return; }
+    if(CUPONES.some(function(c){ return c.codigo === codigo; })){ $("c-status").textContent = "Ya existe un cupón " + codigo + "."; return; }
+    CUPONES.unshift({ codigo: codigo, tipo: tipo, valor: valor, activo: true, vence: $("c-vence").value || "",
+      maxUsos: parseInt($("c-max").value, 10) || 0, minBotellas: parseInt($("c-min").value, 10) || 0, creado: hoyKey() });
+    guardarCupones("Cupón " + codigo + " creado.").then(function(){ ["c-codigo","c-valor","c-vence","c-max","c-min"].forEach(function(id){ $(id).value = ""; }); });
+  });
+  $("c-rows").addEventListener("click", function(e){
+    var t = e.target; if(!t || !t.getAttribute) return;
+    var ti = t.getAttribute("data-ctog"), di = t.getAttribute("data-cdel");
+    if(ti != null){ var c = CUPONES[+ti]; c.activo = !c.activo; guardarCupones(c.codigo + (c.activo ? " activado." : " pausado.")); }
+    if(di != null){ var d = CUPONES[+di]; if(confirm("¿Borrar el cupón " + d.codigo + "? Deja de funcionar al tiro.")){ CUPONES.splice(+di, 1); guardarCupones(d.codigo + " borrado."); } }
+  });
   $("v-rango").addEventListener("change", renderVentas);
   $("ga-refresh").addEventListener("click", cargarGA);
   $("ga-rango").addEventListener("change", cargarGA);
@@ -2427,6 +2523,7 @@
       if(tab==="metaads" && !METAADS && !metaLoading) cargarMetaAds();  // carga la primera vez que se abre
       if(tab==="web" && !GAWEB && !gaLoading) cargarGA();
       if(tab==="ventas") renderVentas();
+      if(tab==="cupones" && !CUPONES) cargarCupones();
     });
   });
   $("ads-refresh").addEventListener("click", cargarMetaAds);

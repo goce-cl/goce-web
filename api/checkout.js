@@ -44,14 +44,67 @@ function parseItems(str) {
   });
   return out;
 }
-function computeTotal(items, envio, region, enviosMap) {
+function unidades(items) { let u = 0; items.forEach(it => { u += it.qty; }); return u; }
+function computeTotal(items, envio, region, enviosMap, cupon) {
   let sub = 0, units = 0;
   items.forEach(it => { sub += PRECIO * it.qty; units += it.qty; });
   // El descuento se redondea hacia abajo a la decena para que el total termine en 0 (2 botellas = $17.990)
-  const desc = (units >= 2) ? Math.floor(sub * DESCUENTO_PCT / 10) * 10 : 0;
+  const desc10 = (units >= 2) ? Math.floor(sub * DESCUENTO_PCT / 10) * 10 : 0;
+  // El cupón se SUMA al 10% (decisión de Enrique, dic-2026)
+  const desc = desc10 + descuentoCupon(cupon, sub, desc10);
   const map = (enviosMap && Object.keys(enviosMap).length) ? enviosMap : ENVIOS;  // ENVIOS = respaldo hardcoded
   const costoEnvio = (envio === "retiro") ? 0 : (typeof map[region] === "number" ? map[region] : ENVIO_FALLBACK);
   return sub - desc + costoEnvio;
+}
+
+// ===== CUPONES =====
+// Se crean en el panel /admin (Ventas > Cupones) y viven PRIVADOS en Supabase (config, clave
+// admin_cupones). El navegador solo manda el código: el % o monto SIEMPRE se lee acá.
+// Cada cupón: { codigo, tipo: "pct"|"monto", valor, activo, vence: "AAAA-MM-DD"|"", maxUsos: n|0, minBotellas: n|0 }
+// Los usos se cuentan con los pedidos PAGADOS que llevan la marca "cupon CODIGO" en el detalle.
+function descuentoCupon(c, sub, desc10) {
+  if (!c) return 0;
+  const v = Number(c.valor) || 0;
+  if (c.tipo === "monto") return Math.max(0, Math.min(Math.round(v), sub - desc10));
+  return Math.floor(sub * Math.min(100, Math.max(0, v)) / 100 / 10) * 10;
+}
+function normCodigo(x) { return String(x || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 30); }
+function hoyChile() {
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+  catch (e) { return new Date().toISOString().slice(0, 10); }
+}
+async function leerCupones() {
+  try {
+    const r = await fetch(SB + "/rest/v1/config?clave=eq.admin_cupones&select=valor", {
+      headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(6000)
+    });
+    const rows = await r.json();
+    if (Array.isArray(rows) && rows[0] && rows[0].valor) { const a = JSON.parse(rows[0].valor); return Array.isArray(a) ? a : []; }
+  } catch (e) {}
+  return [];
+}
+async function usosCupon(codigo) {
+  try {
+    const r = await fetch(SB + "/rest/v1/pedidos?select=order_id&estado=eq.pagado&detalle=ilike." + encodeURIComponent("*cupon " + codigo + "*"), {
+      headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(6000)
+    });
+    const rows = await r.json();
+    return Array.isArray(rows) ? rows.length : 0;
+  } catch (e) { return 0; }
+}
+// Devuelve { ok:true, cupon } o { ok:false, error } con error = cupon_invalido | cupon_vencido | cupon_agotado | cupon_minimo
+async function validarCupon(codigoRaw, items) {
+  const codigo = normCodigo(codigoRaw);
+  if (!codigo || !SB || !KEY) return { ok: false, error: "cupon_invalido" };
+  const lista = await leerCupones();
+  const c = lista.find(x => normCodigo(x.codigo) === codigo);
+  if (!c || c.activo === false) return { ok: false, error: "cupon_invalido" };
+  if (c.vence && String(c.vence) < hoyChile()) return { ok: false, error: "cupon_vencido" };
+  const minB = parseInt(c.minBotellas, 10) || 0;
+  if (minB > 0 && unidades(items) < minB) return { ok: false, error: "cupon_minimo", minBotellas: minB };
+  const maxU = parseInt(c.maxUsos, 10) || 0;
+  if (maxU > 0 && (await usosCupon(codigo)) >= maxU) return { ok: false, error: "cupon_agotado" };
+  return { ok: true, cupon: { codigo, tipo: c.tipo === "monto" ? "monto" : "pct", valor: Number(c.valor) || 0, minBotellas: minB } };
 }
 
 // Lee las tarifas de envío en vivo (editables en la planilla "Envíos" → Supabase).
@@ -124,6 +177,13 @@ module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   try {
     const d = (typeof req.body === "string") ? JSON.parse(req.body || "{}") : (req.body || {});
+
+    // Solo revisar un cupón (botón "Aplicar" del checkout): no crea pedido ni pago.
+    if (d.validarCupon != null) {
+      const v = await validarCupon(d.validarCupon, parseItems(String(d.items || "")));
+      res.status(200).json(v); return;
+    }
+
     const orderId = String(d.orderId || "");
     const itemsStr = String(d.items || "");
     const envio = (String(d.envio || "despacho") === "retiro") ? "retiro" : "despacho";
@@ -131,13 +191,20 @@ module.exports = async (req, res) => {
     if (!orderId || !itemsStr) { res.status(200).json({ ok: false, error: "empty" }); return; }
 
     const items = parseItems(itemsStr);
+    // Cupón: se valida de nuevo acá (puede haber vencido o agotado desde que lo aplicó).
+    let cupon = null;
+    if (d.cupon) {
+      const v = await validarCupon(d.cupon, items);
+      if (!v.ok) { res.status(200).json(v); return; }
+      cupon = v.cupon;
+    }
     const enviosMap = await leerEnvios();                      // tarifas en vivo (o null → respaldo)
-    const total = computeTotal(items, envio, region, enviosMap);
+    const total = computeTotal(items, envio, region, enviosMap, cupon);
 
     // ===== CAMINO RÁPIDO: Supabase + Mercado Pago (si están los secretos) =====
     if (MP_TOKEN && SB && KEY) {
       const pedido = {
-        order_id: orderId, detalle: detalleDe(items), items: itemsStr, envio: envio, total: total,
+        order_id: orderId, detalle: detalleDe(items) + (cupon ? " · cupon " + cupon.codigo : ""), items: itemsStr, envio: envio, total: total,
         estado: "pendiente", nombre: d.nombre || "", rut: d.rut || "", telefono: d.telefono || "",
         email: d.email || "", direccion: d.direccion || "", comuna: d.comuna || "", region: region
       };
@@ -168,6 +235,8 @@ module.exports = async (req, res) => {
       }
 
       if (initPoint) { res.status(200).json({ ok: true, initPoint }); return; }
+      // Con cupón NO caemos al respaldo viejo: ese no conoce cupones y cobraría sin descuento.
+      if (cupon) { res.status(200).json({ ok: false, error: "server" }); return; }
       // Si MP falló, caemos al respaldo de abajo.
     }
 
