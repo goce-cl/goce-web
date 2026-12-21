@@ -799,11 +799,15 @@
         var shown = 0;
         (d.charges_details||[]).forEach(function(c){
           var net = Math.round(((c.amounts&&c.amounts.original)||0) - ((c.amounts&&c.amounts.refunded)||0));
-          if(net<=0) return; shown += net;
+          if(net<=0) return;
+          var nm = String(c.name||"");
+          // El cargo de envío BRUTO confunde (ignora lo que pagó el cliente): no se lista aquí, va neto en "Comisión y despacho".
+          if(/shp/i.test(nm) || c.type==="shipping"){ return; }
+          shown += net;
           html += dl(chargeNombre(c.name, c.type), "-"+clp(net), "neg");
         });
-        var resto = (bruto - neto) - shown;                  // comisión/cargo no listado en charges (ej: comisión MP web)
-        if(resto > 0){ html += dl("Comisión", "-"+clp(resto), "neg"); }
+        var resto = (bruto - neto) - shown;                  // comisión + despacho NETO (lo que de verdad te descontaron)
+        if(resto > 0){ html += dl("Comisión y despacho", "-"+clp(resto), "neg"); }
         html += dl("Total recibido", clp(neto), "pos").replace('class="dl"','class="dl tot"');
         DESGCACHE[id] = html; box.innerHTML = productosDesglose(id) + html + subsidioDesglose(id); appendEnvio(id, box);
       })
