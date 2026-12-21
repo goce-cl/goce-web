@@ -759,6 +759,7 @@
   function fecha(s){ s=String(s||"");
     if(s.indexOf("T")===-1 && /^\d{4}-\d{2}-\d{2}/.test(s)){ var p=s.slice(0,10).split("-"); return p[2]+"-"+p[1]+"-"+p[0]; } // fecha simple: sin zona horaria
     try{ var d=new Date(s); return ("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear(); }catch(e){ return s.slice(0,10); } }
+  function hora(s){ var m=String(s||"").match(/T(\d{2}:\d{2})/); return m?m[1]:""; }   // HH:MM tal cual viene (ya es hora de Chile por el offset -04:00)
   function estado(txt, spin){ $("estado").innerHTML = (spin?'<span class="spin"></span>':"") + (txt||""); }
 
   // ----- DESGLOSE DE UNA VENTA (comisión + despacho) -----
@@ -993,7 +994,8 @@
         } else {
           okBtn = '<button class="kebab" data-menu="'+esc(key)+'" aria-label="Más acciones" title="Más acciones">⋯</button>';
         }
-        return '<tr'+(filtro==="ocultas"?' class="rowoculta"':'')+'><td>'+fecha(x.fecha)+'</td>'
+        var horaHtml = hora(x.fecha) ? '<div class="submeta">'+hora(x.fecha)+'</div>' : '';
+        return '<tr'+(filtro==="ocultas"?' class="rowoculta"':'')+'><td style="white-space:nowrap">'+fecha(x.fecha)+horaHtml+'</td>'
           + '<td><span class="pill" style="color:'+b.color+'">'+b.label+'</span></td>'
           + '<td class="mini movcell"><div>'+esc(detalle)+'</div>'+(subMeta?('<div class="submeta">'+esc(subMeta)+'</div>'):'')+notaHtml+' '+okBtn+extraHtml+'</td>'
           + '<td class="r '+(x.credito?"amt":"z")+'" style="color:var(--ok)">'+(x.credito?clp(x.credito):"—")+'</td>'
