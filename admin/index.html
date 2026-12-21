@@ -1704,6 +1704,27 @@
     }
     return { hot:hot, mild:mild, total:hot+mild };
   }
+  // ----- Unificación: GOCE tiene 5 productos; cada venta se descompone en ellos por su composición de botellas -----
+  var PRODCANON = ["Pack Gozador", "Hot Honey Original", "Hot Honey Extra Hot", "Pack Original", "Pack Extra Hot"];
+  function bppProd(p){ return (p==="Pack Gozador"||p==="Pack Original"||p==="Pack Extra Hot") ? 2 : 1; }
+  function clasifProd(mild, hot, text){
+    // mild = botellas Original/Suave, hot = botellas Extra Hot
+    var r = {"Pack Gozador":0, "Hot Honey Original":0, "Hot Honey Extra Hot":0, "Pack Original":0, "Pack Extra Hot":0};
+    mild=Math.max(0,Math.round(mild||0)); hot=Math.max(0,Math.round(hot||0));
+    var goz = Math.min(mild, hot);          // cada 1 Original + 1 Extra Hot que van juntos = un Pack Gozador
+    r["Pack Gozador"] = goz;
+    var mR = mild - goz, hR = hot - goz;    // lo que sobra es de un solo sabor
+    // Opción A: 2 del mismo sabor = Pack sólo si el nombre dice "pack"/"doble" (ignorando "pack gozador"); si no, son individuales
+    var sinGoz = String(text||"").toLowerCase().replace(/pack\s*gozador/g, " ");
+    var esPack = /\bpack\b|doble/.test(sinGoz);
+    if(mR>0){ if(esPack){ r["Pack Original"] += Math.floor(mR/2); r["Hot Honey Original"] += mR%2; } else { r["Hot Honey Original"] += mR; } }
+    if(hR>0){ if(esPack){ r["Pack Extra Hot"] += Math.floor(hR/2); r["Hot Honey Extra Hot"] += hR%2; } else { r["Hot Honey Extra Hot"] += hR; } }
+    return r;
+  }
+  function acumProd(acc, mild, hot, text){
+    var cls = clasifProd(mild, hot, text);
+    PRODCANON.forEach(function(p){ var n=cls[p]; if(n>0){ acc[p]=acc[p]||{veces:0,bot:0}; acc[p].veces+=n; acc[p].bot+=n*bppProd(p); } });
+  }
   // INSTANTÁNEO: cuenta botellas leyendo la descripción de cada venta de Cobros (ML y Web traen el producto).
   function calcularProductos(){
     if(!REPORTE || !REPORTE.movimientos){ return; }
@@ -1717,7 +1738,7 @@
         if(e && e.tipo==="venta" && e.items && e.items.length){
           conItems++;
           e.items.forEach(function(it){ var d=prodDef(it.p); if(!d) return; var q=it.q||1, bt=(d.mild+d.hot)*q;
-            apiProd[it.p]=apiProd[it.p]||{veces:0,bot:0}; apiProd[it.p].veces+=q; apiProd[it.p].bot+=bt;
+            acumProd(apiProd, d.mild*q, d.hot*q, it.p);
             apiMild+=d.mild*q; apiHot+=d.hot*q; apiBot+=bt; });
         } else if(!e || e.tipo==="pendiente"){
           sinList.push({ key:movKey(x), monto:net, fecha:x.fecha, dep:1 });
@@ -1727,8 +1748,7 @@
       var b=bottlesOf(x.descripcion||"");
       if(b.total>0){
         conItems++;
-        var t=(x.descripcion||"?").trim();
-        apiProd[t]=apiProd[t]||{veces:0,bot:0}; apiProd[t].veces+=1; apiProd[t].bot+=b.total;
+        acumProd(apiProd, b.mild, b.hot, x.descripcion||"");
         apiMild+=b.mild; apiHot+=b.hot; apiBot+=b.total;
       }
     });
@@ -1752,7 +1772,7 @@
         + '</div>';
     }
     h += '<div class="tablewrap"><div class="thead"><h3>Productos vendidos</h3><span class="mini">'+R.conItems+' ventas</span></div>'
-      + '<div class="scroll"><table><thead><tr><th>Producto</th><th class="r">Veces</th><th class="r">Botellas</th></tr></thead><tbody>';
+      + '<div class="scroll"><table><thead><tr><th>Producto</th><th class="r">Unidades</th><th class="r">Botellas</th></tr></thead><tbody>';
     arr.forEach(function(x){ h += '<tr><td class="mini">'+esc(x.t)+'</td><td class="r">'+x.veces+'</td><td class="r"><b>'+x.bot+'</b></td></tr>'; });
     h += '</tbody></table></div></div>';
     var pend=(R.sinList||[]).length;
