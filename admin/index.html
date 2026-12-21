@@ -711,15 +711,15 @@
   function desgloseHtml(x, key){
     if(!x.source || !(x.bruto>0)) return "";                 // solo ventas con pago real de MP/ML
     var cp = (x.costoPlat!=null) ? (Number(x.costoPlat)||0) : 0;
-    var sub = Math.round(x.subsidioEnv||0);                  // subsidio de envío de ML ya fusionado en el neto
+    var sub = Math.round(x.subsidioEnv||0);                  // subsidio (+) o cargo (−) de envío ya fusionado en el neto
     var neto = Math.round(x.credito||0), id = String(x.source);
-    var resumen;
-    if(cp>0 && sub>0)   resumen = '💵 '+clp(x.bruto)+' − '+clp(cp)+' comisión/despacho + '+clp(sub)+' subsidio envío ML = '+clp(neto)+' neto';
-    else if(cp>0)       resumen = '💵 '+clp(x.bruto)+' − '+clp(cp)+' comisión/despacho = '+clp(neto)+' neto';
-    else if(sub>0)      resumen = '💵 '+clp(x.bruto)+' + '+clp(sub)+' subsidio envío ML = '+clp(neto)+' neto';
-    else                resumen = '💵 '+clp(x.bruto)+' · sin descuentos';
+    var terms = '💵 '+clp(x.bruto);
+    if(cp>0)        terms += ' − '+clp(cp)+' comisión/despacho';
+    if(sub>0)       terms += ' + '+clp(sub)+' subsidio envío ML';
+    else if(sub<0)  terms += ' − '+clp(-sub)+' cargo de envío';
+    var resumen = (cp>0 || sub!==0) ? (terms+' = '+clp(neto)+' neto') : (terms+' · sin descuentos');
     return '<div class="desg"><span>'+resumen+'</span>'
-      + ((cp>0||sub>0) ? '<span class="ver" data-id="'+esc(id)+'" data-k="'+esc(key)+'">ver desglose</span>' : '')
+      + ((cp>0||sub!==0) ? '<span class="ver" data-id="'+esc(id)+'" data-k="'+esc(key)+'">ver desglose</span>' : '')
       + '<div class="desgbox" id="dg-'+esc(key)+'" style="display:none"></div></div>';
   }
   function chargeNombre(name, type){
@@ -754,9 +754,11 @@
   function subsidioDesglose(id){
     var movs=(REPORTE&&REPORTE.movimientos)||[], v=null;
     for(var i=0;i<movs.length;i++){ if(String(movs[i].source)===String(id)){ v=movs[i]; break; } }
-    if(!v || !(v.subsidioEnv>0)) return "";
-    return '<div class="dl"><span>+ Subsidio de envío (ML)</span><span class="pos">+'+clp(v.subsidioEnv)+'</span></div>'
+    var s = Math.round((v&&v.subsidioEnv)||0); if(!s) return "";
+    if(s>0) return '<div class="dl"><span>+ Subsidio de envío (ML)</span><span class="pos">+'+clp(s)+'</span></div>'
          + '<div class="dl tot"><span>Neto real (con subsidio)</span><span class="pos">'+clp(v.credito)+'</span></div>';
+    return '<div class="dl"><span>− Cargo de envío (ML)</span><span class="neg">-'+clp(-s)+'</span></div>'
+         + '<div class="dl tot"><span>Neto real (con cargo)</span><span class="pos">'+clp(v.credito)+'</span></div>';
   }
   // Bloque de ENVÍO REAL (costos de ML por orden): se carga aparte y se agrega al desglose.
   var ENVCACHE = {};
@@ -1698,8 +1700,20 @@
       v.credito = (Number(v.credito)||0) + monto;
       enviosFusionados[String(c.id)] = 1;
     });
-    // Filas de envío de Liberaciones que NO corresponden a un pago "envio" ya fusionado (p.ej. cargos sueltos) → aparte.
-    (ENVIOSML||[]).forEach(function(x){ if(!enviosFusionados[String(x.source)]) movs.push(x); });
+    // Filas de envío de Liberaciones que NO vienen de un pago "envio" ya fusionado: las pegamos a su venta por el
+    // id de envío (source = shippingId, típico de los CARGOS de despacho que GOCE absorbe). Si no calzan, van aparte.
+    (ENVIOSML||[]).forEach(function(x){
+      if(enviosFusionados[String(x.source)]) return;                 // ya fusionada vía pago-envio (subsidio)
+      var neto = (Number(x.credito)||0) - (Number(x.debito)||0);     // cargo = negativo; subsidio = positivo
+      var ordId = ordenPorShip[String(x.source)] || "";
+      var v = ordId ? ventaPorOrden[ordId] : null;
+      if(v && neto !== 0){
+        v.subsidioEnv = (v.subsidioEnv||0) + neto;
+        v.credito = (Number(v.credito)||0) + neto;
+        return;
+      }
+      movs.push(x);                                                  // sin venta que calce → línea aparte
+    });
     // separa los marcados como prueba/ocultos: NO entran a ningún cálculo (se guardan aparte para poder restaurarlos)
     var visibles=[], ocultos=[];
     movs.forEach(function(x){ if(OCULTO[movKey(x)]) ocultos.push(x); else visibles.push(x); });
