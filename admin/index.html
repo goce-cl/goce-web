@@ -1531,7 +1531,7 @@
     if(some(function(d){return d.ml;})) html += fila("Ventas Mercado Libre", function(k){ return data[k].ml; });
     if(some(function(d){return d.may;})) html += fila("Ventas mayoristas", function(k){ return data[k].may; });
     if(some(function(d){return d.otro;})) html += fila("Otros (transferencias)", function(k){ return data[k].otro; });
-    if(some(function(d){return d.envios;})) html += fila("Envíos", function(k){ return data[k].envios; });
+    if(some(function(d){return d.envios;})) html += fila("Subsidio de envío (ML)", function(k){ return data[k].envios; });
     html += fila("Total ingresos", function(k){ return per[k].totIng; }, "tot");
     html += sec("Egresos");
     if(some(function(d){return d.com;})) html += fila("Comisiones y despacho", function(k){ return data[k].com; });
