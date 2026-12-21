@@ -1759,7 +1759,7 @@
   function renderProductos(){
     var box=$("productosBox"); if(!box) return;
     var R=PROD_RESULT; if(!R){ box.innerHTML=""; return; }
-    var arr=Object.keys(R.apiProd).map(function(k){ return {t:k, veces:R.apiProd[k].veces, bot:R.apiProd[k].bot}; }).sort(function(a,b){ return b.bot-a.bot; });
+    var arr=PRODCANON.map(function(k){ var o=R.apiProd[k]||{veces:0,bot:0}; return {t:k, veces:o.veces, bot:o.bot}; }).sort(function(a,b){ return b.bot-a.bot; });
     var h='<div class="prodkpis">'
       + '<div class="prodkpi"><div class="k">Botellas vendidas</div><div class="v">'+R.apiBot+'</div><div class="s">'+R.conItems+' ventas con producto</div></div>'
       + '</div>';
