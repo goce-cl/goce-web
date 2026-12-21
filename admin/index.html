@@ -1782,17 +1782,19 @@
     var facTotal = (R.apiIng||0) + (R.mayIng||0);   // facturado retail + mayorista
     function kpi(k,v,s){ return '<div class="prodkpi"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>'; }
     var h='<div class="prodkpis">';
+    var precioBotTot = botTotal>0   ? Math.round(facTotal/botTotal) : 0;        // precio/botella total
+    var precioBotMay = (R.mayBot||0)>0 ? Math.round((R.mayIng||0)/R.mayBot) : 0; // precio/botella mayorista
     if(hayMay){
-      // Fila 1 · TOTAL      | Fila 2 · RETAIL          | Fila 3 · MAYORISTA (cada grupo: botellas + facturado)
+      // Grilla 3×3 pareja: filas = Total / Retail / Mayorista · columnas = Botellas · Facturado · Precio/botella
       h += kpi('Botellas vendidas (total)', botTotal, 'retail + mayorista')
         +  kpi('Facturado (total)', clp(facTotal), 'retail + mayorista')
-        +  kpi('Ticket promedio', clp(ticket), 'por venta retail')
+        +  kpi('Precio prom. / botella (total)', clp(precioBotTot), 'facturado ÷ botellas')
         +  kpi('Botellas vendidas (retail)', R.apiBot, R.conItems+' ventas con producto')
         +  kpi('Facturado (retail)', clp(R.apiIng||0), 'ingreso neto de productos')
-        +  kpi('Precio prom. / botella', clp(precioBot), 'facturado ÷ botellas')
+        +  kpi('Precio prom. / botella (retail)', clp(precioBot), 'facturado ÷ botellas')
         +  kpi('Botellas vendidas (mayorista)', R.mayBot, R.mayVentas+' venta'+(R.mayVentas>1?'s':''))
         +  kpi('Facturado (mayorista)', clp(R.mayIng||0), 'botella suelta')
-        +  kpi('Botellas por venta', botVenta.toFixed(1).replace('.',','), 'unidades por orden');
+        +  kpi('Precio prom. / botella (mayorista)', clp(precioBotMay), 'facturado ÷ botellas');
     } else {
       h += kpi('Botellas vendidas', R.apiBot, R.conItems+' ventas con producto')
         +  kpi('Facturado', clp(R.apiIng||0), 'ingreso neto de productos')
@@ -1801,6 +1803,7 @@
         +  kpi('Botellas por venta', botVenta.toFixed(1).replace('.',','), 'unidades por orden');
     }
     h += '</div>';
+    if(hayMay){ h += '<div class="note" style="margin:-6px 0 16px">Ticket promedio <b>'+clp(ticket)+'</b> por venta retail · <b>'+botVenta.toFixed(1).replace('.',',')+'</b> botellas por venta.</div>'; }
     var sm=R.apiMild, sh=R.apiHot, st=sm+sh;
     if(st>0){ var pm=Math.round(sm/st*100), ph=100-pm;
       h += '<div class="sabor"><h3>Por sabor</h3>'
