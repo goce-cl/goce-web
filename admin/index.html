@@ -111,6 +111,24 @@
   table.plan td.pos{color:var(--ok)} table.plan td.neg{color:var(--err)}
   table.plan .totcol{background:#faf7f2}
   table.plan thead th.totcol{background:#f3ece1}
+  table.plan td.clk{cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;text-decoration-color:var(--line)}
+  table.plan td.clk:hover{background:#eef3ff;text-decoration-color:var(--accent)}
+  /* ---- modal detalle de celda (planilla) ---- */
+  .pdover{position:fixed;inset:0;background:rgba(20,22,26,.42);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
+  .pdbox{background:var(--card);border-radius:16px;max-width:460px;width:100%;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden}
+  .pdhead{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line-soft)}
+  .pdhead b{font-size:15px} .pdper{color:var(--dim);font-size:13px}
+  .pdx{border:none;background:#f0f1f3;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:13px;color:var(--dim)}
+  .pdx:hover{background:#e3e5e8}
+  .pdlist{overflow-y:auto;padding:4px 0}
+  .pdrow{display:flex;align-items:baseline;gap:10px;padding:9px 16px;border-bottom:1px solid var(--line-soft)}
+  .pdrow:last-child{border-bottom:none}
+  .pdf{color:var(--dim);font-size:12px;flex:0 0 68px}
+  .pdt{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+  .pdm{font-weight:700;font-size:13px;white-space:nowrap} .pdm.neg{color:var(--err)}
+  .pdempty{padding:22px 16px;color:var(--dim);text-align:center}
+  .pdtot{display:flex;justify-content:space-between;padding:13px 16px;border-top:1px solid var(--line);font-weight:800;background:#faf7f2}
+  .pdtot .pos{color:var(--ok)} .pdtot .neg{color:var(--err)}
 
   /* mini-gráfico de evolución */
   .grafico{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow);display:none}
@@ -671,6 +689,8 @@
   var menuOpen = "";       // clave del movimiento cuyo menú "⋯" está abierto (acciones poco usadas, ej. marcar como prueba)
   var MAYORISTA = {};      // ventas marcadas como mayorista { clave: 1 }
   var GASTOCAT = {};       // categoría de gastos pagados con MP { clave: categoria }
+  var PLANDET = {};        // detalle por celda de la planilla: { mes: { rowKey: [ {f,t,m} ] } }
+  var PLANMESES = [];      // meses de la planilla, para el detalle del Total
   var CATS = ["Miel","Ingredientes","Botellas y tapas","Etiquetas y packaging","Publicidad","Envíos y logística","Comisiones y cargos Mercado Libre","Artefactos","Abogados","Contabilidad","Impuestos (SII)","Arriendo","Softwares y suscripciones","Otros"];
   var PERSONAS = ["Enrique","Gonzalo"];
   var CATRETIRO = PERSONAS.map(function(p){ return "Retiro de socio · "+p; }); // gasto personal pagado con tarjeta de la empresa
@@ -1462,40 +1482,58 @@
     var meses = Object.keys(set).sort();
     var data = {};
     meses.forEach(function(k){ data[k] = { web:0, ml:0, may:0, otro:0, envios:0, com:0, cats:{}, sinclas:0, devol:0 }; });
+    // detalle por celda: qué movimientos componen cada número (para el modal al pinchar)
+    var DET = {};
+    function detLab(x){
+      if(!x) return "—";
+      if(x.tipo==="gasto_mp" && x.gastoNombre) return x.gastoNombre;
+      var cu = cuentaDe(x);
+      if((cu==="ventas"||cu==="envios") && x.descripcion) return x.descripcion;
+      return (typeof detalleLabel==="function" ? detalleLabel(x) : (x.descripcion || x.desc || "Movimiento"));
+    }
+    function rec(k, rk, x, amount, lbl){
+      amount = Math.round(amount||0); if(!amount || !k) return;
+      if(!DET[k]) DET[k] = {}; if(!DET[k][rk]) DET[k][rk] = [];
+      DET[k][rk].push({ f:(x && x.fecha)?String(x.fecha).slice(0,10):"", t: lbl || detLab(x), m: amount });
+    }
     movs.forEach(function(x){
-      if(!x.fecha) return; var d = data[String(x.fecha).slice(0,7)]; if(!d) return;
+      if(!x.fecha) return; var ck = String(x.fecha).slice(0,7); var d = data[ck]; if(!d) return;
       var cuenta = cuentaDe(x);
       if(cuenta === "ventas"){
         if(esTransSocio(x)) return;                 // aporte/reembolso de socio no es ingreso
         var cp = x.costoPlat!=null ? (Number(x.costoPlat)||0) : Math.abs(x.comision||0);
         var sub = Number(x.subsidioEnv)||0;         // subsidio de envío fusionado → va a su fila "Envíos", no al canal
         var canal = MAYORISTA[movKey(x)] ? "may" : (x.unidad==="Mercado Libre" ? "ml" : (x.unidad==="Mercado Pago" ? "web" : "otro"));
-        d[canal] += (x.credito - x.debito - sub) + cp;   // precio completo = neto del pago + comisión/despacho absorbido
-        d.com += cp;
-        if(sub) d.envios += sub;
+        var vneto = (x.credito - x.debito - sub) + cp;   // precio completo = neto del pago + comisión/despacho absorbido
+        d[canal] += vneto; rec(ck, canal, x, vneto);
+        d.com += cp; if(cp) rec(ck, "com", x, cp);
+        if(sub){ d.envios += sub; rec(ck, "envios", x, sub); }
       } else if(cuenta === "envios"){
         var come = Math.abs(x.comision||0);
-        d.envios += (x.credito - x.debito) + come;
-        d.com += come;
+        var eamt = (x.credito - x.debito) + come;
+        d.envios += eamt; rec(ck, "envios", x, eamt);
+        d.com += come; if(come) rec(ck, "com", x, come);
       } else if(cuenta === "devol" || cuenta === "disputa"){
         if(esReversaGasto(x)){                // reversa de un gasto: resta de su categoría, no es devolución a cliente
           var cr = GASTOCAT[movKey(x)]; if(esRetiro(cr)) return; // retiro-socio: no va a la planilla
           var back = x.credito - x.debito; cr = cr || "Sin clasificar (MP)";
-          if(cr === "Sin clasificar (MP)") d.sinclas -= back; else d.cats[cr] = (d.cats[cr]||0) - back;
+          if(cr === "Sin clasificar (MP)"){ d.sinclas -= back; rec(ck,"sinclas",x,-back); }
+          else { d.cats[cr] = (d.cats[cr]||0) - back; rec(ck,"cat:"+cr,x,-back); }
           return;
         }
-        d.devol += -(x.credito - x.debito);   // ajuste: egreso negativo cuando recuperas plata
+        d.devol += -(x.credito - x.debito); rec(ck,"devol",x,-(x.credito - x.debito));   // ajuste: egreso negativo cuando recuperas plata
       } else if(cuenta === "gasto_mp"){
         if(esGastoRetiro(x)) return;                // retiro de socio no es gasto del negocio
         var monto = x.debito - x.credito;
-        if(monto > 0){ var c = GASTOCAT[movKey(x)] || "Sin clasificar (MP)"; if(c === "Sin clasificar (MP)") d.sinclas += monto; else d.cats[c] = (d.cats[c]||0) + monto; }
+        if(monto > 0){ var c = GASTOCAT[movKey(x)] || "Sin clasificar (MP)"; if(c === "Sin clasificar (MP)"){ d.sinclas += monto; rec(ck,"sinclas",x,monto); } else { d.cats[c] = (d.cats[c]||0) + monto; rec(ck,"cat:"+c,x,monto); } }
       } else if(cuenta === "retiro" && esPagoPayout(x)){   // pago a proveedor hecho vía retiro = egreso
         var mpay = x.debito - x.credito;
-        if(mpay > 0){ var cp = payoutDe(x); d.cats[cp] = (d.cats[cp]||0) + mpay; }
+        if(mpay > 0){ var cpp = payoutDe(x); d.cats[cpp] = (d.cats[cpp]||0) + mpay; rec(ck,"cat:"+cpp,x,mpay); }
       }
     });
     // gastos manuales fuera de MP, por mes (excluye retiros de socio)
-    gastosDelPeriodo().forEach(function(g){ if(esRetiro(g.categoria)) return; var d = data[String(g.fecha).slice(0,7)]; if(!d) return; var c = g.categoria || "Otros"; d.cats[c] = (d.cats[c]||0) + (Number(g.monto)||0); });
+    gastosDelPeriodo().forEach(function(g){ if(esRetiro(g.categoria)) return; var ck=String(g.fecha).slice(0,7); var d = data[ck]; if(!d) return; var c = g.categoria || "Otros"; var mg=(Number(g.monto)||0); d.cats[c] = (d.cats[c]||0) + mg; rec(ck,"cat:"+c,{fecha:g.fecha}, mg, (g.desc||c)); });
+    PLANDET = DET; PLANMESES = meses;
     // derivados por mes + saldo acumulado
     var per = {}, acum = 0;
     meses.forEach(function(k){
@@ -1508,11 +1546,12 @@
     var some = function(f){ return meses.some(function(k){ return Math.round(f(data[k]))!==0; }); };
     var catList = []; CATS.forEach(function(c){ if(meses.some(function(k){ return data[k].cats[c]; })) catList.push(c); });
 
-    function fila(label, get, cls, color){
+    function fila(label, get, cls, color, rk){
       var tot = 0;
-      var tds = meses.map(function(k){ var v = get(k); tot += v; var cl = color ? (v<0?"neg":(v>0?"pos":"")) : ""; return '<td class="'+cl+'">'+(Math.round(v)?clp(v):"—")+'</td>'; }).join("");
+      var tds = meses.map(function(k){ var v = get(k); tot += v; var cl = color ? (v<0?"neg":(v>0?"pos":"")) : ""; var dc = (rk && Math.round(v)) ? (' data-cell="'+rk+'|'+k+'"') : ""; var cc = (cl + (dc?" clk":"")).trim(); return '<td'+dc+(cc?' class="'+cc+'"':'')+'>'+(Math.round(v)?clp(v):"—")+'</td>'; }).join("");
       var cl2 = color ? (tot<0?"neg":(tot>0?"pos":"")) : "";
-      return '<tr class="'+(cls||"")+'"><td>'+label+'</td>'+tds+'<td class="totcol '+cl2+'">'+(Math.round(tot)?clp(tot):"—")+'</td></tr>';
+      var tk = (rk && Math.round(tot)) ? (' data-cell="'+rk+'|__total"') : "";
+      return '<tr class="'+(cls||"")+'"><td>'+label+'</td>'+tds+'<td'+tk+' class="'+("totcol "+cl2+(tk?" clk":"")).trim()+'">'+(Math.round(tot)?clp(tot):"—")+'</td></tr>';
     }
     function filaSaldo(label, get, cls){
       var tds = meses.map(function(k){ return '<td>'+clp(get(k))+'</td>'; }).join("");
@@ -1527,22 +1566,57 @@
       + '<th class="totcol">Total</th></tr></thead><tbody>';
     html += filaSaldo("Saldo inicial", function(k){ return per[k].ini; }, "saldo");
     html += sec("Ingresos");
-    html += fila("Ventas página web", function(k){ return data[k].web; });
-    if(some(function(d){return d.ml;})) html += fila("Ventas Mercado Libre", function(k){ return data[k].ml; });
-    if(some(function(d){return d.may;})) html += fila("Ventas mayoristas", function(k){ return data[k].may; });
-    if(some(function(d){return d.otro;})) html += fila("Otros (transferencias)", function(k){ return data[k].otro; });
-    if(some(function(d){return d.envios;})) html += fila("Subsidio de envío (ML)", function(k){ return data[k].envios; });
+    html += fila("Ventas página web", function(k){ return data[k].web; }, "", false, "web");
+    if(some(function(d){return d.ml;})) html += fila("Ventas Mercado Libre", function(k){ return data[k].ml; }, "", false, "ml");
+    if(some(function(d){return d.may;})) html += fila("Ventas mayoristas", function(k){ return data[k].may; }, "", false, "may");
+    if(some(function(d){return d.otro;})) html += fila("Otros (transferencias)", function(k){ return data[k].otro; }, "", false, "otro");
+    if(some(function(d){return d.envios;})) html += fila("Subsidio de envío (ML)", function(k){ return data[k].envios; }, "", false, "envios");
     html += fila("Total ingresos", function(k){ return per[k].totIng; }, "tot");
     html += sec("Egresos");
-    if(some(function(d){return d.com;})) html += fila("Comisiones y despacho", function(k){ return data[k].com; });
-    catList.forEach(function(c){ html += fila(c, function(k){ return data[k].cats[c]||0; }); });
-    if(some(function(d){return d.sinclas;})) html += fila("Sin clasificar (MP)", function(k){ return data[k].sinclas; });
-    if(some(function(d){return d.devol;})) html += fila("Devoluciones y disputas", function(k){ return data[k].devol; });
+    if(some(function(d){return d.com;})) html += fila("Comisiones y despacho", function(k){ return data[k].com; }, "", false, "com");
+    catList.forEach(function(c){ html += fila(c, function(k){ return data[k].cats[c]||0; }, "", false, "cat:"+c); });
+    if(some(function(d){return d.sinclas;})) html += fila("Sin clasificar (MP)", function(k){ return data[k].sinclas; }, "", false, "sinclas");
+    if(some(function(d){return d.devol;})) html += fila("Devoluciones y disputas", function(k){ return data[k].devol; }, "", false, "devol");
     html += fila("Total egresos", function(k){ return per[k].totEg; }, "tot");
     html += fila("Flujo neto", function(k){ return per[k].flujo; }, "flujo", true);
     html += filaSaldo("Saldo final de caja", function(k){ return per[k].fin; }, "saldo-fin");
     html += '</tbody></table></div></div>';
     box.innerHTML = html;
+    box.querySelectorAll("td.clk").forEach(function(td){
+      td.addEventListener("click", function(){
+        var c = td.getAttribute("data-cell"); if(!c) return;
+        var i = c.lastIndexOf("|"); if(i<0) return;
+        openPlanDet(c.slice(0,i), c.slice(i+1));
+      });
+    });
+  }
+
+  // ----- Modal: detalle de qué movimientos componen una celda de la planilla -----
+  function planRowLabel(rk){
+    var m = {web:"Ventas página web", ml:"Ventas Mercado Libre", may:"Ventas mayoristas", otro:"Otros (transferencias)", envios:"Subsidio de envío (ML)", com:"Comisiones y despacho", sinclas:"Sin clasificar (MP)", devol:"Devoluciones y disputas"};
+    if(m[rk]) return m[rk];
+    if(rk.indexOf("cat:")===0) return rk.slice(4);
+    return rk;
+  }
+  function openPlanDet(rk, mk){
+    var old = document.getElementById("pdover"); if(old) old.remove();
+    var items = [];
+    if(mk==="__total"){ (PLANMESES||[]).forEach(function(k){ var a = PLANDET[k] && PLANDET[k][rk]; if(a) items = items.concat(a); }); }
+    else { items = (PLANDET[mk] && PLANDET[mk][rk]) ? PLANDET[mk][rk].slice() : []; }
+    items.sort(function(a,b){ return (a.f<b.f)?1:((a.f>b.f)?-1:0); });   // recientes primero
+    var tot = items.reduce(function(s,it){ return s + (it.m||0); }, 0);
+    var per = (mk==="__total") ? "Total período" : mesLabel(mk);
+    var rows = items.length ? items.map(function(it){
+      return '<div class="pdrow"><span class="pdf">'+esc(it.f?fecha(it.f):"")+'</span><span class="pdt">'+esc(it.t||"—")+'</span><span class="pdm'+(it.m<0?" neg":"")+'">'+clp(it.m)+'</span></div>';
+    }).join("") : '<div class="pdempty">Sin movimientos en esta celda.</div>';
+    var el = document.createElement("div"); el.className="pdover"; el.id="pdover";
+    el.innerHTML = '<div class="pdbox"><div class="pdhead"><div><b>'+esc(planRowLabel(rk))+'</b><span class="pdper"> · '+esc(per)+'</span></div><button class="pdx" id="pdx" aria-label="Cerrar">✕</button></div>'
+      + '<div class="pdlist">'+rows+'</div>'
+      + '<div class="pdtot"><span>'+items.length+' movimiento'+(items.length===1?"":"s")+'</span><span class="'+(tot<0?"neg":"pos")+'">'+clp(tot)+'</span></div></div>';
+    el.addEventListener("click", function(ev){ if(ev.target===el || ev.target.id==="pdx") el.remove(); });
+    function onEsc(ev){ if(ev.key==="Escape"){ var o=document.getElementById("pdover"); if(o) o.remove(); document.removeEventListener("keydown", onEsc); } }
+    document.addEventListener("keydown", onEsc);
+    document.body.appendChild(el);
   }
 
   function renderAll(){ calcularProductos(); if(typeof renderVentas==='function') renderVentas(); renderSaldo(); renderGrafico(); renderFlujo(); renderResultado(); renderPlanilla(); renderGastos(); renderSocios(); }
