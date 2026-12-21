@@ -1779,16 +1779,28 @@
     var botVenta = R.conItems>0 ? (R.apiBot/R.conItems) : 0;                    // botellas por orden
     var precioBot= R.apiBot>0   ? Math.round((R.apiIng||0)/R.apiBot) : 0;       // facturado por botella
     var botTotal = R.apiBot + (R.mayBot||0);                                    // retail + mayorista
+    var facTotal = (R.apiIng||0) + (R.mayIng||0);   // facturado retail + mayorista
+    function kpi(k,v,s){ return '<div class="prodkpi"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>'; }
     var h='<div class="prodkpis">';
-    // Totales/plata primero, luego el detalle
-    if(hayMay){ h += '<div class="prodkpi"><div class="k">Botellas vendidas (total)</div><div class="v">'+botTotal+'</div><div class="s">retail + mayorista</div></div>'; }
-    h += '<div class="prodkpi"><div class="k">Facturado'+(hayMay?' (retail)':'')+'</div><div class="v">'+clp(R.apiIng||0)+'</div><div class="s">ingreso neto de productos</div></div>'
-      +  '<div class="prodkpi"><div class="k">Ticket promedio</div><div class="v">'+clp(ticket)+'</div><div class="s">por venta'+(hayMay?' retail':'')+'</div></div>'
-      +  '<div class="prodkpi"><div class="k">Botellas vendidas'+(hayMay?' (retail)':'')+'</div><div class="v">'+R.apiBot+'</div><div class="s">'+R.conItems+' ventas'+(hayMay?' retail':'')+' con producto</div></div>';
-    if(hayMay){ h += '<div class="prodkpi"><div class="k">Botellas vendidas (mayorista)</div><div class="v">'+R.mayBot+'</div><div class="s">'+clp(R.mayIng||0)+' facturado</div></div>'; }
-    h += '<div class="prodkpi"><div class="k">Precio prom. / botella</div><div class="v">'+clp(precioBot)+'</div><div class="s">facturado ÷ botellas</div></div>'
-      +  '<div class="prodkpi"><div class="k">Botellas por venta</div><div class="v">'+botVenta.toFixed(1).replace('.',',')+'</div><div class="s">unidades por orden</div></div>'
-      +  '</div>';
+    if(hayMay){
+      // Fila 1 · TOTAL      | Fila 2 · RETAIL          | Fila 3 · MAYORISTA (cada grupo: botellas + facturado)
+      h += kpi('Botellas vendidas (total)', botTotal, 'retail + mayorista')
+        +  kpi('Facturado (total)', clp(facTotal), 'retail + mayorista')
+        +  kpi('Ticket promedio', clp(ticket), 'por venta retail')
+        +  kpi('Botellas vendidas (retail)', R.apiBot, R.conItems+' ventas con producto')
+        +  kpi('Facturado (retail)', clp(R.apiIng||0), 'ingreso neto de productos')
+        +  kpi('Precio prom. / botella', clp(precioBot), 'facturado ÷ botellas')
+        +  kpi('Botellas vendidas (mayorista)', R.mayBot, R.mayVentas+' venta'+(R.mayVentas>1?'s':''))
+        +  kpi('Facturado (mayorista)', clp(R.mayIng||0), 'botella suelta')
+        +  kpi('Botellas por venta', botVenta.toFixed(1).replace('.',','), 'unidades por orden');
+    } else {
+      h += kpi('Botellas vendidas', R.apiBot, R.conItems+' ventas con producto')
+        +  kpi('Facturado', clp(R.apiIng||0), 'ingreso neto de productos')
+        +  kpi('Ticket promedio', clp(ticket), 'por venta')
+        +  kpi('Precio prom. / botella', clp(precioBot), 'facturado ÷ botellas')
+        +  kpi('Botellas por venta', botVenta.toFixed(1).replace('.',','), 'unidades por orden');
+    }
+    h += '</div>';
     var sm=R.apiMild, sh=R.apiHot, st=sm+sh;
     if(st>0){ var pm=Math.round(sm/st*100), ph=100-pm;
       h += '<div class="sabor"><h3>Por sabor</h3>'
