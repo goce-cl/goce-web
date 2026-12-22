@@ -84,7 +84,8 @@ module.exports = async (req, res) => {
     if (!Array.isArray(rows)) { res.setHeader("Cache-Control", "no-store"); res.status(200).json({ ok: false }); return; }
     const config = {};
     // Nunca exponer públicamente claves privadas del panel (admin_*): son datos internos (ej. gastos).
-    rows.forEach(x => { if (!/^admin_/.test(String(x.clave || ""))) config[x.clave] = x.valor; });
+    // Tampoco credenciales (ej. ml_token de Mercado Libre): cualquier clave con token/secret/password/key queda fuera.
+    rows.forEach(x => { const c = String(x.clave || ""); if (!/^admin_/.test(c) && !/(token|secret|password|key)/i.test(c)) config[c] = x.valor; });
     res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=90, max-age=0");
     res.status(200).json({ ok: true, config });
   } catch (err) {
