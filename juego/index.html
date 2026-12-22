@@ -146,7 +146,7 @@
 <div class="pantalla" id="pantPoderes" hidden>
   <div class="caja">
     <h2>Los poderes</h2>
-    <p class="chico">A veces una burbuja reventada suelta un poder. Pasa por encima para tomarlo. Las armas duran hasta que pierdes una vida.</p>
+    <p class="chico">A veces una burbuja reventada suelta un poder. Pasa por encima para tomarlo. Las armas duran 15 segundos y ningún poder pasa al nivel siguiente.</p>
     <div class="podgrid" id="podGrid"></div>
     <button class="jugar" id="btnPodJugar" type="button">¡A jugar!</button>
     <div class="links"><a href="#" id="btnPodVolver">Volver al menú</a></div>
@@ -283,7 +283,7 @@
   function track(ev, p){ try{ if(window.gtag) gtag('event', ev, p || {}); }catch(e){} }
 
   function nuevoJugador(quien, x, teclas){
-    return { quien: quien, x: x, dir: 1, mov: 0, tiros: [], arma: 'normal', espera: 0, escudo: false, invul: 0, tPose: 0, anim: 0, vivo: true, teclas: teclas };
+    return { quien: quien, x: x, dir: 1, mov: 0, tiros: [], arma: 'normal', armaT: 0, espera: 0, escudo: false, invul: 0, tPose: 0, anim: 0, vivo: true, teclas: teclas };
   }
   function armarNivel(){
     bolas = []; efectos = []; poderes = []; congelado = 0; lento = 0; vidaSoltada = false;
@@ -296,11 +296,12 @@
     relojMax = reloj = Math.round(10 + tiros * 1.8);     // nivel 1: 15 s; una grande: 37 s
     jugadores.forEach(function(j, i){
       j.x = modo === 2 ? W*(i ? 0.65 : 0.35) : W/2; j.tiros = []; j.mov = 0; j.tPose = 0; j.vivo = true; j.invul = 0;
+      j.arma = 'normal'; j.armaT = 0; j.escudo = false;   // los poderes no pasan de un nivel a otro
     });
     avisos = { txt: 'Nivel ' + nivel, t: 1.6 }; arranque = 1.0;
   }
   function empezar(){
-    puntaje = 0; vidas = 3; nivel = NIVEL_INICIO; seg = 0; congelado = 0; lento = 0;
+    puntaje = 0; vidas = 3; nivel = NIVEL_INICIO; seg = 0; congelado = 0; lento = 0; mazo = []; sinPoder = 0;
     var otro = eleccion === 'original' ? 'extrahot' : 'original';
     jugadores = [nuevoJugador(eleccion, W/2, modo === 2 ? 'p1' : 'todo')];
     if(modo === 2) jugadores.push(nuevoJugador(otro, W/2, 'p2'));
@@ -369,6 +370,7 @@
       j.anim += dt * (e.mov ? 14 : 0);
       if(j.tPose > 0) j.tPose -= dt;
       if(j.invul > 0) j.invul -= dt;
+      if(j.arma !== 'normal' && !quietas){ j.armaT -= dt; if(j.armaT <= 0){ j.arma = 'normal'; } }
       if(j.espera > 0) j.espera -= dt;
       var maxTiros = j.arma === 'doble' ? 2 : j.arma === 'abejas' ? 4 : 1;
       if(j.arma === 'abejas' && (j.teclas === 'p2' ? T.tiro2 : j.teclas === 'p1' ? T.tiro1 : (T.tiro1 || T.tiro2))) e.tiro = true;   // con abejas se puede mantener apretado
@@ -459,7 +461,8 @@
     if(suelta && (nivel === 6 || nivel === 9 || nivel === 12) && !vidaSoltada){
       vidaSoltada = true;                                  // una sola vida extra en los niveles 6, 9 y 12
       poderes.push({ tipo: 'vida', x: b.x, y: b.y, vy: -120, t: 10 });
-    } else if(suelta && poderes.length < 2 && Math.random() < 0.16){
+    } else if(suelta && poderes.length < 2 && (Math.random() < 0.16 || ++sinPoder >= 7)){
+      sinPoder = 0;                                        // a lo más 7 burbujas sin poder
       poderes.push({ tipo: sortearPoder(), x: b.x, y: b.y, vy: -120, t: 8 });
     }
     puntaje += PUNTOS[b.s];
@@ -472,7 +475,7 @@
     }
   }
   // ===================== Poderes =====================
-  // Armas (duran hasta que pierdes una vida): doble, rama, abejas.
+  // Armas (15 s, o hasta perder una vida o terminar el nivel): doble, rama, abejas.
   // Apoyo: escudo (panal), reloj, congelar, lento, habanero (dinamita) y vida extra (solo niveles 6, 9 y 12).
   var PODERES = {
     doble:    { nombre: 'Doble chorro',  desc: 'Tiras dos chorros de miel a la vez.', peso: 14 },
@@ -483,21 +486,26 @@
     congelar: { nombre: 'Congelar',      desc: 'Las burbujas se quedan quietas unos segundos.', peso: 11 },
     lento:    { nombre: 'Cámara lenta',  desc: 'Las burbujas se mueven más lento por un rato.', peso: 11 },
     habanero: { nombre: 'Habanero',      desc: 'Revienta todas las burbujas hasta dejarlas chicas.', peso: 9 },
-    vida:     { nombre: 'Vida extra',    desc: 'Una vida más. Aparece una sola vez en los niveles 6, 9 y 12.', peso: 0 }
+    vida:     { nombre: 'Vida extra',    desc: 'Una vida más. Aparece muy de vez en cuando: atento.', peso: 0 }
   };
+  // Mazo barajado: salen todos los poderes antes de que alguno se repita (reparto parejo).
+  var mazo = [];
   function sortearPoder(){
-    var tot = 0, k; for(k in PODERES) tot += PODERES[k].peso;
-    var r = Math.random() * tot;
-    for(k in PODERES){ r -= PODERES[k].peso; if(r < 0) return k; }
-    return 'reloj';
+    if(!mazo.length){
+      for(var k in PODERES) if(PODERES[k].peso > 0) mazo.push(k);
+      for(var i = mazo.length - 1; i > 0; i--){ var r = Math.floor(Math.random() * (i + 1)), t = mazo[i]; mazo[i] = mazo[r]; mazo[r] = t; }
+    }
+    return mazo.pop();
   }
+  var sinPoder = 0;   // burbujas reventadas desde el último poder
+  var DURA_ARMA = 15, DURA_CONG = 4, DURA_LENTO = 7;   // segundos que dura cada poder con tiempo
   function aplicarPoder(tipo, j){
     var P = PODERES[tipo];
-    if(tipo === 'doble' || tipo === 'rama' || tipo === 'abejas'){ j.arma = tipo; j.tiros = []; }
+    if(tipo === 'doble' || tipo === 'rama' || tipo === 'abejas'){ j.arma = tipo; j.armaT = DURA_ARMA; j.tiros = []; }
     else if(tipo === 'escudo') j.escudo = true;
     else if(tipo === 'reloj') reloj = relojMax;
-    else if(tipo === 'congelar') congelado = 4;
-    else if(tipo === 'lento') lento = 7;
+    else if(tipo === 'congelar') congelado = DURA_CONG;
+    else if(tipo === 'lento') lento = DURA_LENTO;
     else if(tipo === 'vida') vidas = Math.min(6, vidas + 1);
     else if(tipo === 'habanero'){
       var nuevas = [];
@@ -828,11 +836,18 @@
     // poderes activos (arma, panal, congelar, lento) junto a las vidas
     var px = 14 + Math.max(vidas, 1) * 36 + 12, j0 = jugadores[0];
     var act = [];
-    if(j0 && j0.arma !== 'normal') act.push(j0.arma);
-    if(j0 && j0.escudo) act.push('escudo');
-    if(congelado > 0) act.push('congelar');
-    if(lento > 0) act.push('lento');
-    act.forEach(function(t, i){ icono(ctx, t, px + i * 36, y + 50, 14); });
+    if(j0 && j0.arma !== 'normal') act.push([j0.arma, j0.armaT / DURA_ARMA]);
+    if(j0 && j0.escudo) act.push(['escudo', 1]);
+    if(congelado > 0) act.push(['congelar', congelado / DURA_CONG]);
+    if(lento > 0) act.push(['lento', lento / DURA_LENTO]);
+    act.forEach(function(a, i){
+      var cx = px + i * 40, cy = y + 50;
+      icono(ctx, a[0], cx, cy, 14);
+      if(a[1] < 1){   // arco con el tiempo que le queda
+        ctx.save(); ctx.strokeStyle = a[1] < 0.25 ? '#E4271A' : '#F5A30B'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(cx, cy, 18, -Math.PI/2, -Math.PI/2 + Math.PI*2*Math.max(0, a[1])); ctx.stroke(); ctx.restore();
+      }
+    });
     // barra de tiempo
     var bw = Math.min(W * 0.4, 320), bx = W/2 - bw/2, by = y + 30, f = Math.max(0, reloj / relojMax);
     ctx.fillStyle = 'rgba(46,16,6,.55)'; ctx.fillRect(bx, by, bw, 10);
@@ -894,7 +909,6 @@
   document.getElementById('btnSalir').addEventListener('click', irMenu);
   document.getElementById('btnMenu').addEventListener('click', irMenu);
   // Resumen de poderes: se muestra la primera vez que se aprieta Jugar (y desde "Ver poderes")
-  var podVisto = false;
   function armarPoderes(){
     var g = document.getElementById('podGrid'); if(g.childNodes.length) return;
     var grupos = [['Armas', ['doble', 'rama', 'abejas']], ['Apoyo', ['escudo', 'reloj', 'congelar', 'lento', 'habanero', 'vida']]];
@@ -914,10 +928,9 @@
   }
   function verPoderes(){ armarPoderes(); ocultar('menu'); mostrar('pantPoderes'); }
   document.getElementById('btnJugar').addEventListener('click', function(){
-    if(!podVisto){ podVisto = true; verPoderes(); return; }
-    empezar();
+    verPoderes();
   });
-  document.getElementById('btnPodJugar').addEventListener('click', function(){ podVisto = true; ocultar('pantPoderes'); empezar(); });
+  document.getElementById('btnPodJugar').addEventListener('click', function(){ ocultar('pantPoderes'); empezar(); });
   document.getElementById('btnPodVolver').addEventListener('click', function(e){ e.preventDefault(); ocultar('pantPoderes'); mostrar('menu'); });
   document.getElementById('btnVerPod').addEventListener('click', function(e){ e.preventDefault(); verPoderes(); });
   document.getElementById('btnOtra').addEventListener('click', empezar);
