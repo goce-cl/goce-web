@@ -454,6 +454,7 @@
     <div class="navitem" data-tab="cupones"><span class="dot"></span>Cupones</div>
     <div class="side-group">Página web</div>
     <div class="navitem" data-tab="web"><span class="dot"></span>Métricas página web</div>
+    <div class="navitem" data-tab="juego"><span class="dot"></span>Ranking del juego</div>
   </aside>
 
   <div class="main">
@@ -598,6 +599,30 @@
       <div class="note">
         Ventas de <b>Mercado Pago</b> (página web) y <b>Mercado Libre</b> que trae el panel, más las transferencias marcadas como venta y las ventas mayoristas (en "Otras").
         Los montos son a <b>precio de venta</b>: lo que pagó el cliente. Para ver más atrás, elige "Desde el inicio" arriba y aprieta Sincronizar.
+      </div>
+    </div>
+
+    <!-- ---- PANE JUEGO ---- -->
+    <div class="pane" id="pane-juego">
+      <div class="gastos">
+        <h3>Ranking del juego <span class="mini">(goce.cl/juego)</span></h3>
+        <div class="gform" style="grid-template-columns:200px 1fr">
+          <select class="sel" id="j-mes"></select>
+          <span class="mini" id="j-status" style="align-self:center"></span>
+        </div>
+        <div class="tablewrap" style="margin-top:10px">
+          <div class="scroll">
+            <table>
+              <thead><tr><th class="r">#</th><th>Nombre</th><th>Correo</th><th class="r">Puntaje</th><th class="r">Nivel</th><th>Gozador</th><th class="r">Min. jugados</th><th>Fecha</th><th></th></tr></thead>
+              <tbody id="j-rows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="note">
+          El ranking se reinicia cada mes; el 1° lugar del mes es quien gana el premio. Cada correo aparece una vez, con su mejor puntaje.
+          El juego revisa que el puntaje sea posible, pero alguien con conocimientos podría hacer trampa: antes de entregar el premio conviene
+          mirar que el puntaje y los minutos jugados se vean razonables. Si una fila es trampa o tiene un nombre ofensivo, bórrala.
+        </div>
       </div>
     </div>
 
@@ -2609,6 +2634,45 @@
     var st=$("v-status"); if(st) st.textContent = R.ini.slice(8,10)+'/'+R.ini.slice(5,7)+' al '+R.fin.slice(8,10)+'/'+R.fin.slice(5,7);
   }
 
+  // ===================== RANKING DEL JUEGO =====================
+  var JLISTA = [], jIni = false;
+  function mesesJuego(){
+    var d = new Date(), out = [];
+    for(var i = 0; i < 6; i++){ var x = new Date(d.getFullYear(), d.getMonth() - i, 1); out.push(x.getFullYear() + "-" + ("0" + (x.getMonth() + 1)).slice(-2)); }
+    return out;
+  }
+  function cargarJuego(){
+    if(!jIni){
+      jIni = true;
+      var nm = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+      $("j-mes").innerHTML = mesesJuego().map(function(m){ return '<option value="' + m + '">' + nm[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + '</option>'; }).join("");
+      $("j-mes").addEventListener("change", cargarJuego);
+    }
+    $("j-status").textContent = "Cargando…";
+    fetch(API + "?action=juego_get&mes=" + $("j-mes").value, { headers: auth() }).then(function(r){ return r.json(); }).then(function(d){
+      if(!d || !d.ok){ $("j-status").textContent = "No se pudo cargar el ranking."; return; }
+      JLISTA = d.lista || []; $("j-status").textContent = JLISTA.length + (JLISTA.length === 1 ? " jugador" : " jugadores"); renderJuego();
+    }).catch(function(){ $("j-status").textContent = "No se pudo cargar el ranking."; });
+  }
+  function renderJuego(){
+    if(!JLISTA.length){ $("j-rows").innerHTML = '<tr><td colspan="9" class="mini">Nadie ha entrado al ranking este mes.</td></tr>'; return; }
+    $("j-rows").innerHTML = JLISTA.map(function(x, i){
+      var f = x.f ? new Date(x.f) : null;
+      return '<tr><td class="r">' + (i + 1) + '</td><td><b>' + esc(x.n) + '</b></td><td>' + esc(x.e) + '</td>'
+        + '<td class="r">' + Number(x.p).toLocaleString("es-CL") + '</td><td class="r">' + x.nv + '</td>'
+        + '<td>' + (x.g === "extrahot" ? "Extra Hot" : "Original") + '</td><td class="r">' + (Math.round((x.s || 0) / 6) / 10) + '</td>'
+        + '<td class="mini">' + (f ? f.toLocaleDateString("es-CL") + " " + f.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }) : "") + '</td>'
+        + '<td class="r"><button class="cbtn" data-jdel="' + i + '">Borrar</button></td></tr>';
+    }).join("");
+  }
+  $("j-rows").addEventListener("click", function(e){
+    var i = e.target && e.target.getAttribute && e.target.getAttribute("data-jdel"); if(i == null) return;
+    var x = JLISTA[+i];
+    if(!confirm("¿Borrar a " + x.n + " (" + x.e + ") del ranking?")) return;
+    fetch(API + "?action=juego_borrar", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, auth()), body: JSON.stringify({ mes: $("j-mes").value, email: x.e }) })
+      .then(function(r){ return r.json(); }).then(function(d){ if(d && d.ok){ JLISTA = d.lista; renderJuego(); $("j-status").textContent = "Borrado."; } else $("j-status").textContent = "No se pudo borrar."; });
+  });
+
   // ===================== CUPONES =====================
   var CUPONES = null, CUSOS = {}, cupLoading = false;
   function hoyKey(){ var d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
@@ -2684,6 +2748,7 @@
       if(tab==="web" && !GAWEB && !gaLoading) cargarGA();
       if(tab==="ventas") renderVentas();
       if(tab==="cupones" && !CUPONES) cargarCupones();
+      if(tab==="juego") cargarJuego();
     });
   });
   $("ads-refresh").addEventListener("click", cargarMetaAds);

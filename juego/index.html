@@ -71,7 +71,30 @@
   .controles{margin-top:12px;font-size:15px;line-height:1.35;opacity:.85}
   kbd{font-family:inherit;font-weight:800;border:2px solid var(--cafe);border-radius:6px;padding:0 5px;background:#fff}
   .fin-pje{font-family:var(--display);font-size:56px;color:var(--cafe);line-height:1;margin-top:6px}
-  #finImg{width:150px;height:150px;display:block;margin:4px auto 0}
+  #finImg{width:110px;height:110px;display:block;margin:0 auto}
+  input,textarea{-webkit-user-select:text;user-select:text}
+  .pantalla{touch-action:pan-y}
+  .rk-form{margin-top:12px;display:grid;gap:8px}
+  .rk-form[hidden]{display:none}
+  .rk-premio{font-size:16px!important;margin-top:0!important}
+  .rk-form input{font:inherit;font-size:17px;font-weight:600;padding:11px 12px;border-radius:12px;border:2.5px solid var(--cafe);background:#fff;color:var(--cafe);width:100%}
+  .rk-form input:focus{outline:3px solid var(--durazno);outline-offset:1px}
+  .rk-btn{font-family:var(--cond);font-weight:800;font-size:18px;text-transform:uppercase;padding:11px;border-radius:12px;border:2.5px solid var(--cafe);background:var(--durazno);color:var(--cafe);cursor:pointer;box-shadow:0 4px 0 var(--cafe)}
+  .rk-btn:disabled{opacity:.6;cursor:default}
+  .rk-form .chico{margin-top:0;font-size:13.5px}
+  .rk-msg{font-size:15px!important;font-weight:700;margin-top:0!important;color:var(--rojo)}
+  .rk-msg:empty{display:none}
+  .rk{margin-top:12px;text-align:left}
+  .rk:empty{display:none}
+  .rk ol{list-style:none;border:2.5px solid var(--cafe);border-radius:14px;overflow:hidden;background:#fff}
+  .rk li{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:center;padding:7px 12px;font-size:17px;font-weight:700;border-top:1.5px solid rgba(46,16,6,.15)}
+  .rk li:first-child{border-top:0;background:#FFE3C2}
+  .rk li.yo{background:#FFD6D0}
+  .rk li i{font-style:normal;font-family:var(--display);font-weight:400;font-size:20px;color:var(--rojo)}
+  .rk li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rk li small{font-weight:600;opacity:.6;font-size:13px;margin-left:4px}
+  .rk li b{font-family:var(--display);font-weight:400;font-size:19px}
+  .rk .vacio{font-size:16px;text-align:center;opacity:.75}
 
   /* Controles táctiles */
   .tactil{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));z-index:6;display:flex;justify-content:space-between;align-items:flex-end;padding:0 14px;pointer-events:none}
@@ -105,7 +128,17 @@
     </div>
     <button class="jugar" id="btnJugar" type="button">Jugar</button>
     <div class="controles" id="ayuda"></div>
-    <div class="links"><a href="/">Volver a goce.cl</a></div>
+    <div class="links"><a href="#" id="btnVerRk">Ver ranking del mes</a> &nbsp;·&nbsp; <a href="/">Volver a goce.cl</a></div>
+  </div>
+</div>
+
+<!-- Ranking -->
+<div class="pantalla" id="ranking" hidden>
+  <div class="caja">
+    <h2>Ranking de <span class="rk-mes"></span></h2>
+    <p class="chico">El primer lugar del mes se lleva un premio.</p>
+    <div class="rk" id="rkMenu"></div>
+    <button class="jugar" id="btnRkVolver" type="button">Volver</button>
   </div>
 </div>
 
@@ -125,6 +158,15 @@
     <h2>Se acabó</h2>
     <div class="fin-pje" id="finPje">0</div>
     <p id="finTxt"></p>
+    <form class="rk-form" id="rkForm" novalidate>
+      <p class="rk-premio">Entra al ranking de <span class="rk-mes"></span>. <b>El primer lugar del mes se lleva un premio.</b></p>
+      <input id="rkNombre" type="text" maxlength="24" autocomplete="name" placeholder="Tu nombre" aria-label="Tu nombre" />
+      <input id="rkEmail" type="email" maxlength="120" autocomplete="email" inputmode="email" placeholder="Tu correo" aria-label="Tu correo" />
+      <button class="rk-btn" id="rkBtn" type="submit">Guardar mi puntaje</button>
+      <p class="chico">Tu correo no se muestra: lo usamos solo para avisarte si ganas.</p>
+      <p class="rk-msg" id="rkMsg" aria-live="polite"></p>
+    </form>
+    <div class="rk" id="rkFin"></div>
     <button class="jugar" id="btnOtra" type="button">Jugar de nuevo</button>
     <div class="links"><a href="#" id="btnMenu">Cambiar de gozador</a> &nbsp;·&nbsp; <a href="/">Volver a goce.cl</a></div>
   </div>
@@ -190,7 +232,7 @@
     if(W < 440){ W = 440; H = W * vh / vw; }
     W = Math.min(1200, W);
     PISO = H - 64 - (tocable ? 96 : 0);   // en táctil el piso sube para dejar espacio a los botones
-    TECHO = 64;
+    TECHO = 112;                            // bajo el marcador: ahí cuelgan las púas
     cv.width = Math.round(vw*dpr); cv.height = Math.round(vh*dpr);
     k = cv.height / H;
     if(W * k > cv.width) k = cv.width / W;
@@ -199,13 +241,15 @@
   medir();
 
   // ===================== Estado =====================
-  var G = 1000;                                   // gravedad
+  var G = 520;                                    // gravedad baja: las burbujas flotan y caen lento
+  var VX = 92;                                    // velocidad horizontal de las burbujas
   var ALTO = [0, 150, 230, 300, 370];             // altura máxima del rebote por tamaño
   var RADIO = [0, 13, 21, 32, 46];
   var PUNTOS = [0, 200, 150, 100, 50];
   var NIVELES = [[2],[3],[2,2],[4],[3,3],[4,2],[4,3],[4,4],[3,3,3],[4,4,3],[4,4,4]];
   var estado = 'menu', nivel = 1, puntaje = 0, vidas = 3, reloj = 0, relojMax = 1, velo = 1;
   var jugadores = [], bolas = [], efectos = [], avisos = null, pausaEstado = '';
+  var poderes = [], abejas = [], seg = 0;   // seg = segundos jugados (para validar el puntaje del ranking)
   var eleccion = 'original', modo = 1;
   var record = 0; try{ record = +localStorage.getItem('goce_juego_record') || 0; }catch(e){}
 
@@ -215,11 +259,11 @@
     return { quien: quien, x: x, dir: 1, mov: 0, tiro: null, tPose: 0, anim: 0, vivo: true, teclas: teclas };
   }
   function armarNivel(){
-    bolas = []; efectos = [];
+    bolas = []; efectos = []; poderes = []; abejas = [];
     var def = NIVELES[Math.min(nivel, NIVELES.length) - 1];
     velo = 1 + Math.max(0, nivel - NIVELES.length) * 0.06;
     def.forEach(function(s, i){
-      bolas.push({ x: W*(i+1)/(def.length+1), y: TECHO + 90 + RADIO[s], vx: (i % 2 ? -1 : 1) * 120 * velo, vy: 0, s: s });
+      bolas.push({ x: W*(i+1)/(def.length+1), y: TECHO + 70 + RADIO[s], vx: (i % 2 ? -1 : 1) * VX * velo, vy: 0, s: s });
     });
     var peso = def.reduce(function(a, s){ return a + Math.pow(2, s); }, 0);
     relojMax = reloj = 25 + peso * 2.2;
@@ -229,7 +273,7 @@
     avisos = { txt: 'Nivel ' + nivel, t: 1.6 };
   }
   function empezar(){
-    puntaje = 0; vidas = 3; nivel = 1;
+    puntaje = 0; vidas = 3; nivel = 1; seg = 0;
     var otro = eleccion === 'original' ? 'extrahot' : 'original';
     jugadores = [nuevoJugador(eleccion, W/2, modo === 2 ? 'p1' : 'todo')];
     if(modo === 2) jugadores.push(nuevoJugador(otro, W/2, 'p2'));
@@ -247,7 +291,8 @@
   var MAPA = { ArrowLeft:'izq1', ArrowRight:'der1', ArrowUp:'tiro1', Space:'tiro1', Enter:'tiro1', KeyA:'izq2', KeyD:'der2', KeyW:'tiro2' };
   window.addEventListener('keydown', function(e){
     if((e.code === 'KeyP' || e.code === 'Escape') && (estado === 'juego' || estado === 'pausa')){ alternarPausa(); e.preventDefault(); return; }
-    if(estado === 'menu' && e.code === 'Enter'){ empezar(); e.preventDefault(); return; }
+    if(estado === 'menu' && e.code === 'Enter' && document.getElementById('ranking').hidden){ empezar(); e.preventDefault(); return; }
+    if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     var m = MAPA[e.code]; if(!m) return;
     if(estado === 'juego'){ e.preventDefault(); }
     if(!T[m] && m.indexOf('tiro') === 0) disparoPendiente[m] = true;
@@ -305,10 +350,20 @@
         var r = RADIO[b.s];
         b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
         if(b.y + r > PISO){ b.y = PISO - r; b.vy = -Math.sqrt(2 * G * ALTO[b.s]); }
-        if(b.y - r < TECHO){ b.y = TECHO + r; b.vy = Math.abs(b.vy); }
+        if(b.y - r < TECHO){ b.pua = true; }
         if(b.x - r < 0){ b.x = r; b.vx = Math.abs(b.vx); }
         if(b.x + r > W){ b.x = W - r; b.vx = -Math.abs(b.vx); }
       });
+      // Las púas del techo revientan la burbuja completa (sin partirla)
+      for(var q = bolas.length - 1; q >= 0; q--){
+        var bp = bolas[q]; if(!bp.pua) continue;
+        puntaje += PUNTOS[bp.s];
+        efectos.push({ x: bp.x, y: bp.y, r: RADIO[bp.s], t: 0.35, T: 0.35 });
+        bolas.splice(q, 1);
+      }
+      seg += dt;
+      moverPoderes(dt);
+      moverAbejas(dt);
     }
 
     // Chorro contra burbujas
@@ -317,7 +372,7 @@
       for(var i = 0; i < bolas.length; i++){
         var b = bolas[i], r = RADIO[b.s];
         if(Math.abs(b.x - j.tiro.x) < r + 4 && b.y + r > j.tiro.y){
-          reventar(i); j.tiro = null; break;
+          reventar(i, true); j.tiro = null; break;
         }
       }
     });
@@ -346,17 +401,55 @@
     }
     efectos = efectos.filter(function(f){ f.t -= dt; return f.t > 0; });
   }
-  function reventar(i){
+  function reventar(i, suelta){
     var b = bolas[i];
+    // A veces la burbuja suelta un poder
+    if(suelta && poderes.length < 2 && Math.random() < 0.16){
+      poderes.push({ tipo: Math.random() < 0.5 ? 'reloj' : 'abeja', x: b.x, y: b.y, vy: -120, t: 8 });
+    }
     puntaje += PUNTOS[b.s];
     efectos.push({ x: b.x, y: b.y, r: RADIO[b.s], t: 0.35, T: 0.35 });
     bolas.splice(i, 1);
     if(b.s > 1){
-      var s = b.s - 1, sube = -Math.min(Math.sqrt(2 * G * ALTO[s]), 480) * 0.8;
-      bolas.push({ x: b.x - 4, y: b.y, vx: -120 * velo, vy: sube, s: s });
-      bolas.push({ x: b.x + 4, y: b.y, vx:  120 * velo, vy: sube, s: s });
+      var s = b.s - 1, sube = -Math.min(Math.sqrt(2 * G * ALTO[s]), 380) * 0.85;
+      bolas.push({ x: b.x - 4, y: b.y, vx: -VX * velo, vy: sube, s: s });
+      bolas.push({ x: b.x + 4, y: b.y, vx:  VX * velo, vy: sube, s: s });
     }
   }
+  // ===================== Poderes =====================
+  // reloj: +15 segundos. abeja: sale una abejita que va sola a reventar una burbuja.
+  function moverPoderes(dt){
+    for(var i = poderes.length - 1; i >= 0; i--){
+      var p = poderes[i];
+      if(p.y < PISO - 20){ p.vy += 600 * dt; p.y = Math.min(PISO - 20, p.y + p.vy * dt); }
+      else { p.y = PISO - 20; p.t -= dt; }
+      var agarro = null;
+      jugadores.forEach(function(j){ if(!agarro && Math.abs(j.x - p.x) < 38 && p.y > PISO - 110) agarro = j; });
+      if(agarro){
+        poderes.splice(i, 1);
+        if(p.tipo === 'reloj'){ reloj = Math.min(relojMax + 15, reloj + 15); avisos = { txt: '+15 segundos', t: 1 }; }
+        else { abejas.push({ x: agarro.x, y: PISO - 110, vx: 0, vy: -200, vida: 9, obj: null }); avisos = { txt: '¡Abejita!', t: 1 }; }
+        track('juego_poder', { tipo: p.tipo });
+      } else if(p.t <= 0) poderes.splice(i, 1);
+    }
+  }
+  function moverAbejas(dt){
+    for(var a = abejas.length - 1; a >= 0; a--){
+      var ab = abejas[a];
+      ab.vida -= dt;
+      if(!bolas.length || ab.vida <= 0){ ab.vy -= 600 * dt; ab.y += ab.vy * dt; ab.x += ab.vx * dt; if(ab.y < -60) abejas.splice(a, 1); continue; }
+      if(bolas.indexOf(ab.obj) < 0){   // busca la burbuja más cercana
+        ab.obj = bolas.reduce(function(m, b){ var d = Math.hypot(b.x - ab.x, b.y - ab.y); return (!m || d < m.d) ? { b: b, d: d } : m; }, null).b;
+      }
+      var b = ab.obj, dx = b.x - ab.x, dy = b.y - ab.y, d = Math.hypot(dx, dy) || 1;
+      var vel = 330;
+      ab.vx += (dx / d * vel - ab.vx) * Math.min(1, dt * 5);
+      ab.vy += (dy / d * vel - ab.vy) * Math.min(1, dt * 5);
+      ab.x += ab.vx * dt; ab.y += ab.vy * dt;
+      if(d < RADIO[b.s] + 14){ reventar(bolas.indexOf(b), false); ab.obj = null; ab.vida = Math.min(ab.vida, 0); }
+    }
+  }
+
   function chocar(j){
     vidas--;
     jugadores.forEach(function(x){ x.tiro = null; });
@@ -364,8 +457,66 @@
     estado = 'choque'; pausaEstado = 1.6;
     avisos = { txt: j ? '¡Auch!' : '¡Se acabó el tiempo!', sub: vidas > 0 ? (vidas === 1 ? 'Te queda 1 vida' : 'Te quedan ' + vidas + ' vidas') : '', t: 1.6 };
   }
+  // ===================== Ranking =====================
+  var MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  function nombreMes(m){ var n = +String(m || '').slice(5, 7); return MESES[(n || (new Date().getMonth() + 1)) - 1]; }
+  function ponerMes(m){ document.querySelectorAll('.rk-mes').forEach(function(x){ x.textContent = nombreMes(m); }); }
+  ponerMes('');
+  function pintarRanking(el, top, yo){
+    if(!top || !top.length){ el.innerHTML = '<p class="vacio">Todavía nadie entra al ranking este mes. ¡Sé el primero!</p>'; return; }
+    var ol = document.createElement('ol');
+    top.forEach(function(x, i){
+      var li = document.createElement('li'); if(yo && i + 1 === yo) li.className = 'yo';
+      var a = document.createElement('i'); a.textContent = i + 1;
+      var n = document.createElement('span'); n.textContent = x.nombre;
+      var sm = document.createElement('small'); sm.textContent = 'niv. ' + x.nivel; n.appendChild(sm);
+      var b = document.createElement('b'); b.textContent = Number(x.puntaje).toLocaleString('es-CL');
+      li.appendChild(a); li.appendChild(n); li.appendChild(b); ol.appendChild(li);
+    });
+    el.innerHTML = ''; el.appendChild(ol);
+  }
+  function cargarRanking(el){
+    el.innerHTML = '<p class="vacio">Cargando ranking…</p>';
+    fetch('/api/config?juego=ranking').then(function(r){ return r.json(); }).then(function(d){
+      if(!d || !d.ok){ el.innerHTML = '<p class="vacio">No pudimos cargar el ranking.</p>'; return; }
+      ponerMes(d.mes); pintarRanking(el, d.top);
+    }).catch(function(){ el.innerHTML = '<p class="vacio">No pudimos cargar el ranking.</p>'; });
+  }
+  var gozadorFinal = 'original';
+  try{
+    document.getElementById('rkNombre').value = localStorage.getItem('goce_juego_nombre') || '';
+    document.getElementById('rkEmail').value = localStorage.getItem('goce_juego_email') || '';
+  }catch(e){}
+  document.getElementById('rkForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var nombre = document.getElementById('rkNombre').value.trim(), email = document.getElementById('rkEmail').value.trim();
+    var msg = document.getElementById('rkMsg'), btn = document.getElementById('rkBtn');
+    if(nombre.length < 2){ msg.textContent = 'Escribe tu nombre.'; return; }
+    if(!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email)){ msg.textContent = 'Revisa tu correo.'; return; }
+    msg.textContent = ''; btn.disabled = true; btn.textContent = 'Guardando…';
+    fetch('/api/config?juego=guardar', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nombre: nombre, email: email, puntaje: puntajeFinal, nivel: nivelFinal, seg: Math.round(segFinal), gozador: gozadorFinal }) })
+      .then(function(r){ return r.json(); }).then(function(d){
+        btn.disabled = false; btn.textContent = 'Guardar mi puntaje';
+        if(!d || !d.ok){ msg.textContent = d && d.error === 'email' ? 'Revisa tu correo.' : d && d.error === 'puntaje' ? 'No pudimos validar ese puntaje.' : 'No se pudo guardar. Inténtalo de nuevo.'; return; }
+        try{ localStorage.setItem('goce_juego_nombre', nombre); localStorage.setItem('goce_juego_email', email); }catch(e){}
+        document.getElementById('rkForm').hidden = true;
+        ponerMes(d.mes);
+        var t = document.getElementById('finTxt');
+        t.textContent = d.puesto ? 'Quedaste en el lugar ' + d.puesto + ' del ranking de ' + nombreMes(d.mes) + '.' : 'Guardado.';
+        if(d.mejor > puntajeFinal) t.textContent += ' Tu mejor puntaje del mes sigue siendo ' + Number(d.mejor).toLocaleString('es-CL') + '.';
+        pintarRanking(document.getElementById('rkFin'), d.top, d.puesto);
+        track('juego_ranking', { puesto: d.puesto });
+      }).catch(function(){ btn.disabled = false; btn.textContent = 'Guardar mi puntaje'; msg.textContent = 'No se pudo guardar. Revisa tu conexión.'; });
+  });
+  var puntajeFinal = 0, nivelFinal = 1, segFinal = 0;
+
   function terminar(){
     estado = 'fin';
+    puntajeFinal = puntaje; nivelFinal = nivel; segFinal = seg; gozadorFinal = jugadores[0].quien;
+    document.getElementById('rkForm').hidden = puntaje <= 0;
+    document.getElementById('rkMsg').textContent = '';
+    if(puntaje > 0) document.getElementById('rkFin').innerHTML = ''; else cargarRanking(document.getElementById('rkFin'));
     var nuevo = puntaje > record;
     if(nuevo){ record = puntaje; try{ localStorage.setItem('goce_juego_record', String(record)); }catch(e){} }
     document.getElementById('finPje').textContent = puntaje.toLocaleString('es-CL');
@@ -387,6 +538,44 @@
     trazar(); ctx.stroke(); trazar(); ctx.fill();
     ctx.fillRect(-10, PISO + 30, W + 20, H);
     ctx.restore();
+  }
+  var ABEJA = [new Image(), new Image()];
+  ABEJA[0].src = '/abejas/abeja1.png'; ABEJA[1].src = '/abejas/abeja2.png';
+  function pintarPuas(){
+    ctx.save();
+    ctx.fillStyle = '#2E1006';
+    ctx.fillRect(-10, TECHO - 16, W + 20, 6);
+    ctx.fillStyle = '#FFF3E3'; ctx.strokeStyle = '#2E1006'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+    for(var x = 0; x < W + 20; x += 20){
+      ctx.beginPath(); ctx.moveTo(x - 10, TECHO - 11); ctx.lineTo(x, TECHO + 2); ctx.lineTo(x + 10, TECHO - 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function pintarAbeja(x, y, ang, tam){
+    var im = ABEJA[Math.floor(performance.now() / 70) % 2];
+    if(!im.complete || !im.naturalWidth) return;
+    var w = tam, h = tam * im.naturalHeight / im.naturalWidth;
+    ctx.save(); ctx.translate(x, y);
+    var izq = Math.cos(ang) < 0;
+    if(izq){ ctx.scale(-1, 1); ang = Math.PI - ang; }
+    ctx.rotate(Math.max(-0.9, Math.min(0.9, ang)));
+    ctx.drawImage(im, -w/2, -h/2, w, h);
+    ctx.restore();
+  }
+  function pintarPoderes(){
+    poderes.forEach(function(p){
+      if(p.t < 2 && Math.floor(p.t * 8) % 2) return;   // parpadea antes de desaparecer
+      ctx.save();
+      ctx.fillStyle = '#FFF3E3'; ctx.strokeStyle = '#2E1006'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if(p.tipo === 'reloj'){
+        ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.strokeStyle = '#B80404'; ctx.stroke();
+        ctx.strokeStyle = '#2E1006';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 8); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 6, p.y + 2); ctx.stroke();
+        ctx.restore();
+      } else { ctx.restore(); pintarAbeja(p.x, p.y, 0, 40); }
+    });
   }
   function pintarBola(b){
     var r = RADIO[b.s];
@@ -486,10 +675,13 @@
     var ox = (cv.width - W * k) / 2, oy = cv.height - H * k;
     ctx.setTransform(k, 0, 0, k, ox, oy);
     pintarPiso();
+    pintarPuas();
     if(estado === 'menu') return;
+    pintarPoderes();
     jugadores.forEach(function(j){ if(j.tiro) pintarChorro(j.tiro, j); });
     bolas.forEach(pintarBola);
     pintarEfectos();
+    abejas.forEach(function(ab){ pintarAbeja(ab.x, ab.y, Math.atan2(ab.vy, ab.vx), 54); });
     jugadores.forEach(pintarJugador);
     pintarHud();
   }
@@ -523,6 +715,8 @@
   document.getElementById('btnMenu').addEventListener('click', irMenu);
   document.getElementById('btnJugar').addEventListener('click', empezar);
   document.getElementById('btnOtra').addEventListener('click', empezar);
+  document.getElementById('btnVerRk').addEventListener('click', function(e){ e.preventDefault(); ocultar('menu'); mostrar('ranking'); cargarRanking(document.getElementById('rkMenu')); });
+  document.getElementById('btnRkVolver').addEventListener('click', function(){ ocultar('ranking'); mostrar('menu'); });
 
   document.querySelectorAll('.goz').forEach(function(b){
     retrato(b.querySelector('canvas'), b.getAttribute('data-p'));

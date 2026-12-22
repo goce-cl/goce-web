@@ -481,6 +481,33 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- ranking del juego (goce.cl/juego): lista PRIVADA por mes en config admin_juego_AAAA-MM (con correos) ---
+  if (action === "juego_get") {
+    const mes = /^\d{4}-\d{2}$/.test(String(req.query.mes || "")) ? String(req.query.mes) : "";
+    if (!mes) { res.status(200).json({ ok: false, error: "mes" }); return; }
+    try {
+      let lista = [];
+      try { const raw = await sbGet("admin_juego_" + mes); if (raw) lista = JSON.parse(raw) || []; } catch (e) {}
+      res.status(200).json({ ok: true, mes: mes, lista: Array.isArray(lista) ? lista : [] });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+  if (action === "juego_borrar") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    try {
+      const body = (typeof req.body === "string") ? JSON.parse(req.body || "{}") : (req.body || {});
+      const mes = /^\d{4}-\d{2}$/.test(String(body.mes || "")) ? String(body.mes) : "";
+      const email = String(body.email || "").toLowerCase();
+      if (!mes || !email) { res.status(200).json({ ok: false }); return; }
+      let lista = [];
+      try { const raw = await sbGet("admin_juego_" + mes); if (raw) lista = JSON.parse(raw) || []; } catch (e) {}
+      lista = lista.filter(function (x) { return x.e !== email; });
+      const okk = await sbSet("admin_juego_" + mes, JSON.stringify(lista));
+      res.status(200).json({ ok: !!okk, lista: lista });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   // --- cupones de descuento: lista PRIVADA en Supabase (config, clave admin_cupones). La usa
   //     /api/checkout para validar. Los usos salen de los pedidos PAGADOS con "cupon CODIGO" en el detalle. ---
   if (action === "cupones_get") {
