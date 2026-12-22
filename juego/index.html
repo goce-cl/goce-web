@@ -197,7 +197,7 @@
   var HOJAS = { original: new Image(), extrahot: new Image() };
   HOJAS.original.src = '/juego/gozador-original.webp';
   HOJAS.extrahot.src = '/juego/gozador-extrahot.webp';
-  var ESCALA = 0.5;          // tamaño del personaje en el juego
+  var ESCALA = 0.32;         // tamaño del personaje: ~13% del alto del área, como el referente (antes 0.5, ~22%)
 
   function dibujarCuadro(ctx, hoja, c, x, yPie, esc, espejo){
     if(!hoja.complete || !hoja.naturalWidth) return;
@@ -337,10 +337,10 @@
       var e = entrada(j);
       j.mov = e.mov;
       if(e.mov) j.dir = e.mov;
-      j.x = Math.max(26, Math.min(W - 26, j.x + e.mov * 270 * dt));
+      j.x = Math.max(18, Math.min(W - 18, j.x + e.mov * 270 * dt));
       j.anim += dt * (e.mov ? 14 : 0);
       if(j.tPose > 0) j.tPose -= dt;
-      if(e.tiro && !j.tiro && !quietas){ j.tiro = { x: j.x, y: PISO - 40 }; j.tPose = 0.22; }
+      if(e.tiro && !j.tiro && !quietas){ j.tiro = { x: j.x, y: PISO - 28 }; j.tPose = 0.22; }
       if(j.tiro){ j.tiro.y -= 760 * dt; if(j.tiro.y <= TECHO) j.tiro = null; }
     });
 
@@ -383,8 +383,8 @@
         var j = jugadores[n];
         for(var i = 0; i < bolas.length; i++){
           var b = bolas[i], r = RADIO[b.s];
-          var cx = Math.max(j.x - 18, Math.min(b.x, j.x + 18));
-          var cy = Math.max(PISO - 92, Math.min(b.y, PISO - 6));
+          var cx = Math.max(j.x - 12, Math.min(b.x, j.x + 12));
+          var cy = Math.max(PISO - 60, Math.min(b.y, PISO - 4));
           if((b.x - cx)*(b.x - cx) + (b.y - cy)*(b.y - cy) < r*r*0.85){ chocar(j); return; }
         }
       }
@@ -424,11 +424,11 @@
       if(p.y < PISO - 20){ p.vy += 600 * dt; p.y = Math.min(PISO - 20, p.y + p.vy * dt); }
       else { p.y = PISO - 20; p.t -= dt; }
       var agarro = null;
-      jugadores.forEach(function(j){ if(!agarro && Math.abs(j.x - p.x) < 38 && p.y > PISO - 110) agarro = j; });
+      jugadores.forEach(function(j){ if(!agarro && Math.abs(j.x - p.x) < 30 && p.y > PISO - 80) agarro = j; });
       if(agarro){
         poderes.splice(i, 1);
         if(p.tipo === 'reloj'){ reloj = Math.min(relojMax, reloj + 10); avisos = { txt: '+10 segundos', t: 1 }; }
-        else { abejas.push({ x: agarro.x, y: PISO - 110, vx: 0, vy: -200, vida: 9, obj: null }); avisos = { txt: '¡Abejita!', t: 1 }; }
+        else { abejas.push({ x: agarro.x, y: PISO - 80, vx: 0, vy: -200, vida: 9, obj: null }); avisos = { txt: '¡Abejita!', t: 1 }; }
         track('juego_poder', { tipo: p.tipo });
       } else if(p.t <= 0) poderes.splice(i, 1);
     }
@@ -544,10 +544,10 @@
   function pintarPuas(){
     ctx.save();
     ctx.fillStyle = '#2E1006';
-    ctx.fillRect(-10, TECHO - 16, W + 20, 6);
-    ctx.fillStyle = '#FFF3E3'; ctx.strokeStyle = '#2E1006'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-    for(var x = 0; x < W + 20; x += 20){
-      ctx.beginPath(); ctx.moveTo(x - 10, TECHO - 11); ctx.lineTo(x, TECHO + 2); ctx.lineTo(x + 10, TECHO - 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillRect(-10, TECHO - 10, W + 20, 4);
+    ctx.fillStyle = '#FFF3E3'; ctx.strokeStyle = '#2E1006'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
+    for(var x = 0; x < W + 20; x += 12){
+      ctx.beginPath(); ctx.moveTo(x - 6, TECHO - 6); ctx.lineTo(x, TECHO + 2); ctx.lineTo(x + 6, TECHO - 6); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
   }
@@ -599,7 +599,7 @@
     ctx.restore();
   }
   function pintarChorro(t, j){
-    var base = PISO - 40, tt = performance.now() / 90;
+    var base = PISO - 28, tt = performance.now() / 90;
     ctx.save();
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#2E1006'; ctx.lineWidth = 11;
@@ -626,8 +626,8 @@
     else if(j.tPose > 0) c = CUADROS.tiro;
     else if(j.mov) c = CUADROS.correr[Math.floor(j.anim) % CUADROS.correr.length];
     else c = CUADROS.quieto;
-    var y = PISO + 10;
-    if(estado === 'nivelOk') y -= Math.abs(Math.sin(performance.now() / 160)) * 26;
+    var y = PISO + 7;
+    if(estado === 'nivelOk') y -= Math.abs(Math.sin(performance.now() / 160)) * 18;
     dibujarCuadro(ctx, hoja, c, j.x, y, ESCALA, j.dir < 0 && c !== CUADROS.tiro && c !== CUADROS.choque);
   }
   function pintarEfectos(){
@@ -681,7 +681,7 @@
     jugadores.forEach(function(j){ if(j.tiro) pintarChorro(j.tiro, j); });
     bolas.forEach(pintarBola);
     pintarEfectos();
-    abejas.forEach(function(ab){ pintarAbeja(ab.x, ab.y, Math.atan2(ab.vy, ab.vx), 54); });
+    abejas.forEach(function(ab){ pintarAbeja(ab.x, ab.y, Math.atan2(ab.vy, ab.vx), 46); });
     jugadores.forEach(pintarJugador);
     pintarHud();
   }
