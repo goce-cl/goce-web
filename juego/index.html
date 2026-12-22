@@ -74,6 +74,13 @@
   #finImg{height:120px;width:auto;aspect-ratio:220/280;display:block;margin:0 auto}
   input,textarea{-webkit-user-select:text;user-select:text}
   .pantalla{touch-action:pan-y}
+  .podgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:12px 0 4px;text-align:left}
+  @media(max-width:520px){ .podgrid{grid-template-columns:1fr} }
+  .pod{display:grid;grid-template-columns:46px 1fr;gap:10px;align-items:center}
+  .pod canvas{width:46px;height:46px}
+  .pod b{display:block;font-family:var(--display);font-weight:400;font-size:19px;text-transform:uppercase;color:var(--rojo);line-height:1}
+  .pod span{font-size:14.5px;line-height:1.2;display:block}
+  .pod-grupo{grid-column:1/-1;font-weight:800;font-size:14px;text-transform:uppercase;letter-spacing:.06em;opacity:.6;margin-top:6px}
   .rk-form{margin-top:12px;display:grid;gap:8px}
   .rk-yo{font-size:15px!important;margin-top:6px!important}
   .rk-yo[hidden]{display:none}
@@ -131,7 +138,18 @@
     </div>
     <button class="jugar" id="btnJugar" type="button">Jugar</button>
     <div class="controles" id="ayuda"></div>
-    <div class="links"><a href="#" id="btnVerRk">Ver ranking del mes</a> &nbsp;·&nbsp; <a href="/">Volver a goce.cl</a></div>
+    <div class="links"><a href="#" id="btnVerPod">Ver poderes</a> &nbsp;·&nbsp; <a href="#" id="btnVerRk">Ver ranking del mes</a> &nbsp;·&nbsp; <a href="/">Volver a goce.cl</a></div>
+  </div>
+</div>
+
+<!-- Poderes -->
+<div class="pantalla" id="pantPoderes" hidden>
+  <div class="caja">
+    <h2>Los poderes</h2>
+    <p class="chico">A veces una burbuja reventada suelta un poder. Pasa por encima para tomarlo. Las armas duran hasta que pierdes una vida.</p>
+    <div class="podgrid" id="podGrid"></div>
+    <button class="jugar" id="btnPodJugar" type="button">¡A jugar!</button>
+    <div class="links"><a href="#" id="btnPodVolver">Volver al menú</a></div>
   </div>
 </div>
 
@@ -253,7 +271,8 @@
   var NIVELES = [[2],[3],[2,2],[4],[3,3],[4,2],[4,3],[4,4],[3,3,3],[4,4,3],[4,4,4]];
   var estado = 'menu', nivel = 1, puntaje = 0, vidas = 3, reloj = 0, relojMax = 1, velo = 1;
   var jugadores = [], bolas = [], efectos = [], avisos = null, pausaEstado = '';
-  var poderes = [], abejas = [], seg = 0;   // seg = segundos jugados (para validar el puntaje del ranking)
+  var poderes = [], seg = 0;   // seg = segundos jugados (para validar el puntaje del ranking)
+  var congelado = 0, lento = 0, vidaSoltada = false, arranque = 0;   // efectos globales de los poderes
   var eleccion = 'original', modo = 1;
   // Modo prueba: goce.cl/juego?nivel=11 parte en ese nivel. Esos puntajes NO entran al ranking.
   var NIVEL_INICIO = 1;
@@ -264,10 +283,10 @@
   function track(ev, p){ try{ if(window.gtag) gtag('event', ev, p || {}); }catch(e){} }
 
   function nuevoJugador(quien, x, teclas){
-    return { quien: quien, x: x, dir: 1, mov: 0, tiro: null, tPose: 0, anim: 0, vivo: true, teclas: teclas };
+    return { quien: quien, x: x, dir: 1, mov: 0, tiros: [], arma: 'normal', espera: 0, escudo: false, invul: 0, tPose: 0, anim: 0, vivo: true, teclas: teclas };
   }
   function armarNivel(){
-    bolas = []; efectos = []; poderes = []; abejas = [];
+    bolas = []; efectos = []; poderes = []; congelado = 0; lento = 0; vidaSoltada = false;
     var def = NIVELES[Math.min(nivel, NIVELES.length) - 1];
     velo = 1 + Math.max(0, nivel - NIVELES.length) * 0.06;
     def.forEach(function(s, i){
@@ -276,18 +295,18 @@
     var tiros = def.reduce(function(a, s){ return a + Math.pow(2, s) - 1; }, 0);
     relojMax = reloj = Math.round(10 + tiros * 1.8);     // nivel 1: 15 s; una grande: 37 s
     jugadores.forEach(function(j, i){
-      j.x = modo === 2 ? W*(i ? 0.65 : 0.35) : W/2; j.tiro = null; j.mov = 0; j.tPose = 0; j.vivo = true;
+      j.x = modo === 2 ? W*(i ? 0.65 : 0.35) : W/2; j.tiros = []; j.mov = 0; j.tPose = 0; j.vivo = true; j.invul = 0;
     });
-    avisos = { txt: 'Nivel ' + nivel, t: 1.6 };
+    avisos = { txt: 'Nivel ' + nivel, t: 1.6 }; arranque = 1.0;
   }
   function empezar(){
-    puntaje = 0; vidas = 3; nivel = NIVEL_INICIO; seg = 0;
+    puntaje = 0; vidas = 3; nivel = NIVEL_INICIO; seg = 0; congelado = 0; lento = 0;
     var otro = eleccion === 'original' ? 'extrahot' : 'original';
     jugadores = [nuevoJugador(eleccion, W/2, modo === 2 ? 'p1' : 'todo')];
     if(modo === 2) jugadores.push(nuevoJugador(otro, W/2, 'p2'));
     armarNivel();
     estado = 'juego';
-    ocultar('menu'); ocultar('fin'); ocultar('pausa');
+    ocultar('menu'); ocultar('fin'); ocultar('pausa'); ocultar('pantPoderes');
     document.getElementById('btnPausa').hidden = false;
     document.getElementById('tactil').hidden = !tocable;
     track('juego_inicio', { gozador: eleccion, jugadores: modo });
@@ -299,7 +318,7 @@
   var MAPA = { ArrowLeft:'izq1', ArrowRight:'der1', ArrowUp:'tiro1', Space:'tiro1', Enter:'tiro1', KeyA:'izq2', KeyD:'der2', KeyW:'tiro2' };
   window.addEventListener('keydown', function(e){
     if((e.code === 'KeyP' || e.code === 'Escape') && (estado === 'juego' || estado === 'pausa')){ alternarPausa(); e.preventDefault(); return; }
-    if(estado === 'menu' && e.code === 'Enter' && document.getElementById('ranking').hidden){ empezar(); e.preventDefault(); return; }
+    if(estado === 'menu' && e.code === 'Enter' && document.getElementById('ranking').hidden){ document.getElementById(document.getElementById('pantPoderes').hidden ? 'btnJugar' : 'btnPodJugar').click(); e.preventDefault(); return; }
     if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     var m = MAPA[e.code]; if(!m) return;
     if(estado === 'juego'){ e.preventDefault(); }
@@ -339,7 +358,8 @@
     }
     if(estado !== 'juego') return;
     // Si hay aviso de "Nivel N" las bolas esperan
-    var quietas = avisos && avisos.t > 0.6;
+    if(arranque > 0) arranque -= dt;
+    var quietas = arranque > 0;   // al partir el nivel las burbujas esperan y no se puede disparar
 
     jugadores.forEach(function(j){
       var e = entrada(j);
@@ -348,15 +368,34 @@
       j.x = Math.max(18, Math.min(W - 18, j.x + e.mov * 270 * dt));
       j.anim += dt * (e.mov ? 14 : 0);
       if(j.tPose > 0) j.tPose -= dt;
-      if(e.tiro && !j.tiro && !quietas){ j.tiro = { x: j.x, y: PISO - 28 }; j.tPose = 0.22; }
-      if(j.tiro){ j.tiro.y -= 760 * dt; if(j.tiro.y <= TECHO) j.tiro = null; }
+      if(j.invul > 0) j.invul -= dt;
+      if(j.espera > 0) j.espera -= dt;
+      var maxTiros = j.arma === 'doble' ? 2 : j.arma === 'abejas' ? 4 : 1;
+      if(j.arma === 'abejas' && (j.teclas === 'p2' ? T.tiro2 : j.teclas === 'p1' ? T.tiro1 : (T.tiro1 || T.tiro2))) e.tiro = true;   // con abejas se puede mantener apretado
+      if(e.tiro && !quietas && j.tiros.length < maxTiros && j.espera <= 0){
+        j.tiros.push({ x: j.x, y: PISO - 28, tipo: j.arma, fijo: 0 });
+        j.tPose = 0.22; j.espera = j.arma === 'abejas' ? 0.16 : 0;
+      }
+      for(var ti = j.tiros.length - 1; ti >= 0; ti--){
+        var t = j.tiros[ti];
+        if(t.fijo > 0){ t.fijo -= dt; if(t.fijo <= 0) j.tiros.splice(ti, 1); continue; }
+        t.y -= (t.tipo === 'abejas' ? 1100 : 760) * dt;
+        if(t.y <= TECHO){
+          if(t.tipo === 'rama'){ t.y = TECHO; t.fijo = 4; }       // la rama queda clavada 4 segundos
+          else j.tiros.splice(ti, 1);
+        }
+      }
     });
 
     if(!quietas){
       reloj -= dt;
+      if(congelado > 0) congelado -= dt;
+      if(lento > 0) lento -= dt;
+      var db = congelado > 0 ? 0 : lento > 0 ? dt * 0.45 : dt;
       bolas.forEach(function(b){
         var r = RADIO[b.s];
-        b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+        if(!db) return;
+        b.vy += G * db; b.x += b.vx * db; b.y += b.vy * db;
         if(b.y + r > PISO){ b.y = PISO - r; b.vy = -Math.sqrt(2 * G * ALTO[b.s]); }
         if(b.y - r < TECHO){ b.pua = true; }
         if(b.x - r < 0){ b.x = r; b.vx = Math.abs(b.vx); }
@@ -371,16 +410,17 @@
       }
       seg += dt;
       moverPoderes(dt);
-      moverAbejas(dt);
     }
 
     // Chorro contra burbujas
     jugadores.forEach(function(j){
-      if(!j.tiro) return;
-      for(var i = 0; i < bolas.length; i++){
-        var b = bolas[i], r = RADIO[b.s];
-        if(Math.abs(b.x - j.tiro.x) < r + 4 && b.y + r > j.tiro.y){
-          reventar(i, true); j.tiro = null; break;
+      for(var ti = j.tiros.length - 1; ti >= 0; ti--){
+        var t = j.tiros[ti];
+        for(var i = 0; i < bolas.length; i++){
+          var b = bolas[i], r = RADIO[b.s], pega;
+          if(t.tipo === 'abejas') pega = Math.abs(b.x - t.x) < r + 6 && Math.abs(b.y - t.y) < r + 12;   // la abeja es corta
+          else pega = Math.abs(b.x - t.x) < r + 4 && b.y + r > t.y && b.y - r < PISO - 28;
+          if(pega){ reventar(i, true); j.tiros.splice(ti, 1); break; }
         }
       }
     });
@@ -393,7 +433,11 @@
           var b = bolas[i], r = RADIO[b.s];
           var cx = Math.max(j.x - 12, Math.min(b.x, j.x + 12));
           var cy = Math.max(PISO - 60, Math.min(b.y, PISO - 4));
-          if((b.x - cx)*(b.x - cx) + (b.y - cy)*(b.y - cy) < r*r*0.85){ chocar(j); return; }
+          if((b.x - cx)*(b.x - cx) + (b.y - cy)*(b.y - cy) < r*r*0.85){
+            if(j.invul > 0) continue;
+            if(j.escudo){ j.escudo = false; j.invul = 1.2; reventar(i, false); avisos = { txt: '¡El panal te salvó!', t: 1 }; break; }
+            chocar(j); return;
+          }
         }
       }
       if(reloj <= 0){ chocar(null); return; }
@@ -404,7 +448,7 @@
       puntaje += bono;
       estado = 'nivelOk'; pausaEstado = 2.2;
       avisos = { txt: '¡Nivel ' + nivel + ' listo!', sub: 'Bono por tiempo +' + bono, t: 2.2 };
-      jugadores.forEach(function(j){ j.tiro = null; });
+      jugadores.forEach(function(j){ j.tiros = []; });
       track('juego_nivel', { nivel: nivel });
     }
     efectos = efectos.filter(function(f){ f.t -= dt; return f.t > 0; });
@@ -412,8 +456,11 @@
   function reventar(i, suelta){
     var b = bolas[i];
     // A veces la burbuja suelta un poder
-    if(suelta && poderes.length < 2 && Math.random() < 0.16){
-      poderes.push({ tipo: Math.random() < 0.5 ? 'reloj' : 'abeja', x: b.x, y: b.y, vy: -120, t: 8 });
+    if(suelta && (nivel === 6 || nivel === 9 || nivel === 12) && !vidaSoltada){
+      vidaSoltada = true;                                  // una sola vida extra en los niveles 6, 9 y 12
+      poderes.push({ tipo: 'vida', x: b.x, y: b.y, vy: -120, t: 10 });
+    } else if(suelta && poderes.length < 2 && Math.random() < 0.16){
+      poderes.push({ tipo: sortearPoder(), x: b.x, y: b.y, vy: -120, t: 8 });
     }
     puntaje += PUNTOS[b.s];
     efectos.push({ x: b.x, y: b.y, r: RADIO[b.s], t: 0.35, T: 0.35 });
@@ -425,7 +472,49 @@
     }
   }
   // ===================== Poderes =====================
-  // reloj: +15 segundos. abeja: sale una abejita que va sola a reventar una burbuja.
+  // Armas (duran hasta que pierdes una vida): doble, rama, abejas.
+  // Apoyo: escudo (panal), reloj, congelar, lento, habanero (dinamita) y vida extra (solo niveles 6, 9 y 12).
+  var PODERES = {
+    doble:    { nombre: 'Doble chorro',  desc: 'Tiras dos chorros de miel a la vez.', peso: 14 },
+    rama:     { nombre: 'Rama de ají',   desc: 'Queda clavada en el techo unos segundos y revienta lo que pase.', peso: 12 },
+    abejas:   { nombre: 'Abejas',        desc: 'Disparas abejas rápidas, una tras otra. Puedes mantener apretado.', peso: 12 },
+    escudo:   { nombre: 'Panal',         desc: 'Te protege de un golpe: la burbuja revienta y pierdes el panal.', peso: 14 },
+    reloj:    { nombre: 'Reloj',         desc: 'Rellena la barra de tiempo.', peso: 14 },
+    congelar: { nombre: 'Congelar',      desc: 'Las burbujas se quedan quietas unos segundos.', peso: 11 },
+    lento:    { nombre: 'Cámara lenta',  desc: 'Las burbujas se mueven más lento por un rato.', peso: 11 },
+    habanero: { nombre: 'Habanero',      desc: 'Revienta todas las burbujas hasta dejarlas chicas.', peso: 9 },
+    vida:     { nombre: 'Vida extra',    desc: 'Una vida más. Aparece una sola vez en los niveles 6, 9 y 12.', peso: 0 }
+  };
+  function sortearPoder(){
+    var tot = 0, k; for(k in PODERES) tot += PODERES[k].peso;
+    var r = Math.random() * tot;
+    for(k in PODERES){ r -= PODERES[k].peso; if(r < 0) return k; }
+    return 'reloj';
+  }
+  function aplicarPoder(tipo, j){
+    var P = PODERES[tipo];
+    if(tipo === 'doble' || tipo === 'rama' || tipo === 'abejas'){ j.arma = tipo; j.tiros = []; }
+    else if(tipo === 'escudo') j.escudo = true;
+    else if(tipo === 'reloj') reloj = relojMax;
+    else if(tipo === 'congelar') congelado = 4;
+    else if(tipo === 'lento') lento = 7;
+    else if(tipo === 'vida') vidas = Math.min(6, vidas + 1);
+    else if(tipo === 'habanero'){
+      var nuevas = [];
+      bolas.forEach(function(b){
+        var n = Math.pow(2, b.s - 1);
+        puntaje += PUNTOS[b.s] * (b.s > 1 ? 2 : 1);
+        efectos.push({ x: b.x, y: b.y, r: RADIO[b.s], t: 0.35, T: 0.35 });
+        for(var q = 0; q < n; q++){
+          var lado = (q % 2 ? 1 : -1);
+          nuevas.push({ x: Math.max(RADIO[1], Math.min(W - RADIO[1], b.x + (q - (n - 1) / 2) * 14)), y: Math.min(b.y, PISO - 40), vx: lado * VX * velo * (0.7 + 0.3 * ((q * 7) % 3)), vy: -220 - (q % 3) * 40, s: 1 });
+        }
+      });
+      bolas = nuevas;
+    }
+    avisos = { txt: P.nombre, t: 1.1 };
+    track('juego_poder', { tipo: tipo });
+  }
   function moverPoderes(dt){
     for(var i = poderes.length - 1; i >= 0; i--){
       var p = poderes[i];
@@ -433,34 +522,14 @@
       else { p.y = PISO - 20; p.t -= dt; }
       var agarro = null;
       jugadores.forEach(function(j){ if(!agarro && Math.abs(j.x - p.x) < 30 && p.y > PISO - 80) agarro = j; });
-      if(agarro){
-        poderes.splice(i, 1);
-        if(p.tipo === 'reloj'){ reloj = Math.min(relojMax, reloj + 10); avisos = { txt: '+10 segundos', t: 1 }; }
-        else { abejas.push({ x: agarro.x, y: PISO - 80, vx: 0, vy: -200, vida: 9, obj: null }); avisos = { txt: '¡Abejita!', t: 1 }; }
-        track('juego_poder', { tipo: p.tipo });
-      } else if(p.t <= 0) poderes.splice(i, 1);
-    }
-  }
-  function moverAbejas(dt){
-    for(var a = abejas.length - 1; a >= 0; a--){
-      var ab = abejas[a];
-      ab.vida -= dt;
-      if(!bolas.length || ab.vida <= 0){ ab.vy -= 600 * dt; ab.y += ab.vy * dt; ab.x += ab.vx * dt; if(ab.y < -60) abejas.splice(a, 1); continue; }
-      if(bolas.indexOf(ab.obj) < 0){   // busca la burbuja más cercana
-        ab.obj = bolas.reduce(function(m, b){ var d = Math.hypot(b.x - ab.x, b.y - ab.y); return (!m || d < m.d) ? { b: b, d: d } : m; }, null).b;
-      }
-      var b = ab.obj, dx = b.x - ab.x, dy = b.y - ab.y, d = Math.hypot(dx, dy) || 1;
-      var vel = 330;
-      ab.vx += (dx / d * vel - ab.vx) * Math.min(1, dt * 5);
-      ab.vy += (dy / d * vel - ab.vy) * Math.min(1, dt * 5);
-      ab.x += ab.vx * dt; ab.y += ab.vy * dt;
-      if(d < RADIO[b.s] + 14){ reventar(bolas.indexOf(b), false); ab.obj = null; ab.vida = Math.min(ab.vida, 0); }
+      if(agarro){ poderes.splice(i, 1); aplicarPoder(p.tipo, agarro); }
+      else if(p.t <= 0) poderes.splice(i, 1);
     }
   }
 
   function chocar(j){
     vidas--;
-    jugadores.forEach(function(x){ x.tiro = null; });
+    jugadores.forEach(function(x){ x.tiros = []; x.arma = 'normal'; x.escudo = false; });   // al perder una vida se pierden las armas
     if(j) j.vivo = false; else jugadores.forEach(function(x){ x.vivo = false; });
     estado = 'choque'; pausaEstado = 1.6;
     avisos = { txt: j ? '¡Auch!' : '¡Se acabó el tiempo!', sub: vidas > 0 ? (vidas === 1 ? 'Te queda 1 vida' : 'Te quedan ' + vidas + ' vidas') : '', t: 1.6 };
@@ -598,37 +667,74 @@
     }
     ctx.restore();
   }
-  function pintarAbeja(x, y, ang, tam){
+  var LOGO = new Image(); LOGO.src = '/favicon.png';
+  function abejaEn(c, x, y, ang, tam){
     var im = ABEJA[Math.floor(performance.now() / 70) % 2];
+    if(!im.complete || !im.naturalWidth) im = ABEJA[0];
     if(!im.complete || !im.naturalWidth) return;
     var w = tam, h = tam * im.naturalHeight / im.naturalWidth;
-    ctx.save(); ctx.translate(x, y);
-    var izq = Math.cos(ang) < 0;
-    if(izq){ ctx.scale(-1, 1); ang = Math.PI - ang; }
-    ctx.rotate(Math.max(-0.9, Math.min(0.9, ang)));
-    ctx.drawImage(im, -w/2, -h/2, w, h);
-    ctx.restore();
+    c.save(); c.translate(x, y); c.rotate(ang); c.drawImage(im, -w/2, -h/2, w, h); c.restore();
+  }
+  function aji(c, x, y, l, ang){
+    c.save(); c.translate(x, y); c.rotate(ang);
+    c.fillStyle = '#D81B0E'; c.strokeStyle = '#2E1006'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(l*0.55, -l*0.28, l, l*0.1); c.quadraticCurveTo(l*0.5, l*0.15, 0, l*0.22); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#2E9E4A'; c.beginPath(); c.arc(0, l*0.1, l*0.12, 0, Math.PI*2); c.fill();
+    c.restore();
+  }
+  // Dibuja el ícono de un poder centrado en (x, y) con radio r
+  function icono(c, tipo, x, y, r){
+    c.save();
+    c.fillStyle = tipo === 'congelar' ? '#E3F4FF' : '#FFF3E3'; c.strokeStyle = '#2E1006'; c.lineWidth = r * 0.15;
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    var k = r / 19;
+    if(tipo === 'reloj'){
+      c.lineWidth = 2.5*k; c.strokeStyle = '#B80404'; c.beginPath(); c.arc(x, y, 12*k, 0, Math.PI*2); c.stroke();
+      c.strokeStyle = '#2E1006'; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 8*k); c.moveTo(x, y); c.lineTo(x + 6*k, y + 2*k); c.stroke();
+    } else if(tipo === 'doble'){
+      [-5, 5].forEach(function(dx){
+        c.strokeStyle = '#2E1006'; c.lineWidth = 6*k; c.beginPath(); c.moveTo(x + dx*k, y + 12*k); c.lineTo(x + dx*k, y - 9*k); c.stroke();
+        c.strokeStyle = '#F5A30B'; c.lineWidth = 3.5*k; c.beginPath(); c.moveTo(x + dx*k, y + 12*k); c.lineTo(x + dx*k, y - 9*k); c.stroke();
+      });
+    } else if(tipo === 'rama'){
+      c.strokeStyle = '#2E7A3A'; c.lineWidth = 3*k; c.beginPath(); c.moveTo(x - 9*k, y + 12*k); c.quadraticCurveTo(x, y, x + 6*k, y - 13*k); c.stroke();
+      aji(c, x - 3*k, y + 4*k, 10*k, 0.4); aji(c, x + 2*k, y - 6*k, 9*k, -0.3);
+    } else if(tipo === 'abejas'){
+      abejaEn(c, x, y, -0.4, 30*k);
+    } else if(tipo === 'escudo'){
+      var hex = function(cx, cy, rr, fill){ c.beginPath(); for(var a = 0; a < 6; a++){ var t = Math.PI/3*a + Math.PI/6; c.lineTo(cx + rr*Math.cos(t), cy + rr*Math.sin(t)); } c.closePath(); c.fillStyle = fill; c.fill(); c.lineWidth = 1.6*k; c.strokeStyle = '#2E1006'; c.stroke(); };
+      hex(x, y, 13*k, '#F5A30B');
+      hex(x, y, 5*k, '#FFD36B'); hex(x - 7.5*k, y - 4.3*k, 3.2*k, '#FFD36B'); hex(x + 7.5*k, y + 4.3*k, 3.2*k, '#FFD36B');
+    } else if(tipo === 'congelar'){
+      c.strokeStyle = '#2C8FD6'; c.lineWidth = 2.6*k;
+      for(var a = 0; a < 3; a++){ var t = Math.PI/3*a; c.beginPath(); c.moveTo(x - 12*k*Math.cos(t), y - 12*k*Math.sin(t)); c.lineTo(x + 12*k*Math.cos(t), y + 12*k*Math.sin(t)); c.stroke(); }
+    } else if(tipo === 'lento'){
+      c.fillStyle = '#F5A30B'; c.strokeStyle = '#2E1006'; c.lineWidth = 2*k;
+      c.beginPath(); c.moveTo(x - 9*k, y - 12*k); c.lineTo(x + 9*k, y - 12*k); c.lineTo(x, y); c.lineTo(x + 9*k, y + 12*k); c.lineTo(x - 9*k, y + 12*k); c.lineTo(x, y); c.closePath(); c.stroke();
+      c.beginPath(); c.moveTo(x - 6*k, y + 11*k); c.lineTo(x + 6*k, y + 11*k); c.lineTo(x, y + 4*k); c.closePath(); c.fill();
+    } else if(tipo === 'habanero'){
+      c.fillStyle = '#D81B0E'; c.strokeStyle = '#2E1006'; c.lineWidth = 2*k;
+      c.beginPath(); c.moveTo(x - 8*k, y - 6*k); c.bezierCurveTo(x - 14*k, y + 4*k, x - 4*k, y + 14*k, x + 2*k, y + 13*k); c.bezierCurveTo(x + 12*k, y + 10*k, x + 10*k, y - 2*k, x + 7*k, y - 7*k); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#2E9E4A'; c.beginPath(); c.ellipse(x, y - 8*k, 7*k, 3*k, 0, 0, Math.PI*2); c.fill(); c.stroke();
+      c.strokeStyle = '#2E7A3A'; c.lineWidth = 2.5*k; c.beginPath(); c.moveTo(x, y - 10*k); c.lineTo(x + 3*k, y - 15*k); c.stroke();
+    } else if(tipo === 'vida'){
+      if(LOGO.complete && LOGO.naturalWidth) c.drawImage(LOGO, x - r*0.92, y - r*0.92, r*1.84, r*1.84);
+    }
+    c.restore();
   }
   function pintarPoderes(){
     poderes.forEach(function(p){
       if(p.t < 2 && Math.floor(p.t * 8) % 2) return;   // parpadea antes de desaparecer
-      ctx.save();
-      ctx.fillStyle = '#FFF3E3'; ctx.strokeStyle = '#2E1006'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      if(p.tipo === 'reloj'){
-        ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.strokeStyle = '#B80404'; ctx.stroke();
-        ctx.strokeStyle = '#2E1006';
-        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 8); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 6, p.y + 2); ctx.stroke();
-        ctx.restore();
-      } else { ctx.restore(); pintarAbeja(p.x, p.y, 0, 40); }
+      icono(ctx, p.tipo, p.x, p.y, 19);
     });
   }
   function pintarBola(b){
     var r = RADIO[b.s];
     ctx.save();
     var g = ctx.createRadialGradient(b.x - r*0.35, b.y - r*0.4, r*0.1, b.x, b.y, r);
-    g.addColorStop(0, '#FF8A5C'); g.addColorStop(0.55, '#E4271A'); g.addColorStop(1, '#9E0505');
+    if(congelado > 0){ g.addColorStop(0, '#E8F7FF'); g.addColorStop(0.55, '#7CC4F2'); g.addColorStop(1, '#2C7FC0'); }
+    else { g.addColorStop(0, '#FF8A5C'); g.addColorStop(0.55, '#E4271A'); g.addColorStop(1, '#9E0505'); }
     ctx.fillStyle = g; ctx.strokeStyle = '#2E1006'; ctx.lineWidth = Math.max(2.5, r * 0.09);
     ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
     // brillo
@@ -660,6 +766,16 @@
     ctx.beginPath(); ctx.moveTo(t.x, t.y - 14); ctx.quadraticCurveTo(t.x + 9, t.y + 2, t.x, t.y + 6); ctx.quadraticCurveTo(t.x - 9, t.y + 2, t.x, t.y - 14); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
+  function pintarRama(t){
+    var base = PISO - 28;
+    ctx.save();
+    if(t.fijo > 0 && t.fijo < 1 && Math.floor(t.fijo * 10) % 2) ctx.globalAlpha = 0.4;   // parpadea antes de soltarse
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#2E1006'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(t.x, base); ctx.lineTo(t.x, t.y); ctx.stroke();
+    ctx.strokeStyle = '#2E9E4A'; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(t.x, base); ctx.lineTo(t.x, t.y); ctx.stroke();
+    for(var y = base - 30, q = 0; y > t.y + 10; y -= 38, q++) aji(ctx, t.x + (q % 2 ? 3 : -3), y, 13, q % 2 ? 0.5 : Math.PI - 0.5);
+    ctx.restore();
+  }
   function trazoOndulado(x, y0, y1, tt){
     ctx.beginPath(); ctx.moveTo(x, y0);
     for(var y = y0; y > y1; y -= 8) ctx.lineTo(x + Math.sin(y / 14 + tt) * 2.2, y);
@@ -675,7 +791,13 @@
     else c = CUADROS.quieto;
     var y = PISO + 7;
     if(estado === 'nivelOk') y -= Math.abs(Math.sin(performance.now() / 160)) * 18;
+    if(j.invul > 0 && Math.floor(j.invul * 12) % 2) return;   // parpadea tras usar el panal
     dibujarCuadro(ctx, hoja, c, j.x, y, ESCALA, j.dir < 0 && c !== CUADROS.tiro && c !== CUADROS.choque);
+    if(j.escudo && j.vivo){
+      ctx.save(); ctx.globalAlpha = 0.85; ctx.strokeStyle = '#F5A30B'; ctx.lineWidth = 4;
+      ctx.beginPath(); for(var a = 0; a < 6; a++){ var t = Math.PI/3*a + Math.PI/6; ctx.lineTo(j.x + 40*Math.cos(t), PISO - 34 + 44*Math.sin(t)); } ctx.closePath(); ctx.stroke();
+      ctx.restore();
+    }
   }
   function pintarEfectos(){
     efectos.forEach(function(f){
@@ -703,6 +825,14 @@
     for(var i = 0; i < vidas; i++){
       if(hoja.complete && hoja.naturalWidth) ctx.drawImage(hoja, c[0], c[1], c[2]-c[0], c[3]-c[1], 14 + i * 36, y + 34, 34, 34 * (c[3]-c[1])/(c[2]-c[0]));
     }
+    // poderes activos (arma, panal, congelar, lento) junto a las vidas
+    var px = 14 + Math.max(vidas, 1) * 36 + 12, j0 = jugadores[0];
+    var act = [];
+    if(j0 && j0.arma !== 'normal') act.push(j0.arma);
+    if(j0 && j0.escudo) act.push('escudo');
+    if(congelado > 0) act.push('congelar');
+    if(lento > 0) act.push('lento');
+    act.forEach(function(t, i){ icono(ctx, t, px + i * 36, y + 50, 14); });
     // barra de tiempo
     var bw = Math.min(W * 0.4, 320), bx = W/2 - bw/2, by = y + 30, f = Math.max(0, reloj / relojMax);
     ctx.fillStyle = 'rgba(46,16,6,.55)'; ctx.fillRect(bx, by, bw, 10);
@@ -725,10 +855,13 @@
     pintarPuas();
     if(estado === 'menu') return;
     pintarPoderes();
-    jugadores.forEach(function(j){ if(j.tiro) pintarChorro(j.tiro, j); });
+    jugadores.forEach(function(j){ j.tiros.forEach(function(t){
+      if(t.tipo === 'abejas') abejaEn(ctx, t.x, t.y, -Math.PI/2, 26);
+      else if(t.tipo === 'rama') pintarRama(t);
+      else pintarChorro(t, j);
+    }); });
     bolas.forEach(pintarBola);
     pintarEfectos();
-    abejas.forEach(function(ab){ pintarAbeja(ab.x, ab.y, Math.atan2(ab.vy, ab.vx), 46); });
     jugadores.forEach(pintarJugador);
     pintarHud();
   }
@@ -760,7 +893,33 @@
   }
   document.getElementById('btnSalir').addEventListener('click', irMenu);
   document.getElementById('btnMenu').addEventListener('click', irMenu);
-  document.getElementById('btnJugar').addEventListener('click', empezar);
+  // Resumen de poderes: se muestra la primera vez que se aprieta Jugar (y desde "Ver poderes")
+  var podVisto = false;
+  function armarPoderes(){
+    var g = document.getElementById('podGrid'); if(g.childNodes.length) return;
+    var grupos = [['Armas', ['doble', 'rama', 'abejas']], ['Apoyo', ['escudo', 'reloj', 'congelar', 'lento', 'habanero', 'vida']]];
+    grupos.forEach(function(gr){
+      var h = document.createElement('div'); h.className = 'pod-grupo'; h.textContent = gr[0]; g.appendChild(h);
+      gr[1].forEach(function(t){
+        var d = document.createElement('div'); d.className = 'pod';
+        var cv2 = document.createElement('canvas'); cv2.width = 92; cv2.height = 92;
+        var tx = document.createElement('div');
+        var b = document.createElement('b'); b.textContent = PODERES[t].nombre;
+        var sp = document.createElement('span'); sp.textContent = PODERES[t].desc;
+        tx.appendChild(b); tx.appendChild(sp); d.appendChild(cv2); d.appendChild(tx); g.appendChild(d);
+        var pinta = function(){ var c2 = cv2.getContext('2d'); c2.clearRect(0, 0, 92, 92); icono(c2, t, 46, 46, 40); };
+        pinta(); setTimeout(pinta, 600); setTimeout(pinta, 1500);   // vuelve a pintar cuando cargan las imágenes
+      });
+    });
+  }
+  function verPoderes(){ armarPoderes(); ocultar('menu'); mostrar('pantPoderes'); }
+  document.getElementById('btnJugar').addEventListener('click', function(){
+    if(!podVisto){ podVisto = true; verPoderes(); return; }
+    empezar();
+  });
+  document.getElementById('btnPodJugar').addEventListener('click', function(){ podVisto = true; ocultar('pantPoderes'); empezar(); });
+  document.getElementById('btnPodVolver').addEventListener('click', function(e){ e.preventDefault(); ocultar('pantPoderes'); mostrar('menu'); });
+  document.getElementById('btnVerPod').addEventListener('click', function(e){ e.preventDefault(); verPoderes(); });
   document.getElementById('btnOtra').addEventListener('click', empezar);
   document.getElementById('btnVerRk').addEventListener('click', function(e){ e.preventDefault(); ocultar('menu'); mostrar('ranking'); cargarRanking(document.getElementById('rkMenu')); });
   document.getElementById('btnRkVolver').addEventListener('click', function(){ ocultar('ranking'); mostrar('menu'); });
