@@ -255,6 +255,10 @@
   var jugadores = [], bolas = [], efectos = [], avisos = null, pausaEstado = '';
   var poderes = [], abejas = [], seg = 0;   // seg = segundos jugados (para validar el puntaje del ranking)
   var eleccion = 'original', modo = 1;
+  // Modo prueba: goce.cl/juego?nivel=11 parte en ese nivel. Esos puntajes NO entran al ranking.
+  var NIVEL_INICIO = 1;
+  try{ NIVEL_INICIO = Math.max(1, Math.min(50, parseInt(new URLSearchParams(location.search).get('nivel'), 10) || 1)); }catch(e){}
+  var PRUEBA = NIVEL_INICIO > 1;
   var record = 0; try{ record = +localStorage.getItem('goce_juego_record') || 0; }catch(e){}
 
   function track(ev, p){ try{ if(window.gtag) gtag('event', ev, p || {}); }catch(e){} }
@@ -277,7 +281,7 @@
     avisos = { txt: 'Nivel ' + nivel, t: 1.6 };
   }
   function empezar(){
-    puntaje = 0; vidas = 3; nivel = 1; seg = 0;
+    puntaje = 0; vidas = 3; nivel = NIVEL_INICIO; seg = 0;
     var otro = eleccion === 'original' ? 'extrahot' : 'original';
     jugadores = [nuevoJugador(eleccion, W/2, modo === 2 ? 'p1' : 'todo')];
     if(modo === 2) jugadores.push(nuevoJugador(otro, W/2, 'p2'));
@@ -552,12 +556,12 @@
     estado = 'fin';
     puntajeFinal = puntaje; nivelFinal = nivel; segFinal = seg; gozadorFinal = jugadores[0].quien;
     guardadoEsta = false;
-    var yo = registrado();
+    var yo = PRUEBA ? null : registrado();
     mostrarYo(yo);
-    document.getElementById('rkForm').hidden = puntaje <= 0 || !!yo;
+    document.getElementById('rkForm').hidden = puntaje <= 0 || !!yo || PRUEBA;
     document.getElementById('rkMsg').textContent = '';
     document.getElementById('rkFin').innerHTML = '';
-    if(puntaje <= 0) cargarRanking(document.getElementById('rkFin'));
+    if(puntaje <= 0 || PRUEBA) cargarRanking(document.getElementById('rkFin'));
     var nuevo = puntaje > record;
     if(nuevo){ record = puntaje; try{ localStorage.setItem('goce_juego_record', String(record)); }catch(e){} }
     document.getElementById('finPje').textContent = puntaje.toLocaleString('es-CL');
@@ -566,7 +570,8 @@
     document.getElementById('btnPausa').hidden = true;
     document.getElementById('tactil').hidden = true;
     mostrar('fin');
-    if(yo && puntaje > 0) guardarPuntaje(yo.nombre, yo.email);
+    if(PRUEBA) document.getElementById('finTxt').textContent = 'Modo prueba (partiste en el nivel ' + NIVEL_INICIO + '): este puntaje no entra al ranking.';
+    else if(yo && puntaje > 0) guardarPuntaje(yo.nombre, yo.email);
     track('juego_fin', { nivel: nivel, puntaje: puntaje });
   }
 
