@@ -485,7 +485,7 @@
     reloj:    { nombre: 'Reloj',         desc: 'Rellena la barra de tiempo.', peso: 14 },
     congelar: { nombre: 'Congelar',      desc: 'Las burbujas se quedan quietas unos segundos.', peso: 11 },
     lento:    { nombre: 'Cámara lenta',  desc: 'Las burbujas se mueven más lento por un rato.', peso: 11 },
-    habanero: { nombre: 'Habanero',      desc: 'Revienta todas las burbujas hasta dejarlas chicas.', peso: 9 },
+    habanero: { nombre: 'Habanero',      desc: 'Parte en dos todas las burbujas de la pantalla.', peso: 9 },
     vida:     { nombre: 'Vida extra',    desc: 'Una vida más. Aparece muy de vez en cuando: atento.', peso: 0 }
   };
   // Mazo barajado: salen todos los poderes antes de que alguno se repita (reparto parejo).
@@ -508,14 +508,15 @@
     else if(tipo === 'lento') lento = DURA_LENTO;
     else if(tipo === 'vida') vidas = Math.min(6, vidas + 1);
     else if(tipo === 'habanero'){
+      // Parte en dos todas las burbujas de la pantalla (como un tiro a cada una); las chicas revientan.
       var nuevas = [];
       bolas.forEach(function(b){
-        var n = Math.pow(2, b.s - 1);
-        puntaje += PUNTOS[b.s] * (b.s > 1 ? 2 : 1);
+        puntaje += PUNTOS[b.s];
         efectos.push({ x: b.x, y: b.y, r: RADIO[b.s], t: 0.35, T: 0.35 });
-        for(var q = 0; q < n; q++){
-          var lado = (q % 2 ? 1 : -1);
-          nuevas.push({ x: Math.max(RADIO[1], Math.min(W - RADIO[1], b.x + (q - (n - 1) / 2) * 14)), y: Math.min(b.y, PISO - 40), vx: lado * VX * velo * (0.7 + 0.3 * ((q * 7) % 3)), vy: -220 - (q % 3) * 40, s: 1 });
+        if(b.s > 1){
+          var s2 = b.s - 1;
+          nuevas.push({ x: b.x - 4, y: b.y, vx: -VX * velo, vy: -260, s: s2 });
+          nuevas.push({ x: b.x + 4, y: b.y, vx:  VX * velo, vy: -260, s: s2 });
         }
       });
       bolas = nuevas;
