@@ -75,6 +75,9 @@
   input,textarea{-webkit-user-select:text;user-select:text}
   .pantalla{touch-action:pan-y}
   .rk-form{margin-top:12px;display:grid;gap:8px}
+  .rk-yo{font-size:15px!important;margin-top:6px!important}
+  .rk-yo[hidden]{display:none}
+  .rk-yo a{color:var(--rojo)}
   .rk-form[hidden]{display:none}
   .rk-premio{font-size:16px!important;margin-top:0!important}
   .rk-form input{font:inherit;font-size:17px;font-weight:600;padding:11px 12px;border-radius:12px;border:2.5px solid var(--cafe);background:#fff;color:var(--cafe);width:100%}
@@ -158,6 +161,7 @@
     <h2>Se acabó</h2>
     <div class="fin-pje" id="finPje">0</div>
     <p id="finTxt"></p>
+    <p class="rk-yo" id="rkYo" hidden>Jugando como <b id="rkYoNombre"></b> · <a href="#" id="rkNoSoy">No soy yo</a></p>
     <form class="rk-form" id="rkForm" novalidate>
       <p class="rk-premio">Entra al ranking de <span class="rk-mes"></span>. <b>El primer lugar del mes se lleva un premio.</b></p>
       <input id="rkNombre" type="text" maxlength="24" autocomplete="name" placeholder="Tu nombre" aria-label="Tu nombre" />
@@ -487,36 +491,73 @@
     document.getElementById('rkNombre').value = localStorage.getItem('goce_juego_nombre') || '';
     document.getElementById('rkEmail').value = localStorage.getItem('goce_juego_email') || '';
   }catch(e){}
-  document.getElementById('rkForm').addEventListener('submit', function(e){
+  // Una vez que alguien guarda su puntaje, queda registrado en este navegador: las siguientes partidas
+  // se guardan solas, sin volver a pedir nombre ni correo (el servidor guarda solo el mejor puntaje).
+  function registrado(){
+    try{ var n = localStorage.getItem('goce_juego_nombre'), e = localStorage.getItem('goce_juego_email');
+      return (n && e && localStorage.getItem('goce_juego_registrado') === '1') ? { nombre: n, email: e } : null; }catch(x){ return null; }
+  }
+  function mostrarYo(r){
+    var el = document.getElementById('rkYo');
+    if(!r){ el.hidden = true; return; }
+    el.hidden = false; document.getElementById('rkYoNombre').textContent = r.nombre;
+  }
+  document.getElementById('rkNoSoy').addEventListener('click', function(e){
     e.preventDefault();
-    var nombre = document.getElementById('rkNombre').value.trim(), email = document.getElementById('rkEmail').value.trim();
-    var msg = document.getElementById('rkMsg'), btn = document.getElementById('rkBtn');
-    if(nombre.length < 2){ msg.textContent = 'Escribe tu nombre.'; return; }
-    if(!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email)){ msg.textContent = 'Revisa tu correo.'; return; }
+    try{ localStorage.removeItem('goce_juego_registrado'); localStorage.removeItem('goce_juego_nombre'); localStorage.removeItem('goce_juego_email'); }catch(x){}
+    document.getElementById('rkNombre').value = ''; document.getElementById('rkEmail').value = '';
+    mostrarYo(null);
+    document.getElementById('rkForm').hidden = !(estado === 'fin' && puntajeFinal > 0 && !guardadoEsta);
+    document.getElementById('rkMsg').textContent = '';
+  });
+  var guardadoEsta = false;
+  function guardarPuntaje(nombre, email){
+    var msg = document.getElementById('rkMsg'), btn = document.getElementById('rkBtn'), t = document.getElementById('finTxt');
     msg.textContent = ''; btn.disabled = true; btn.textContent = 'Guardando…';
     fetch('/api/config?juego=guardar', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nombre: nombre, email: email, puntaje: puntajeFinal, nivel: nivelFinal, seg: Math.round(segFinal), gozador: gozadorFinal }) })
       .then(function(r){ return r.json(); }).then(function(d){
         btn.disabled = false; btn.textContent = 'Guardar mi puntaje';
-        if(!d || !d.ok){ msg.textContent = d && d.error === 'email' ? 'Revisa tu correo.' : d && d.error === 'puntaje' ? 'No pudimos validar ese puntaje.' : 'No se pudo guardar. Inténtalo de nuevo.'; return; }
-        try{ localStorage.setItem('goce_juego_nombre', nombre); localStorage.setItem('goce_juego_email', email); }catch(e){}
+        if(!d || !d.ok){
+          document.getElementById('rkForm').hidden = false;
+          msg.textContent = d && d.error === 'email' ? 'Revisa tu correo.' : d && d.error === 'puntaje' ? 'No pudimos validar ese puntaje.' : 'No se pudo guardar. Inténtalo de nuevo.';
+          return;
+        }
+        guardadoEsta = true;
+        try{ localStorage.setItem('goce_juego_nombre', nombre); localStorage.setItem('goce_juego_email', email); localStorage.setItem('goce_juego_registrado', '1'); }catch(e){}
         document.getElementById('rkForm').hidden = true;
+        mostrarYo({ nombre: nombre });
         ponerMes(d.mes);
-        var t = document.getElementById('finTxt');
-        t.textContent = d.puesto ? 'Quedaste en el lugar ' + d.puesto + ' del ranking de ' + nombreMes(d.mes) + '.' : 'Guardado.';
+        t.textContent = d.puesto ? 'Vas en el lugar ' + d.puesto + ' del ranking de ' + nombreMes(d.mes) + '.' : 'Guardado.';
         if(d.mejor > puntajeFinal) t.textContent += ' Tu mejor puntaje del mes sigue siendo ' + Number(d.mejor).toLocaleString('es-CL') + '.';
         pintarRanking(document.getElementById('rkFin'), d.top, d.puesto);
         track('juego_ranking', { puesto: d.puesto });
-      }).catch(function(){ btn.disabled = false; btn.textContent = 'Guardar mi puntaje'; msg.textContent = 'No se pudo guardar. Revisa tu conexión.'; });
+      }).catch(function(){
+        btn.disabled = false; btn.textContent = 'Guardar mi puntaje';
+        document.getElementById('rkForm').hidden = false;
+        msg.textContent = 'No se pudo guardar. Revisa tu conexión.';
+      });
+  }
+  document.getElementById('rkForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var nombre = document.getElementById('rkNombre').value.trim(), email = document.getElementById('rkEmail').value.trim();
+    var msg = document.getElementById('rkMsg');
+    if(nombre.length < 2){ msg.textContent = 'Escribe tu nombre.'; return; }
+    if(!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email)){ msg.textContent = 'Revisa tu correo.'; return; }
+    guardarPuntaje(nombre, email);
   });
   var puntajeFinal = 0, nivelFinal = 1, segFinal = 0;
 
   function terminar(){
     estado = 'fin';
     puntajeFinal = puntaje; nivelFinal = nivel; segFinal = seg; gozadorFinal = jugadores[0].quien;
-    document.getElementById('rkForm').hidden = puntaje <= 0;
+    guardadoEsta = false;
+    var yo = registrado();
+    mostrarYo(yo);
+    document.getElementById('rkForm').hidden = puntaje <= 0 || !!yo;
     document.getElementById('rkMsg').textContent = '';
-    if(puntaje > 0) document.getElementById('rkFin').innerHTML = ''; else cargarRanking(document.getElementById('rkFin'));
+    document.getElementById('rkFin').innerHTML = '';
+    if(puntaje <= 0) cargarRanking(document.getElementById('rkFin'));
     var nuevo = puntaje > record;
     if(nuevo){ record = puntaje; try{ localStorage.setItem('goce_juego_record', String(record)); }catch(e){} }
     document.getElementById('finPje').textContent = puntaje.toLocaleString('es-CL');
@@ -525,6 +566,7 @@
     document.getElementById('btnPausa').hidden = true;
     document.getElementById('tactil').hidden = true;
     mostrar('fin');
+    if(yo && puntaje > 0) guardarPuntaje(yo.nombre, yo.email);
     track('juego_fin', { nivel: nivel, puntaje: puntaje });
   }
 
