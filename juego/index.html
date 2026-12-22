@@ -286,12 +286,21 @@
   function nuevoJugador(quien, x, teclas){
     return { quien: quien, x: x, dir: 1, mov: 0, tiros: [], arma: 'normal', armaT: 0, espera: 0, escudo: false, invul: 0, tPose: 0, anim: 0, vivo: true, teclas: teclas };
   }
+  // Del nivel 8 en adelante se suma una burbuja cada nivel: primero una grande y al siguiente se vuelve gigante.
+  // 8: 3 gigantes · 9: 3 gigantes + 1 grande · 10: 4 gigantes · 11: 4 gigantes + 1 grande · ... (máximo 7 burbujas)
+  function defNivel(n){
+    if(n <= NIVELES.length) return NIVELES[n - 1];
+    var extra = n - NIVELES.length, gig = 3 + Math.floor(extra / 2), def = [];
+    for(var i = 0; i < gig; i++) def.push(4);
+    if(extra % 2) def.push(3);
+    return def.slice(0, 7);
+  }
   function armarNivel(){
     bolas = []; efectos = []; poderes = []; congelado = 0; lento = 0;
-    var def = NIVELES[Math.min(nivel, NIVELES.length) - 1];
-    velo = 1 + Math.max(0, nivel - NIVELES.length) * 0.06;
+    var def = defNivel(nivel);
+    velo = 1 + Math.min(0.5, Math.max(0, nivel - NIVELES.length) * 0.04);   // hasta +50% de velocidad
     def.forEach(function(s, i){
-      bolas.push({ x: W*(i+1)/(def.length+1), y: TECHO + 70 + RADIO[s], vx: (i % 2 ? -1 : 1) * VX * velo, vy: 0, s: s });
+      bolas.push({ x: W*(i+1)/(def.length+1), y: TECHO + 70 + RADIO[s] + (i % 2) * 70, vx: (i % 2 ? -1 : 1) * VX * velo, vy: 0, s: s });
     });
     var tiros = def.reduce(function(a, s){ return a + Math.pow(2, s) - 1; }, 0);
     relojMax = reloj = Math.round(10 + tiros * 1.8);     // nivel 1: 15 s; una grande: 37 s
