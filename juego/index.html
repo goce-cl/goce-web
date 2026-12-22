@@ -228,11 +228,11 @@
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     var vw = window.innerWidth, vh = window.innerHeight;
     // Alto base 640. En celular vertical el área se alarga hacia arriba para llenar la pantalla.
-    H = 640; W = H * vw / vh;
-    if(W < 440){ W = 440; H = W * vh / vw; }
+    H = 760; W = H * vw / vh;
+    if(W < 480){ W = 480; H = W * vh / vw; }
     W = Math.min(1200, W);
     PISO = H - 64 - (tocable ? 96 : 0);   // en táctil el piso sube para dejar espacio a los botones
-    TECHO = 112;                            // bajo el marcador: ahí cuelgan las púas
+    TECHO = 108;                            // bajo el marcador: ahí cuelgan las púas
     cv.width = Math.round(vw*dpr); cv.height = Math.round(vh*dpr);
     k = cv.height / H;
     if(W * k > cv.width) k = cv.width / W;
@@ -265,8 +265,8 @@
     def.forEach(function(s, i){
       bolas.push({ x: W*(i+1)/(def.length+1), y: TECHO + 70 + RADIO[s], vx: (i % 2 ? -1 : 1) * VX * velo, vy: 0, s: s });
     });
-    var peso = def.reduce(function(a, s){ return a + Math.pow(2, s); }, 0);
-    relojMax = reloj = 25 + peso * 2.2;
+    var tiros = def.reduce(function(a, s){ return a + Math.pow(2, s) - 1; }, 0);
+    relojMax = reloj = Math.round(10 + tiros * 1.8);     // nivel 1: 15 s; una grande: 37 s
     jugadores.forEach(function(j, i){
       j.x = modo === 2 ? W*(i ? 0.65 : 0.35) : W/2; j.tiro = null; j.mov = 0; j.tPose = 0; j.vivo = true;
     });
@@ -340,7 +340,7 @@
       j.x = Math.max(26, Math.min(W - 26, j.x + e.mov * 270 * dt));
       j.anim += dt * (e.mov ? 14 : 0);
       if(j.tPose > 0) j.tPose -= dt;
-      if(e.tiro && !j.tiro){ j.tiro = { x: j.x, y: PISO - 40 }; j.tPose = 0.22; }
+      if(e.tiro && !j.tiro && !quietas){ j.tiro = { x: j.x, y: PISO - 40 }; j.tPose = 0.22; }
       if(j.tiro){ j.tiro.y -= 760 * dt; if(j.tiro.y <= TECHO) j.tiro = null; }
     });
 
@@ -411,7 +411,7 @@
     efectos.push({ x: b.x, y: b.y, r: RADIO[b.s], t: 0.35, T: 0.35 });
     bolas.splice(i, 1);
     if(b.s > 1){
-      var s = b.s - 1, sube = -Math.min(Math.sqrt(2 * G * ALTO[s]), 380) * 0.85;
+      var s = b.s - 1, sube = -260;                    // al partirse saltan poco, como en el clásico
       bolas.push({ x: b.x - 4, y: b.y, vx: -VX * velo, vy: sube, s: s });
       bolas.push({ x: b.x + 4, y: b.y, vx:  VX * velo, vy: sube, s: s });
     }
@@ -427,7 +427,7 @@
       jugadores.forEach(function(j){ if(!agarro && Math.abs(j.x - p.x) < 38 && p.y > PISO - 110) agarro = j; });
       if(agarro){
         poderes.splice(i, 1);
-        if(p.tipo === 'reloj'){ reloj = Math.min(relojMax + 15, reloj + 15); avisos = { txt: '+15 segundos', t: 1 }; }
+        if(p.tipo === 'reloj'){ reloj = Math.min(relojMax, reloj + 10); avisos = { txt: '+10 segundos', t: 1 }; }
         else { abejas.push({ x: agarro.x, y: PISO - 110, vx: 0, vy: -200, vida: 9, obj: null }); avisos = { txt: '¡Abejita!', t: 1 }; }
         track('juego_poder', { tipo: p.tipo });
       } else if(p.t <= 0) poderes.splice(i, 1);
