@@ -948,23 +948,29 @@ module.exports = async (req, res) => {
   if (action === "ml_stock") {
     const tok = await mlToken();
     if (!tok || !tok.user_id) { res.status(200).json({ ok: false, error: "no-conectado" }); return; }
+    const jget = async function (u) {
+      const r = await fetch(u, { headers: { Authorization: "Bearer " + tok.access_token, Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      const t = await r.text();
+      let j = null; try { j = JSON.parse(t); } catch (e) {}
+      return { status: r.status, json: j, text: t };
+    };
     try {
-      let ids = [], scroll = null, guard = 0;
+      let ids = [], scroll = null, guard = 0, dbg = null;
       do {
         const u = "https://api.mercadolibre.com/users/" + encodeURIComponent(tok.user_id) + "/items/search?limit=100&search_type=scan" + (scroll ? "&scroll_id=" + encodeURIComponent(scroll) : "");
-        const r = await fetch(u, { headers: { Authorization: "Bearer " + tok.access_token }, signal: AbortSignal.timeout(12000) });
-        const j = await r.json();
-        if (!j || !Array.isArray(j.results)) break;
-        ids = ids.concat(j.results);
-        scroll = j.scroll_id || null;
+        const g = await jget(u);
+        if (!g.json || !Array.isArray(g.json.results)) { dbg = { step: "search", status: g.status, snippet: String(g.text || "").slice(0, 200) }; break; }
+        ids = ids.concat(g.json.results);
+        scroll = g.json.scroll_id || null;
         guard++;
       } while (scroll && ids.length < 400 && guard < 10);
+      if (dbg) { res.status(200).json({ ok: false, debug: dbg }); return; }
       const items = [];
       for (let i = 0; i < ids.length; i += 20) {
         const batch = ids.slice(i, i + 20).join(",");
-        const r = await fetch("https://api.mercadolibre.com/items?ids=" + batch + "&attributes=id,title,status,available_quantity,variations", { headers: { Authorization: "Bearer " + tok.access_token }, signal: AbortSignal.timeout(12000) });
-        const arr = await r.json();
-        if (Array.isArray(arr)) arr.forEach(function (x) {
+        const g = await jget("https://api.mercadolibre.com/items?ids=" + batch + "&attributes=id,title,status,available_quantity,variations");
+        if (!Array.isArray(g.json)) { res.status(200).json({ ok: false, debug: { step: "multiget", status: g.status, snippet: String(g.text || "").slice(0, 200) } }); return; }
+        g.json.forEach(function (x) {
           const b = x && x.body; if (!b) return;
           const vars = Array.isArray(b.variations) ? b.variations.map(function (v) {
             const attrs = (Array.isArray(v.attribute_combinations) ? v.attribute_combinations.map(function (a) { return a.value_name || ""; }).join(" ") : "");
