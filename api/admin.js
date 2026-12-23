@@ -557,7 +557,7 @@ module.exports = async (req, res) => {
     const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
     if (!SB || !KEY) { res.status(200).json({ ok: true, pedidos: [] }); return; }
     try {
-      const sel = "order_id,detalle,items,envio,total,estado,nombre,telefono,email,direccion,comuna,region,payment_id,paid_at";
+      const sel = "order_id,detalle,items,envio,total,estado,nombre,rut,telefono,email,direccion,comuna,region,payment_id,paid_at";
       const r = await fetch(SB + "/rest/v1/pedidos?select=" + encodeURIComponent(sel) + "&order=order_id.desc&limit=5000",
         { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(12000) });
       const rows = await r.json();

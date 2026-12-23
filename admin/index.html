@@ -2708,6 +2708,34 @@
       var h=new Intl.DateTimeFormat("es-CL",{timeZone:"America/Santiago",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);
       return { f:f.replace(/\//g,"-"), h:h };
     }catch(e){ return {f:"",h:""}; } }
+  // teléfono chileno -> link de WhatsApp (wa.me). Normaliza a 56 9 XXXXXXXX.
+  function pedWa(t){ var d=String(t||"").replace(/\D/g,""); if(!d) return "";
+    if(d.indexOf("56")===0 && d.length>=10) return "https://wa.me/"+d;
+    if(d.length===9) return "https://wa.me/56"+d;
+    if(d.length===8) return "https://wa.me/569"+d;
+    return "https://wa.me/"+d; }
+  function pedGmail(e){ return "https://mail.google.com/mail/?view=cm&fs=1&to="+encodeURIComponent(e); }
+  // detalle completo de un pedido (todos los datos del Sheet), con email y teléfono pinchables.
+  function pedDet(x){
+    function row(k,v){ return '<span style="color:var(--dim)">'+k+'</span><span>'+(v||"—")+'</span>'; }
+    var wa=pedWa(x.telefono);
+    var tel = x.telefono ? (wa?'<a href="'+wa+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(x.telefono)+' 💬</a>':esc(x.telefono)) : "";
+    var mail = x.email ? '<a href="'+pedGmail(x.email)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(x.email)+' ✉️</a>' : "";
+    var dir = [x.direccion,x.comuna,x.region].filter(Boolean).map(esc).join(", ");
+    var ent = (x.envio==="retiro") ? "🏪 Retiro" : "📦 Despacho";
+    var html = row("Pedido", esc(x.order_id||""))
+      + row("Cliente", esc(x.nombre||""))
+      + row("RUT", esc(x.rut||""))
+      + row("Teléfono", tel)
+      + row("Email", mail)
+      + row("Dirección", dir)
+      + row("Producto", esc(x.detalle||""))
+      + (x.items?row("Cantidad", esc(x.items)):"")
+      + row("Entrega", ent)
+      + row("Total", clp(Number(x.total)||0))
+      + (x.payment_id?row("Pago MP", esc(x.payment_id)):"");
+    return '<div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:10px 12px 12px;font-size:13px;line-height:1.5">'+html+'</div>';
+  }
   function renderPedidos(){
     var box=$("pedidosBox"); if(!box || !PEDIDOS) return;
     var P = PEDIDOS.slice();
@@ -2728,26 +2756,37 @@
       if(q){ var t=((x.nombre||"")+" "+(x.detalle||"")+" "+(x.comuna||"")+" "+(x.region||"")+" "+(x.email||"")+" "+(x.telefono||"")).toLowerCase(); if(t.indexOf(q)===-1) return false; }
       return true;
     });
-    h += '<div class="tablewrap"><div class="thead"><h3>Pedidos de la web</h3><span class="mini">'+vista.length+((q||pedFiltro!=="todos")?(" de "+nTot):" pedidos")+'</span></div>'
-      + '<div class="scroll"><table><thead><tr><th>Fecha</th><th>Estado</th><th>Cliente</th><th>Productos</th><th>Entrega</th><th class="r">Total</th></tr></thead><tbody>';
-    if(!vista.length){ h += '<tr><td colspan="6" class="mini" style="padding:16px;text-align:center">Sin pedidos para este filtro.</td></tr>'; }
-    vista.forEach(function(x){
+    h += '<div class="tablewrap"><div class="thead"><h3>Pedidos de la web</h3><span class="mini">'+vista.length+((q||pedFiltro!=="todos")?(" de "+nTot):" pedidos")+' · toca uno para ver todo</span></div>'
+      + '<div class="scroll"><table><thead><tr><th></th><th>Fecha</th><th>Estado</th><th>Cliente</th><th>Productos</th><th>Entrega</th><th class="r">Total</th></tr></thead><tbody>';
+    if(!vista.length){ h += '<tr><td colspan="7" class="mini" style="padding:16px;text-align:center">Sin pedidos para este filtro.</td></tr>'; }
+    vista.forEach(function(x, i){
       var w=pedWhen(x), fh=w?pedFechaCL(w):{f:"?",h:""};
       var pagado = x.estado==="pagado";
       var pill = pagado ? '<span class="pill" style="color:#1a7f37">✅ Pagado</span>' : '<span class="pill" style="color:#9a6a00">⏳ Pendiente</span>';
       var entrega = (x.envio==="retiro") ? "🏪 Retiro" : ("📦 "+esc(x.comuna||x.region||"Despacho"));
       var cli = '<div>'+esc(x.nombre||"—")+'</div>' + ((x.comuna||x.region)?'<div class="submeta">'+esc([x.comuna,x.region].filter(Boolean).join(", "))+'</div>':"");
-      h += '<tr><td style="white-space:nowrap">'+fh.f+(fh.h?'<div class="submeta">'+fh.h+'</div>':"")+'</td>'
+      h += '<tr class="pedrow" data-pi="'+i+'" style="cursor:pointer">'
+        + '<td style="color:var(--dim);width:14px" data-arrow="'+i+'">▸</td>'
+        + '<td style="white-space:nowrap">'+fh.f+(fh.h?'<div class="submeta">'+fh.h+'</div>':"")+'</td>'
         + '<td>'+pill+'</td>'
         + '<td class="mini">'+cli+'</td>'
         + '<td class="mini">'+esc(x.detalle||"")+'</td>'
         + '<td class="mini">'+entrega+'</td>'
-        + '<td class="r '+(pagado?"amt":"")+'" style="'+(pagado?"color:var(--ok)":"color:var(--dim)")+'">'+clp(Number(x.total)||0)+'</td></tr>';
+        + '<td class="r '+(pagado?"amt":"")+'" style="'+(pagado?"color:var(--ok)":"color:var(--dim)")+'">'+clp(Number(x.total)||0)+'</td></tr>'
+        + '<tr class="peddet" data-pd="'+i+'" style="display:none"><td></td><td colspan="6" style="background:rgba(0,0,0,.03)">'+pedDet(x)+'</td></tr>';
     });
     h += '</tbody></table></div></div>';
     box.innerHTML = h;
     Array.prototype.forEach.call(document.querySelectorAll("#ped-chips .chip"), function(c){
       c.addEventListener("click", function(){ pedFiltro=c.getAttribute("data-pf"); renderPedidos(); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll(".pedrow"), function(rowEl){
+      rowEl.addEventListener("click", function(){
+        var i = rowEl.getAttribute("data-pi");
+        var det = box.querySelector('.peddet[data-pd="'+i+'"]');
+        var arr = box.querySelector('[data-arrow="'+i+'"]');
+        if(det){ var open = det.style.display==="none"; det.style.display = open?"table-row":"none"; if(arr) arr.textContent = open?"▾":"▸"; }
+      });
     });
   }
 
