@@ -967,13 +967,14 @@ module.exports = async (req, res) => {
       if (dbg) { res.status(200).json({ ok: false, debug: dbg }); return; }
       const items = [];
       for (let i = 0; i < ids.length && i < 60; i++) {
-        const g = await jget("https://api.mercadolibre.com/items/" + encodeURIComponent(ids[i]) + "?attributes=id,title,status,available_quantity,variations");
+        const g = await jget("https://api.mercadolibre.com/items/" + encodeURIComponent(ids[i]) + "?attributes=id,title,status,available_quantity,variations,shipping");
         const b = g.json; if (!b || !b.id) continue;
         const vars = Array.isArray(b.variations) ? b.variations.map(function (v) {
           const attrs = (Array.isArray(v.attribute_combinations) ? v.attribute_combinations.map(function (a) { return a.value_name || ""; }).join(" ") : "");
           return { available_quantity: Number(v.available_quantity) || 0, attrs: attrs };
         }) : [];
-        items.push({ id: b.id, title: b.title || "", status: b.status || "", available_quantity: Number(b.available_quantity) || 0, variations: vars });
+        const logi = (b.shipping && b.shipping.logistic_type) ? b.shipping.logistic_type : "";
+        items.push({ id: b.id, title: b.title || "", status: b.status || "", available_quantity: Number(b.available_quantity) || 0, logistic_type: logi, variations: vars });
       }
       res.status(200).json({ ok: true, count: items.length, items: items });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
