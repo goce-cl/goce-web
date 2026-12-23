@@ -961,6 +961,48 @@ module.exports = async (req, res) => {
 
   // ml_orders: trae las órdenes reales de ML (solo título, cantidad y variación de cada ítem;
   //            NUNCA datos del comprador) y las devuelve en un mapa por id de orden.
+  // ml_flex_check: TEMPORAL. Clasifica las ventas de ML por tipo de envío (Full vs Flex). Solo logistic_type/fecha/cantidad, sin datos del comprador.
+  if (action === "ml_flex_check") {
+    const tok = await mlToken();
+    if (!tok || !tok.user_id) { res.status(200).json({ ok: false, error: "no-conectado" }); return; }
+    const dias = Math.min(400, Math.max(1, parseInt((req.query && req.query.dias) || "400", 10) || 400));
+    const from = new Date(Date.now() - dias * 86400000).toISOString();
+    const byType = {}; const flexSample = []; let offset = 0, guard = 0, total = 0, checked = 0, shipCalls = 0;
+    try {
+      do {
+        const url = "https://api.mercadolibre.com/orders/search?seller=" + encodeURIComponent(tok.user_id)
+          + "&order.date_created.from=" + encodeURIComponent(from) + "&sort=date_desc&limit=50&offset=" + offset;
+        const r = await fetch(url, { headers: { Authorization: "Bearer " + tok.access_token }, signal: AbortSignal.timeout(12000) });
+        const j = await r.json();
+        if (!j || !Array.isArray(j.results)) break;
+        total = (j.paging && j.paging.total) || 0;
+        for (const o of j.results) {
+          checked++;
+          let lt = (o.shipping && o.shipping.logistic_type) ? o.shipping.logistic_type : "";
+          const sid = (o.shipping && o.shipping.id) ? String(o.shipping.id) : "";
+          if (!lt && sid && shipCalls < 80) {
+            shipCalls++;
+            try {
+              const sr = await fetch("https://api.mercadolibre.com/shipments/" + encodeURIComponent(sid), { headers: { Authorization: "Bearer " + tok.access_token, "x-format-new": "true" }, signal: AbortSignal.timeout(9000) });
+              const sj = await sr.json();
+              lt = (sj && sj.logistic_type) || (sj && sj.logistic && sj.logistic.type) || "";
+            } catch (e) {}
+          }
+          lt = lt || "desconocido";
+          byType[lt] = (byType[lt] || 0) + 1;
+          const isFlex = /self_service|flex/i.test(lt);
+          if (isFlex && flexSample.length < 15) {
+            const qty = (o.order_items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+            flexSample.push({ date: (o.date_created || "").slice(0, 10), qty: qty, status: o.status || "" });
+          }
+        }
+        offset += 50; guard++;
+      } while (offset < total && guard < 12);
+      res.status(200).json({ ok: true, total: total, checked: checked, byType: byType, flexSample: flexSample });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   if (action === "ml_orders") {
     const tok = await mlToken();
     if (!tok || !tok.user_id) { res.status(200).json({ ok: false, error: "no-conectado" }); return; }
