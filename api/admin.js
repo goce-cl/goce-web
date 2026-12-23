@@ -966,18 +966,14 @@ module.exports = async (req, res) => {
       } while (scroll && ids.length < 400 && guard < 10);
       if (dbg) { res.status(200).json({ ok: false, debug: dbg }); return; }
       const items = [];
-      for (let i = 0; i < ids.length; i += 20) {
-        const batch = ids.slice(i, i + 20).join(",");
-        const g = await jget("https://api.mercadolibre.com/items?ids=" + batch + "&attributes=id,title,status,available_quantity,variations");
-        if (!Array.isArray(g.json)) { res.status(200).json({ ok: false, debug: { step: "multiget", status: g.status, snippet: String(g.text || "").slice(0, 200) } }); return; }
-        g.json.forEach(function (x) {
-          const b = x && x.body; if (!b) return;
-          const vars = Array.isArray(b.variations) ? b.variations.map(function (v) {
-            const attrs = (Array.isArray(v.attribute_combinations) ? v.attribute_combinations.map(function (a) { return a.value_name || ""; }).join(" ") : "");
-            return { available_quantity: Number(v.available_quantity) || 0, attrs: attrs };
-          }) : [];
-          items.push({ id: b.id, title: b.title || "", status: b.status || "", available_quantity: Number(b.available_quantity) || 0, variations: vars });
-        });
+      for (let i = 0; i < ids.length && i < 60; i++) {
+        const g = await jget("https://api.mercadolibre.com/items/" + encodeURIComponent(ids[i]) + "?attributes=id,title,status,available_quantity,variations");
+        const b = g.json; if (!b || !b.id) continue;
+        const vars = Array.isArray(b.variations) ? b.variations.map(function (v) {
+          const attrs = (Array.isArray(v.attribute_combinations) ? v.attribute_combinations.map(function (a) { return a.value_name || ""; }).join(" ") : "");
+          return { available_quantity: Number(v.available_quantity) || 0, attrs: attrs };
+        }) : [];
+        items.push({ id: b.id, title: b.title || "", status: b.status || "", available_quantity: Number(b.available_quantity) || 0, variations: vars });
       }
       res.status(200).json({ ok: true, count: items.length, items: items });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
