@@ -566,6 +566,34 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- insert puntual (uso unico, token). ---
+  if (action === "pedidos_import") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(500).json({ ok: false, error: "sin-supabase" }); return; }
+    const S = function (v, n) { return String(v == null ? "" : v).slice(0, n); };
+    try {
+      let ins = Array.isArray(body.insert) ? body.insert : [];
+      ins = ins.slice(0, 50).map(function (p) {
+        return {
+          order_id: S(p.order_id, 80), detalle: S(p.detalle, 300), items: S(p.items, 200),
+          envio: S(p.envio, 40), total: Math.round(Number(p.total) || 0),
+          estado: (/pag/i.test(p.estado) ? "pagado" : "pendiente"),
+          nombre: S(p.nombre, 120), rut: S(p.rut, 30), telefono: S(p.telefono, 40),
+          email: S(p.email, 120), direccion: S(p.direccion, 200), comuna: S(p.comuna, 80),
+          region: S(p.region, 80), paid_at: p.paid_at ? S(p.paid_at, 40) : null
+        };
+      }).filter(function (p) { return p.order_id; });
+      if (!ins.length) { res.status(200).json({ ok: false, error: "sin-filas" }); return; }
+      const r = await fetch(SB + "/rest/v1/pedidos", {
+        method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify(ins), signal: AbortSignal.timeout(15000)
+      });
+      res.status(200).json({ ok: r.status < 300, status: r.status, inserted: r.status < 300 ? ins.length : 0, resp: r.status < 300 ? "" : (await r.text()).slice(0, 300) });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   // --- gastos externos (fuera de MP): persistidos PRIVADOS en Supabase (tabla config, clave admin_gastos).
   //     El endpoint público /api/config nunca expone claves admin_*. ---
   if (action === "gastos_list") {
