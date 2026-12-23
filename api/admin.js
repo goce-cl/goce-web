@@ -566,6 +566,21 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // pedido_set_payment: TEMPORAL. Pone payment_id en un pedido puntual (el de Enrique sin OrderID). Token.
+  if (action === "pedido_set_payment") {
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: false, error: "sin-supabase" }); return; }
+    const oid = (body && body.order_id) || "", pid = (body && body.payment_id) || "";
+    if (!oid || !pid) { res.status(200).json({ ok: false, error: "faltan datos" }); return; }
+    try {
+      const r = await fetch(SB + "/rest/v1/pedidos?order_id=eq." + encodeURIComponent(oid),
+        { method: "PATCH", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify({ payment_id: String(pid) }), signal: AbortSignal.timeout(8000) });
+      const rows = await r.json();
+      res.status(200).json({ ok: r.ok, status: r.status, rows: rows });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   // --- stock_extra_get: centros manuales (MiMarket, etc.) guardados PRIVADOS en config. ---
   if (action === "stock_extra_get") {
     let mimarket = { suave: 0, extrahot: 0 };
