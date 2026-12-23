@@ -566,62 +566,6 @@ module.exports = async (req, res) => {
     return;
   }
 
-  // --- IMPORTACION puntual del historico (Google Sheet -> Supabase). Protegido por token.
-  //     insert = inserta filas nuevas; update = parchea por order_id; delete = borra por order_id exacto. ---
-  if (action === "pedidos_import") {
-    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
-    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-    if (!SB || !KEY) { res.status(500).json({ ok: false, error: "sin-supabase" }); return; }
-    const H = { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" };
-    const out = { ok: true, inserted: 0, updated: 0, deleted: 0, errors: [] };
-    const S = function (v, n) { return String(v == null ? "" : v).slice(0, n); };
-    try {
-      let ins = Array.isArray(body.insert) ? body.insert : [];
-      ins = ins.slice(0, 2000).map(function (p) {
-        return {
-          order_id: S(p.order_id, 80), detalle: S(p.detalle, 300), items: S(p.items, 200),
-          envio: S(p.envio, 40), total: Math.round(Number(p.total) || 0),
-          estado: (/pag/i.test(p.estado) ? "pagado" : "pendiente"),
-          nombre: S(p.nombre, 120), rut: S(p.rut, 30), telefono: S(p.telefono, 40),
-          email: S(p.email, 120), direccion: S(p.direccion, 200), comuna: S(p.comuna, 80),
-          region: S(p.region, 80), paid_at: p.paid_at ? S(p.paid_at, 40) : null
-        };
-      }).filter(function (p) { return p.order_id; });
-      if (ins.length) {
-        const r = await fetch(SB + "/rest/v1/pedidos", {
-          method: "POST", headers: Object.assign({}, H, { Prefer: "return=minimal" }),
-          body: JSON.stringify(ins), signal: AbortSignal.timeout(20000)
-        });
-        if (r.status < 300) out.inserted = ins.length;
-        else { out.ok = false; out.errors.push("insert:" + r.status + ":" + (await r.text()).slice(0, 300)); }
-      }
-      const ups = Array.isArray(body.update) ? body.update : [];
-      for (const u of ups.slice(0, 200)) {
-        const oid = S(u.order_id, 80); if (!oid) continue;
-        const patch = {};
-        if (u.estado != null) patch.estado = (/pag/i.test(u.estado) ? "pagado" : "pendiente");
-        if (u.payment_id != null) patch.payment_id = S(u.payment_id, 40);
-        if (u.paid_at != null) patch.paid_at = S(u.paid_at, 40);
-        if (!Object.keys(patch).length) continue;
-        const r = await fetch(SB + "/rest/v1/pedidos?order_id=eq." + encodeURIComponent(oid), {
-          method: "PATCH", headers: Object.assign({}, H, { Prefer: "return=minimal" }),
-          body: JSON.stringify(patch), signal: AbortSignal.timeout(10000)
-        });
-        if (r.status < 300) out.updated++; else out.errors.push("update:" + oid + ":" + r.status);
-      }
-      let dels = Array.isArray(body.delete) ? body.delete.map(function (x) { return S(x, 80); }).filter(Boolean) : [];
-      for (const oid of dels.slice(0, 50)) {
-        const r = await fetch(SB + "/rest/v1/pedidos?order_id=eq." + encodeURIComponent(oid), {
-          method: "DELETE", headers: Object.assign({}, H, { Prefer: "return=minimal" }),
-          signal: AbortSignal.timeout(10000)
-        });
-        if (r.status < 300) out.deleted++; else out.errors.push("delete:" + oid + ":" + r.status);
-      }
-      res.status(200).json(out);
-    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e), partial: out }); }
-    return;
-  }
-
   // --- gastos externos (fuera de MP): persistidos PRIVADOS en Supabase (tabla config, clave admin_gastos).
   //     El endpoint público /api/config nunca expone claves admin_*. ---
   if (action === "gastos_list") {
