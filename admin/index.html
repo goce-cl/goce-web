@@ -670,6 +670,7 @@
         <b>🛒 Mercado Libre</b> (leído en vivo desde ML, Full — baja solo en cada venta de ML) y <b>🏪 MiMarket</b> (lo ajustas a mano acá).
         Cada <b>Pack</b> de ML lleva 1 Original + 1 Extra Hot. 🔴 = quedan <b>10 o menos</b> (hora de reponer).
         Oxford y MiMarket los editas con <b>✏️ Editar stock a mano</b>: "Fijar" pone el número exacto, "+ Agregar" suma (ej: cociné 24).
+        Las ventas de ML <b>despachadas desde Oxford</b> (no-Full) se <b>restan solas de Oxford</b> cada vez que abres esta sección.
       </div>
     </div>
 
@@ -2711,15 +2712,21 @@
     if(stLoading) return; stLoading = true;
     $("st-status").textContent = "Cargando…";
     Promise.all([
+      fetch(API + "?action=ml_oxford_sync", { headers: auth() }).then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; }),
       fetch("/api/stock").then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; }),
       fetch(API + "?action=ml_stock", { headers: auth() }).then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; }),
       fetch(API + "?action=stock_extra_get", { headers: auth() }).then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; })
     ]).then(function(res){
       stLoading = false;
-      var ox = (res[0] && res[0].ok && res[0].stock) ? res[0].stock : null;
-      var okML = !!(res[1] && res[1].ok && res[1].items);
-      var mm = (res[2] && res[2].ok && res[2].mimarket) ? res[2].mimarket : { suave:0, extrahot:0 };
-      STOCK = { ox: ox, ml: okML ? res[1].items : null, mlErr: !okML, mm: mm };
+      var sync = res[0];
+      // Oxford: preferimos el número que devuelve el sync (ya con el descuento aplicado), si no, /api/stock
+      var ox = null;
+      if(sync && sync.ok && sync.oxford) ox = { suave:{ stock: sync.oxford.suave }, extrahot:{ stock: sync.oxford.extrahot } };
+      else if(res[1] && res[1].ok && res[1].stock) ox = res[1].stock;
+      var okML = !!(res[2] && res[2].ok && res[2].items);
+      var mm = (res[3] && res[3].ok && res[3].mimarket) ? res[3].mimarket : { suave:0, extrahot:0 };
+      var applied = (sync && sync.ok && sync.applied) ? sync.applied : null;
+      STOCK = { ox: ox, ml: okML ? res[2].items : null, mlErr: !okML, mm: mm, applied: applied };
       $("st-status").textContent = "";
       renderStock();
     });
@@ -2762,6 +2769,13 @@
     if(mmS<=STLOW) al.push("Original · MiMarket ("+mmS+")");
     if(mmE<=STLOW) al.push("Extra Hot · MiMarket ("+mmE+")");
     var h = '';
+    var ap = STOCK.applied;
+    if(ap && ((Number(ap.suave)||0) + (Number(ap.extrahot)||0) > 0)){
+      var partes = [];
+      if(ap.suave>0) partes.push(ap.suave+" Original");
+      if(ap.extrahot>0) partes.push(ap.extrahot+" Extra Hot");
+      h += '<div class="prodkpi" style="border-color:#0a7;background:rgba(0,170,119,.06);margin-bottom:12px"><div class="k" style="color:#0a7">📦 Resté de Oxford</div><div class="s">'+esc(partes.join(" + "))+' por venta(s) de ML despachadas desde Oxford.</div></div>';
+    }
     if(al.length) h += '<div class="prodkpi" style="border-color:#c0392b;background:rgba(192,57,43,.06);margin-bottom:12px"><div class="k" style="color:#c0392b">🔴 Reponer pronto</div><div class="s">'+al.map(esc).join(" · ")+'</div></div>';
     else h += '<div class="prodkpi" style="margin-bottom:12px"><div class="k" style="color:#1a7f37">✅ Stock OK</div><div class="s">nada bajo el mínimo de '+STLOW+' botellas</div></div>';
     h += '<div class="tablewrap"><div class="thead"><h3>Stock por sabor</h3><span class="mini">🏭 Oxford + 🛒 Merc. Libre + 🏪 MiMarket</span></div>'

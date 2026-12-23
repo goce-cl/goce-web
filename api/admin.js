@@ -961,13 +961,22 @@ module.exports = async (req, res) => {
 
   // ml_orders: trae las órdenes reales de ML (solo título, cantidad y variación de cada ítem;
   //            NUNCA datos del comprador) y las devuelve en un mapa por id de orden.
-  // ml_flex_check: TEMPORAL. Clasifica las ventas de ML por tipo de envío (Full vs Flex). Solo logistic_type/fecha/cantidad, sin datos del comprador.
-  if (action === "ml_flex_check") {
+  // ml_oxford_sync: descuenta de Oxford las ventas de ML que se despachan DESDE Oxford (no-Full).
+  //   Idempotente: guarda en config (admin_ml_ox_done) los ids de orden ya procesados -> nunca resta dos veces.
+  //   Primera corrida: marca todo lo actual como "visto" y NO resta nada (no toca el histórico ya contado a mano).
+  if (action === "ml_oxford_sync") {
     const tok = await mlToken();
     if (!tok || !tok.user_id) { res.status(200).json({ ok: false, error: "no-conectado" }); return; }
-    const dias = Math.min(400, Math.max(1, parseInt((req.query && req.query.dias) || "400", 10) || 400));
-    const from = new Date(Date.now() - dias * 86400000).toISOString();
-    const byType = {}; const flexSample = []; let offset = 0, guard = 0, total = 0, checked = 0, shipCalls = 0;
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: false, error: "sin-supabase" }); return; }
+    const Hsb = { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" };
+    let st = { init: 0, ids: [] };
+    try { const raw = await sbGet("admin_ml_ox_done"); if (raw) st = JSON.parse(raw) || st; } catch (e) {}
+    const firstRun = !st.init;
+    const seen = {}; (st.ids || []).forEach(function (id) { seen[id] = 1; });
+    const from = new Date(Date.now() - 60 * 86400000).toISOString();  // ventana de 60 días
+    let offset = 0, guard = 0, total = 0, shipCalls = 0;
+    const addedIds = []; let totS = 0, totE = 0, flexCount = 0;
     try {
       do {
         const url = "https://api.mercadolibre.com/orders/search?seller=" + encodeURIComponent(tok.user_id)
@@ -977,31 +986,49 @@ module.exports = async (req, res) => {
         if (!j || !Array.isArray(j.results)) break;
         total = (j.paging && j.paging.total) || 0;
         for (const o of j.results) {
-          checked++;
+          const oid = String(o.id);
+          if (seen[oid]) continue;
+          if (firstRun) { seen[oid] = 1; addedIds.push(oid); continue; }  // baseline: todo lo actual = visto, no restar
+          if ((o.status || "") !== "paid") continue;                      // aún no confirmada: reevaluar luego
           let lt = (o.shipping && o.shipping.logistic_type) ? o.shipping.logistic_type : "";
           const sid = (o.shipping && o.shipping.id) ? String(o.shipping.id) : "";
-          let shipStatus = "", mode = "";
-          if (!lt && sid && shipCalls < 100) {
+          if (!lt && sid && shipCalls < 40) {
             shipCalls++;
             try {
               const sr = await fetch("https://api.mercadolibre.com/shipments/" + encodeURIComponent(sid), { headers: { Authorization: "Bearer " + tok.access_token, "x-format-new": "true" }, signal: AbortSignal.timeout(9000) });
-              const sj = await sr.json();
-              lt = (sj && sj.logistic_type) || (sj && sj.logistic && sj.logistic.type) || "";
-              shipStatus = (sj && sj.status) || "";
-              mode = (sj && sj.mode) || "";
+              const sj = await sr.json(); lt = (sj && sj.logistic_type) || "";
             } catch (e) {}
           }
-          lt = lt || "desconocido";
-          byType[lt] = (byType[lt] || 0) + 1;
-          const noFull = lt !== "fulfillment";
-          if (noFull && flexSample.length < 20) {
-            const qty = (o.order_items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0);
-            flexSample.push({ date: (o.date_created || "").slice(0, 10), qty: qty, oStatus: o.status || "", shipStatus: shipStatus, lt: lt, mode: mode, hadShip: !!sid });
-          }
+          if (!lt) continue;                       // indeterminado: no marcar, reevaluar luego
+          seen[oid] = 1; addedIds.push(oid);
+          if (lt === "fulfillment") continue;      // Full: sale de ML, no toca Oxford
+          let s = 0, e = 0;
+          (o.order_items || []).forEach(function (it) {
+            const t = ((it.item && it.item.title) || "").toLowerCase(), q = Number(it.quantity) || 0;
+            if (t.indexOf("pack") !== -1) { s += q; e += q; }
+            else if (t.indexOf("extra") !== -1) e += q;
+            else if (t.indexOf("original") !== -1) s += q;
+          });
+          if (s || e) { totS += s; totE += e; flexCount++; }
         }
         offset += 50; guard++;
       } while (offset < total && guard < 12);
-      res.status(200).json({ ok: true, total: total, checked: checked, byType: byType, flexSample: flexSample });
+
+      if (!firstRun) {
+        if (totS > 0) { try { await fetch(SB + "/rest/v1/rpc/descontar_stock", { method: "POST", headers: Hsb, body: JSON.stringify({ p_id: "suave", p_qty: totS }), signal: AbortSignal.timeout(8000) }); } catch (e) {} }
+        if (totE > 0) { try { await fetch(SB + "/rest/v1/rpc/descontar_stock", { method: "POST", headers: Hsb, body: JSON.stringify({ p_id: "extrahot", p_qty: totE }), signal: AbortSignal.timeout(8000) }); } catch (e) {} }
+      }
+      let ids = (st.ids || []).concat(addedIds);
+      if (ids.length > 1500) ids = ids.slice(ids.length - 1500);
+      await sbSet("admin_ml_ox_done", JSON.stringify({ init: 1, ids: ids }));
+
+      let oxford = null;
+      try {
+        const sr = await fetch(SB + "/rest/v1/stock?select=id,stock", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(6000) });
+        const rows = await sr.json(); const mm = {}; if (Array.isArray(rows)) rows.forEach(function (x) { mm[x.id] = Math.max(0, parseInt(x.stock, 10) || 0); });
+        oxford = { suave: mm.suave || 0, extrahot: mm.extrahot || 0 };
+      } catch (e) {}
+      res.status(200).json({ ok: true, init: firstRun, flexCount: firstRun ? 0 : flexCount, applied: { suave: firstRun ? 0 : totS, extrahot: firstRun ? 0 : totE }, oxford: oxford });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }
