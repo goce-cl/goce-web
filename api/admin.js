@@ -551,6 +551,21 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- pedidos de la tienda goce.cl: lee la tabla `pedidos` de Supabase (la misma que llena el
+  //     checkout y que se espeja al Google Sheet de Enrique). Solo lectura, token requerido. ---
+  if (action === "pedidos") {
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: true, pedidos: [] }); return; }
+    try {
+      const sel = "order_id,detalle,items,envio,total,estado,nombre,telefono,email,direccion,comuna,region,payment_id,paid_at";
+      const r = await fetch(SB + "/rest/v1/pedidos?select=" + encodeURIComponent(sel) + "&order=order_id.desc&limit=5000",
+        { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(12000) });
+      const rows = await r.json();
+      res.status(200).json({ ok: Array.isArray(rows), pedidos: Array.isArray(rows) ? rows : [] });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e), pedidos: [] }); }
+    return;
+  }
+
   // --- gastos externos (fuera de MP): persistidos PRIVADOS en Supabase (tabla config, clave admin_gastos).
   //     El endpoint público /api/config nunca expone claves admin_*. ---
   if (action === "gastos_list") {
