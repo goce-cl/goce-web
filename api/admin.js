@@ -944,6 +944,40 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // ml_stock: stock disponible en Mercado Libre por publicación/variación. Solo cantidades (nunca datos de compradores).
+  if (action === "ml_stock") {
+    const tok = await mlToken();
+    if (!tok || !tok.user_id) { res.status(200).json({ ok: false, error: "no-conectado" }); return; }
+    try {
+      let ids = [], scroll = null, guard = 0;
+      do {
+        const u = "https://api.mercadolibre.com/users/" + encodeURIComponent(tok.user_id) + "/items/search?limit=100&search_type=scan" + (scroll ? "&scroll_id=" + encodeURIComponent(scroll) : "");
+        const r = await fetch(u, { headers: { Authorization: "Bearer " + tok.access_token }, signal: AbortSignal.timeout(12000) });
+        const j = await r.json();
+        if (!j || !Array.isArray(j.results)) break;
+        ids = ids.concat(j.results);
+        scroll = j.scroll_id || null;
+        guard++;
+      } while (scroll && ids.length < 400 && guard < 10);
+      const items = [];
+      for (let i = 0; i < ids.length; i += 20) {
+        const batch = ids.slice(i, i + 20).join(",");
+        const r = await fetch("https://api.mercadolibre.com/items?ids=" + batch + "&attributes=id,title,status,available_quantity,variations", { headers: { Authorization: "Bearer " + tok.access_token }, signal: AbortSignal.timeout(12000) });
+        const arr = await r.json();
+        if (Array.isArray(arr)) arr.forEach(function (x) {
+          const b = x && x.body; if (!b) return;
+          const vars = Array.isArray(b.variations) ? b.variations.map(function (v) {
+            const attrs = (Array.isArray(v.attribute_combinations) ? v.attribute_combinations.map(function (a) { return a.value_name || ""; }).join(" ") : "");
+            return { available_quantity: Number(v.available_quantity) || 0, attrs: attrs };
+          }) : [];
+          items.push({ id: b.id, title: b.title || "", status: b.status || "", available_quantity: Number(b.available_quantity) || 0, variations: vars });
+        });
+      }
+      res.status(200).json({ ok: true, count: items.length, items: items });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   // ml_shipment: costos de envío REALES de una orden de ML (bruto, lo que paga el cliente,
   //              lo que paga GOCE y el descuento/subsidio de ML). Solo montos, sin datos del comprador.
   if (action === "ml_shipment") {
