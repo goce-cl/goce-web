@@ -453,6 +453,7 @@
     <div class="navitem" data-tab="ventas"><span class="dot"></span>Métricas de venta</div>
     <div class="navitem" data-tab="cupones"><span class="dot"></span>Cupones</div>
     <div class="side-group">Página web</div>
+    <div class="navitem" data-tab="stock"><span class="dot"></span>Stock</div>
     <div class="navitem" data-tab="pedidos"><span class="dot"></span>Pedidos</div>
     <div class="navitem" data-tab="web"><span class="dot"></span>Métricas página web</div>
     <div class="navitem" data-tab="juego"><span class="dot"></span>Ranking del juego</div>
@@ -658,6 +659,19 @@
     </div>
 
     <!-- ---- PANE PEDIDOS (tienda web) ---- -->
+    <div class="pane" id="pane-stock">
+      <div class="prodhead">
+        <button class="gadd" id="st-refresh" style="width:auto;margin:0;padding:12px 18px">↻ Actualizar</button>
+        <span class="mini" id="st-status"></span>
+      </div>
+      <div id="stockBox"></div>
+      <div class="note">
+        Stock por sabor en tus <b>dos bodegas</b>: <b>Oxford</b> (tu tienda goce.cl — baja solo en cada venta web) y
+        <b>Mercado Libre</b> (leído en vivo desde ML — baja solo en cada venta de ML). Cada <b>Pack</b> de ML lleva 1 Original + 1 Extra Hot.
+        🔴 = quedan <b>10 o menos</b> (hora de reponer). El número de Oxford lo ajusta Enrique en la pestaña "Stock" del Google Sheet.
+      </div>
+    </div>
+
     <div class="pane" id="pane-pedidos">
       <div class="prodhead">
         <button class="gadd" id="ped-refresh" style="width:auto;margin:0;padding:12px 18px">↻ Actualizar</button>
@@ -2690,6 +2704,68 @@
       .then(function(r){ return r.json(); }).then(function(d){ if(d && d.ok){ JLISTA = d.lista; renderJuego(); $("j-status").textContent = "Borrado."; } else $("j-status").textContent = "No se pudo borrar."; });
   });
 
+  // ===================== STOCK (Oxford + Mercado Libre) =====================
+  var STOCK = null, stLoading = false, STLOW = 10;
+  function cargarStock(){
+    if(stLoading) return; stLoading = true;
+    $("st-status").textContent = "Cargando…";
+    Promise.all([
+      fetch("/api/stock").then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; }),
+      fetch(API + "?action=ml_stock", { headers: auth() }).then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; })
+    ]).then(function(res){
+      stLoading = false;
+      var ox = (res[0] && res[0].ok && res[0].stock) ? res[0].stock : null;
+      var okML = !!(res[1] && res[1].ok && res[1].items);
+      STOCK = { ox: ox, ml: okML ? res[1].items : null, mlErr: !okML };
+      $("st-status").textContent = "";
+      renderStock();
+    });
+  }
+  function mlClasif(items){
+    var o = { suave:0, extra:0, pack:0 };
+    (items||[]).forEach(function(it){
+      var t = (it.title||"").toLowerCase(), q = Number(it.available_quantity)||0;
+      if(t.indexOf("pack")!==-1) o.pack += q;
+      else if(t.indexOf("extra")!==-1) o.extra += q;
+      else if(t.indexOf("original")!==-1) o.suave += q;
+    });
+    return o;
+  }
+  function renderStock(){
+    var box = $("stockBox"); if(!box || !STOCK) return;
+    var ox = STOCK.ox || {}, err = STOCK.mlErr;
+    var oxS = ox.suave ? Number(ox.suave.stock)||0 : 0;
+    var oxE = ox.extrahot ? Number(ox.extrahot.stock)||0 : 0;
+    var m = mlClasif(STOCK.ml);
+    var totS = oxS + (err?0:(m.suave + m.pack)), totE = oxE + (err?0:(m.extra + m.pack));
+    function cell(n){ var low = n<=STLOW; return '<td class="r" style="font-weight:700;'+(low?'color:#c0392b':'')+'">'+(low?'🔴 ':'')+n+'</td>'; }
+    function mlcell(n){ return err ? '<td class="r" style="color:var(--dim)">—</td>' : cell(n); }
+    var al = [];
+    if(oxS<=STLOW) al.push("Original · Oxford ("+oxS+")");
+    if(oxE<=STLOW) al.push("Extra Hot · Oxford ("+oxE+")");
+    if(!err){ if(m.suave<=STLOW) al.push("Original · ML ("+m.suave+")"); if(m.extra<=STLOW) al.push("Extra Hot · ML ("+m.extra+")"); if(m.pack<=STLOW) al.push("Packs · ML ("+m.pack+")"); }
+    var h = '';
+    if(al.length) h += '<div class="prodkpi" style="border-color:#c0392b;background:rgba(192,57,43,.06);margin-bottom:12px"><div class="k" style="color:#c0392b">🔴 Reponer pronto</div><div class="s">'+al.map(esc).join(" · ")+'</div></div>';
+    else h += '<div class="prodkpi" style="margin-bottom:12px"><div class="k" style="color:#1a7f37">✅ Stock OK</div><div class="s">nada bajo el mínimo de '+STLOW+' botellas</div></div>';
+    h += '<div class="tablewrap"><div class="thead"><h3>Stock por sabor</h3><span class="mini">🏭 Oxford + 🛒 Mercado Libre</span></div>'
+      + '<div class="scroll"><table><thead><tr><th>Sabor</th><th class="r">🏭 Oxford</th><th class="r">🛒 Merc. Libre</th><th class="r">Total</th></tr></thead><tbody>'
+      + '<tr><td><b>Original</b><div class="submeta">Hot Honey Original</div></td>'+cell(oxS)+mlcell(m.suave+m.pack)+'<td class="r" style="font-weight:700;color:var(--ok)">'+totS+'</td></tr>'
+      + '<tr><td><b>Extra Hot</b><div class="submeta">Hot Honey Extra Hot</div></td>'+cell(oxE)+mlcell(m.extra+m.pack)+'<td class="r" style="font-weight:700;color:var(--ok)">'+totE+'</td></tr>'
+      + '</tbody></table></div></div>';
+    if(!err){
+      h += '<div class="tablewrap" style="margin-top:12px"><div class="thead"><h3>🛒 Detalle Mercado Libre</h3><span class="mini">como están publicados</span></div>'
+        + '<div class="scroll"><table><thead><tr><th>Publicación</th><th class="r">Disponibles</th></tr></thead><tbody>'
+        + '<tr><td>Original (suelto)</td>'+cell(m.suave)+'</tr>'
+        + '<tr><td>Extra Hot (suelto)</td>'+cell(m.extra)+'</tr>'
+        + '<tr><td>Pack (1 Original + 1 Extra Hot)</td>'+cell(m.pack)+'</tr>'
+        + '</tbody></table></div></div>'
+        + '<div class="mini" style="color:var(--dim);margin-top:8px">Cada Pack ocupa 1 botella de cada sabor — por eso en la tabla de arriba los packs se suman a ambos sabores.</div>';
+    } else {
+      h += '<div class="note" style="margin-top:10px">⚠️ No pude leer Mercado Libre en este momento (puede ser la conexión con ML). Muestro solo Oxford. Prueba <b>↻ Actualizar</b>.</div>';
+    }
+    box.innerHTML = h;
+  }
+
   // ===================== PEDIDOS (tienda web) =====================
   var PEDIDOS = null, pedLoading = false, pedFiltro = "todos", pedBusca = "";
   function cargarPedidos(){
@@ -2866,11 +2942,13 @@
       if(tab==="ventas") renderVentas();
       if(tab==="cupones" && !CUPONES) cargarCupones();
       if(tab==="pedidos" && !PEDIDOS) cargarPedidos();
+      if(tab==="stock" && !STOCK && !stLoading) cargarStock();
       if(tab==="juego") cargarJuego();
     });
   });
   (function(){ var rb=$("ped-refresh"); if(rb) rb.addEventListener("click", function(){ PEDIDOS=null; cargarPedidos(); });
     var sb=$("ped-buscar"); if(sb) sb.addEventListener("input", function(){ pedBusca=this.value; if(PEDIDOS) renderPedidos(); }); })();
+  (function(){ var rb=$("st-refresh"); if(rb) rb.addEventListener("click", function(){ STOCK=null; cargarStock(); }); })();
   $("ads-refresh").addEventListener("click", cargarMetaAds);
   $("ads-preset").addEventListener("change", cargarMetaAds);
   $("metaadsBox").addEventListener("click", function(e){
