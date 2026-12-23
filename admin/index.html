@@ -666,9 +666,10 @@
       </div>
       <div id="stockBox"></div>
       <div class="note">
-        Stock por sabor en tus <b>dos bodegas</b>: <b>Oxford</b> (tu tienda goce.cl — baja solo en cada venta web) y
-        <b>Mercado Libre</b> (leído en vivo desde ML — baja solo en cada venta de ML). Cada <b>Pack</b> de ML lleva 1 Original + 1 Extra Hot.
-        🔴 = quedan <b>10 o menos</b> (hora de reponer). El número de Oxford lo ajusta Enrique en la pestaña "Stock" del Google Sheet.
+        Stock por sabor en tus <b>3 centros</b>: <b>🏭 Oxford</b> (bodega propia — baja solo en cada venta web),
+        <b>🛒 Mercado Libre</b> (leído en vivo desde ML, Full — baja solo en cada venta de ML) y <b>🏪 MiMarket</b> (lo ajustas a mano acá).
+        Cada <b>Pack</b> de ML lleva 1 Original + 1 Extra Hot. 🔴 = quedan <b>10 o menos</b> (hora de reponer).
+        Oxford y MiMarket los editas con <b>✏️ Editar stock a mano</b>: "Fijar" pone el número exacto, "+ Agregar" suma (ej: cociné 24).
       </div>
     </div>
 
@@ -2711,59 +2712,104 @@
     $("st-status").textContent = "Cargando…";
     Promise.all([
       fetch("/api/stock").then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; }),
-      fetch(API + "?action=ml_stock", { headers: auth() }).then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; })
+      fetch(API + "?action=ml_stock", { headers: auth() }).then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; }),
+      fetch(API + "?action=stock_extra_get", { headers: auth() }).then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; })
     ]).then(function(res){
       stLoading = false;
       var ox = (res[0] && res[0].ok && res[0].stock) ? res[0].stock : null;
       var okML = !!(res[1] && res[1].ok && res[1].items);
-      STOCK = { ox: ox, ml: okML ? res[1].items : null, mlErr: !okML };
+      var mm = (res[2] && res[2].ok && res[2].mimarket) ? res[2].mimarket : { suave:0, extrahot:0 };
+      STOCK = { ox: ox, ml: okML ? res[1].items : null, mlErr: !okML, mm: mm };
       $("st-status").textContent = "";
       renderStock();
     });
   }
   function mlClasif(items){
-    var o = { suave:0, extra:0, pack:0 };
+    var o = { suave:0, extra:0, pack:0, flex:0 };
     (items||[]).forEach(function(it){
       var t = (it.title||"").toLowerCase(), q = Number(it.available_quantity)||0;
+      var full = (it.logistic_type||"") === "fulfillment";
+      if(!full){ o.flex += q; return; }  // "envío desde Oxford": esas botellas son de Oxford, no se suman a ML
       if(t.indexOf("pack")!==-1) o.pack += q;
       else if(t.indexOf("extra")!==-1) o.extra += q;
       else if(t.indexOf("original")!==-1) o.suave += q;
     });
     return o;
   }
+  function stockSet(id, payload){
+    var msg = $("st-edit-msg"); if(msg) msg.textContent = "Guardando…";
+    fetch(API + "?action=stock_set", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify(Object.assign({ id:id }, payload)) })
+      .then(function(r){ return r.json(); }).then(function(d){
+        if(d && d.ok){ STOCK=null; cargarStock(); }
+        else if(msg) msg.textContent = "No se pudo guardar. Intenta de nuevo.";
+      }).catch(function(){ if(msg) msg.textContent = "No se pudo guardar. Intenta de nuevo."; });
+  }
   function renderStock(){
     var box = $("stockBox"); if(!box || !STOCK) return;
-    var ox = STOCK.ox || {}, err = STOCK.mlErr;
+    var ox = STOCK.ox || {}, err = STOCK.mlErr, mm = STOCK.mm || { suave:0, extrahot:0 };
     var oxS = ox.suave ? Number(ox.suave.stock)||0 : 0;
     var oxE = ox.extrahot ? Number(ox.extrahot.stock)||0 : 0;
+    var mmS = Number(mm.suave)||0, mmE = Number(mm.extrahot)||0;
     var m = mlClasif(STOCK.ml);
-    var totS = oxS + (err?0:(m.suave + m.pack)), totE = oxE + (err?0:(m.extra + m.pack));
+    var mlS = m.suave + m.pack, mlE = m.extra + m.pack;
+    var totS = oxS + mmS + (err?0:mlS), totE = oxE + mmE + (err?0:mlE);
     function cell(n){ var low = n<=STLOW; return '<td class="r" style="font-weight:700;'+(low?'color:#c0392b':'')+'">'+(low?'🔴 ':'')+n+'</td>'; }
     function mlcell(n){ return err ? '<td class="r" style="color:var(--dim)">—</td>' : cell(n); }
     var al = [];
     if(oxS<=STLOW) al.push("Original · Oxford ("+oxS+")");
     if(oxE<=STLOW) al.push("Extra Hot · Oxford ("+oxE+")");
-    if(!err){ if(m.suave<=STLOW) al.push("Original · ML ("+m.suave+")"); if(m.extra<=STLOW) al.push("Extra Hot · ML ("+m.extra+")"); if(m.pack<=STLOW) al.push("Packs · ML ("+m.pack+")"); }
+    if(!err){ if(mlS<=STLOW) al.push("Original · ML ("+mlS+")"); if(mlE<=STLOW) al.push("Extra Hot · ML ("+mlE+")"); }
+    if(mmS<=STLOW) al.push("Original · MiMarket ("+mmS+")");
+    if(mmE<=STLOW) al.push("Extra Hot · MiMarket ("+mmE+")");
     var h = '';
     if(al.length) h += '<div class="prodkpi" style="border-color:#c0392b;background:rgba(192,57,43,.06);margin-bottom:12px"><div class="k" style="color:#c0392b">🔴 Reponer pronto</div><div class="s">'+al.map(esc).join(" · ")+'</div></div>';
     else h += '<div class="prodkpi" style="margin-bottom:12px"><div class="k" style="color:#1a7f37">✅ Stock OK</div><div class="s">nada bajo el mínimo de '+STLOW+' botellas</div></div>';
-    h += '<div class="tablewrap"><div class="thead"><h3>Stock por sabor</h3><span class="mini">🏭 Oxford + 🛒 Mercado Libre</span></div>'
-      + '<div class="scroll"><table><thead><tr><th>Sabor</th><th class="r">🏭 Oxford</th><th class="r">🛒 Merc. Libre</th><th class="r">Total</th></tr></thead><tbody>'
-      + '<tr><td><b>Original</b><div class="submeta">Hot Honey Original</div></td>'+cell(oxS)+mlcell(m.suave+m.pack)+'<td class="r" style="font-weight:700;color:var(--ok)">'+totS+'</td></tr>'
-      + '<tr><td><b>Extra Hot</b><div class="submeta">Hot Honey Extra Hot</div></td>'+cell(oxE)+mlcell(m.extra+m.pack)+'<td class="r" style="font-weight:700;color:var(--ok)">'+totE+'</td></tr>'
+    h += '<div class="tablewrap"><div class="thead"><h3>Stock por sabor</h3><span class="mini">🏭 Oxford + 🛒 Merc. Libre + 🏪 MiMarket</span></div>'
+      + '<div class="scroll"><table><thead><tr><th>Sabor</th><th class="r">🏭 Oxford</th><th class="r">🛒 Merc. Libre</th><th class="r">🏪 MiMarket</th><th class="r">Total</th></tr></thead><tbody>'
+      + '<tr><td><b>Original</b><div class="submeta">Hot Honey Original</div></td>'+cell(oxS)+mlcell(mlS)+cell(mmS)+'<td class="r" style="font-weight:700;color:var(--ok)">'+totS+'</td></tr>'
+      + '<tr><td><b>Extra Hot</b><div class="submeta">Hot Honey Extra Hot</div></td>'+cell(oxE)+mlcell(mlE)+cell(mmE)+'<td class="r" style="font-weight:700;color:var(--ok)">'+totE+'</td></tr>'
       + '</tbody></table></div></div>';
+    // editor de centros manuales (Oxford + MiMarket). ML es automático (no se edita).
+    function editorRow(centro, id, nombre, actual){
+      return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+        + '<b style="min-width:84px">'+nombre+'</b>'
+        + '<span class="mini">ahora: <b>'+actual+'</b></span>'
+        + '<input class="in" type="number" min="0" placeholder="nº" data-stin="'+centro+'-'+id+'" style="width:92px;margin:0;padding:8px">'
+        + '<button class="cbtn" data-stset="'+centro+'|'+id+'">Fijar</button>'
+        + '<button class="cbtn" data-stadd="'+centro+'|'+id+'">+ Agregar</button>'
+        + '</div>';
+    }
+    h += '<div class="tablewrap" style="margin-top:12px"><div class="thead"><h3>✏️ Editar stock a mano</h3><span class="mini">cuando cocinas o cuentas · ML es automático</span></div>'
+      + '<div style="padding:10px 12px;display:flex;flex-direction:column;gap:14px">'
+      + '<div><div class="mini" style="color:var(--dim);margin-bottom:6px">🏭 Oxford (bodega propia)</div>'
+      + '<div style="display:flex;flex-direction:column;gap:8px">'+editorRow("oxford","suave","Original",oxS)+editorRow("oxford","extrahot","Extra Hot",oxE)+'</div></div>'
+      + '<div><div class="mini" style="color:var(--dim);margin-bottom:6px">🏪 MiMarket</div>'
+      + '<div style="display:flex;flex-direction:column;gap:8px">'+editorRow("mimarket","suave","Original",mmS)+editorRow("mimarket","extrahot","Extra Hot",mmE)+'</div></div>'
+      + '</div><div class="mini" id="st-edit-msg" style="padding:0 12px 10px;color:var(--dim)">"Fijar" pone el número exacto · "+ Agregar" lo suma al actual (ej: cociné 24).</div></div>';
     if(!err){
-      h += '<div class="tablewrap" style="margin-top:12px"><div class="thead"><h3>🛒 Detalle Mercado Libre</h3><span class="mini">como están publicados</span></div>'
+      h += '<div class="tablewrap" style="margin-top:12px"><div class="thead"><h3>🛒 Detalle Mercado Libre</h3><span class="mini">como están publicados (Full)</span></div>'
         + '<div class="scroll"><table><thead><tr><th>Publicación</th><th class="r">Disponibles</th></tr></thead><tbody>'
         + '<tr><td>Original (suelto)</td>'+cell(m.suave)+'</tr>'
         + '<tr><td>Extra Hot (suelto)</td>'+cell(m.extra)+'</tr>'
         + '<tr><td>Pack (1 Original + 1 Extra Hot)</td>'+cell(m.pack)+'</tr>'
         + '</tbody></table></div></div>'
-        + '<div class="mini" style="color:var(--dim);margin-top:8px">Cada Pack ocupa 1 botella de cada sabor — por eso en la tabla de arriba los packs se suman a ambos sabores.</div>';
+        + '<div class="mini" style="color:var(--dim);margin-top:8px">Cada Pack ocupa 1 botella de cada sabor — por eso en la tabla de arriba los packs se suman a ambos sabores.</div>'
+        + (m.flex>0 ? '<div class="note" style="margin-top:8px">⚠️ Tienes '+m.flex+' unidad(es) en ML con envío desde Oxford — esas son botellas de Oxford, por eso no las sumo a la columna de ML (si no, se contarían dos veces).</div>' : '');
     } else {
-      h += '<div class="note" style="margin-top:10px">⚠️ No pude leer Mercado Libre en este momento (puede ser la conexión con ML). Muestro solo Oxford. Prueba <b>↻ Actualizar</b>.</div>';
+      h += '<div class="note" style="margin-top:10px">⚠️ No pude leer Mercado Libre en este momento (puede ser la conexión con ML). Muestro Oxford y MiMarket. Prueba <b>↻ Actualizar</b>.</div>';
     }
     box.innerHTML = h;
+    box.onclick = function(e){
+      var t = e.target; if(!t || !t.getAttribute) return;
+      var set = t.getAttribute("data-stset"), add = t.getAttribute("data-stadd");
+      var key = set || add; if(!key) return;
+      var parts = key.split("|"), centro = parts[0], id = parts[1];
+      var inp = box.querySelector('[data-stin="'+centro+'-'+id+'"]');
+      var val = inp ? parseInt(inp.value, 10) : NaN;
+      if(isNaN(val)){ var mm2=$("st-edit-msg"); if(mm2) mm2.textContent = "Escribe un número primero."; return; }
+      if(set) stockSet(id, { centro:centro, stock:val });
+      else stockSet(id, { centro:centro, add:val });
+    };
   }
 
   // ===================== PEDIDOS (tienda web) =====================

@@ -566,6 +566,55 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // --- stock_extra_get: centros manuales (MiMarket, etc.) guardados PRIVADOS en config. ---
+  if (action === "stock_extra_get") {
+    let mimarket = { suave: 0, extrahot: 0 };
+    try { const raw = await sbGet("admin_stock_mimarket"); if (raw) { const o = JSON.parse(raw) || {}; mimarket = { suave: parseInt(o.suave, 10) || 0, extrahot: parseInt(o.extrahot, 10) || 0 }; } } catch (e) {}
+    res.status(200).json({ ok: true, mimarket: mimarket });
+    return;
+  }
+
+  // --- stock_set: editar stock manual desde el panel. Protegido por token.
+  //     body: { centro:"oxford"|"mimarket", id:"suave"|"extrahot", stock:N }  (fija)  ó  { ..., add:X } (suma/resta).
+  //     oxford -> tabla "stock" (la que usa la tienda);  mimarket -> config privado (admin_stock_mimarket). ---
+  if (action === "stock_set") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(500).json({ ok: false, error: "sin-supabase" }); return; }
+    const centro = String((body && body.centro) || "oxford").trim();
+    const id = String((body && body.id) || "").trim();
+    if (id !== "suave" && id !== "extrahot") { res.status(400).json({ ok: false, error: "id-invalido" }); return; }
+    try {
+      if (centro === "mimarket") {
+        let obj = {}; try { const raw = await sbGet("admin_stock_mimarket"); if (raw) obj = JSON.parse(raw) || {}; } catch (e) {}
+        let nuevo;
+        if (body.add != null) nuevo = Math.max(0, (parseInt(obj[id], 10) || 0) + Math.round(Number(body.add) || 0));
+        else nuevo = Math.max(0, Math.round(Number(body.stock) || 0));
+        obj[id] = nuevo;
+        await sbSet("admin_stock_mimarket", JSON.stringify({ suave: parseInt(obj.suave, 10) || 0, extrahot: parseInt(obj.extrahot, 10) || 0 }));
+        res.status(200).json({ ok: true, centro: centro, id: id, stock: nuevo });
+        return;
+      }
+      // oxford: tabla stock
+      const H = { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" };
+      let nuevo;
+      if (body.add != null) {
+        const cr = await fetch(SB + "/rest/v1/stock?id=eq." + encodeURIComponent(id) + "&select=stock", { headers: H, signal: AbortSignal.timeout(8000) });
+        const arr = await cr.json();
+        const actual = (Array.isArray(arr) && arr[0]) ? (parseInt(arr[0].stock, 10) || 0) : 0;
+        nuevo = Math.max(0, actual + Math.round(Number(body.add) || 0));
+      } else {
+        nuevo = Math.max(0, Math.round(Number(body.stock) || 0));
+      }
+      const r = await fetch(SB + "/rest/v1/stock?id=eq." + encodeURIComponent(id), {
+        method: "PATCH", headers: Object.assign({}, H, { Prefer: "return=minimal" }),
+        body: JSON.stringify({ stock: nuevo }), signal: AbortSignal.timeout(8000)
+      });
+      res.status(200).json({ ok: r.status < 300, centro: "oxford", id: id, stock: nuevo, status: r.status });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
   // --- gastos externos (fuera de MP): persistidos PRIVADOS en Supabase (tabla config, clave admin_gastos).
   //     El endpoint público /api/config nunca expone claves admin_*. ---
   if (action === "gastos_list") {
