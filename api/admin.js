@@ -980,20 +980,23 @@ module.exports = async (req, res) => {
           checked++;
           let lt = (o.shipping && o.shipping.logistic_type) ? o.shipping.logistic_type : "";
           const sid = (o.shipping && o.shipping.id) ? String(o.shipping.id) : "";
-          if (!lt && sid && shipCalls < 80) {
+          let shipStatus = "", mode = "";
+          if (!lt && sid && shipCalls < 100) {
             shipCalls++;
             try {
               const sr = await fetch("https://api.mercadolibre.com/shipments/" + encodeURIComponent(sid), { headers: { Authorization: "Bearer " + tok.access_token, "x-format-new": "true" }, signal: AbortSignal.timeout(9000) });
               const sj = await sr.json();
               lt = (sj && sj.logistic_type) || (sj && sj.logistic && sj.logistic.type) || "";
+              shipStatus = (sj && sj.status) || "";
+              mode = (sj && sj.mode) || "";
             } catch (e) {}
           }
           lt = lt || "desconocido";
           byType[lt] = (byType[lt] || 0) + 1;
-          const isFlex = /self_service|flex/i.test(lt);
-          if (isFlex && flexSample.length < 15) {
+          const noFull = lt !== "fulfillment";
+          if (noFull && flexSample.length < 20) {
             const qty = (o.order_items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0);
-            flexSample.push({ date: (o.date_created || "").slice(0, 10), qty: qty, status: o.status || "" });
+            flexSample.push({ date: (o.date_created || "").slice(0, 10), qty: qty, oStatus: o.status || "", shipStatus: shipStatus, lt: lt, mode: mode, hadShip: !!sid });
           }
         }
         offset += 50; guard++;
