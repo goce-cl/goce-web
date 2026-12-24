@@ -2911,7 +2911,7 @@
       + row("Entrega", ent)
       + row("Total", clp(Number(x.total)||0))
       + (x.payment_id?row("Pago MP", esc(x.payment_id)):"");
-    return '<div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:10px 12px 12px;font-size:13px;line-height:1.5">'+html+'</div>';
+    return '<div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:10px 12px 12px;font-size:13px;line-height:1.5;overflow-wrap:anywhere">'+html+'</div>';
   }
   function renderPedidos(){
     var box=$("pedidosBox"); if(!box || !PEDIDOS) return;
