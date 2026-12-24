@@ -3014,7 +3014,6 @@
       return { cls:"env", act:"env", txt:"📦 Enviar" };
     }
     if(st.k==="enviado") return { cls:"ent", act:"ent", txt:"🔵 Entregar" };
-    if(st.k==="entregado" && !st.hist) return { cls:"undo", act:"unent", txt:"↩︎" };
     return null;
   }
   function pedSyncBulk(){
