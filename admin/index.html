@@ -3121,10 +3121,11 @@
       + kpi("Por enviar", cnt.porenviar, "esperando despacho", "")
       + kpi("Atrasados", cnt.atrasado, "+24h sin enviar", cnt.atrasado>0?"alert":"")
       + '</div>';
-    var chips=[["todos","Todos ("+nTot+")"],["porenviar","Por enviar ("+cnt.porenviar+")"],["atrasado","🔴 Atrasados ("+cnt.atrasado+")"],["enviado","Enviados ("+cnt.enviado+")"],["entregado","Entregados ("+cnt.entregado+")"],["nopagado","No pagados ("+cnt.nopagado+")"]];
+    var chips=[["todos","Todos ("+nTot+")"],["porenviar","Por enviar ("+cnt.porenviar+")"],["atrasado","🔴 Atrasados ("+cnt.atrasado+")"],["enviado","Enviados ("+cnt.enviado+")"],["entregado","Entregados ("+cnt.entregado+")"],["nopagado","No pagados ("+abCount+")"],["recuperado","🟣 Recuperados ("+recuperados+")"]];
     $("ped-chips").innerHTML = chips.map(function(c){ return '<span class="chip'+(pedFiltro===c[0]?" on":"")+(c[0]==="atrasado"&&cnt.atrasado>0?" chip-alert":"")+'" data-pf="'+c[0]+'">'+c[1]+'</span>'; }).join("");
     function match(x,f){ if(f==="todos") return true; var paid=x.estado==="pagado", k=pedEstado(x).k;
-      if(f==="nopagado") return !paid;
+      if(f==="nopagado") return !paid && !recupSet[x.order_id];
+      if(f==="recuperado") return !paid && !!recupSet[x.order_id];
       if(f==="porenviar") return paid && (k==="accion"||k==="atrasado");
       if(f==="atrasado") return paid && k==="atrasado";
       if(f==="enviado") return k==="enviado";
