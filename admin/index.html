@@ -187,6 +187,29 @@
   #pane-pedidos #ped-chips{margin:0 0 20px}
   #pane-pedidos .prodkpis{margin-bottom:20px}
   #pane-pedidos .tablewrap{margin-top:0}
+  #pane-pedidos .prodkpi.alert .v{color:var(--err)}
+  /* badges de estado (5 colores) */
+  .pst{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;line-height:1.4;border:1px solid transparent}
+  .pst::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 auto}
+  .pst-gris{background:#eef0f2;color:#6b7280}
+  .pst-blanco{background:#fff;color:#334155;border-color:#cbd3dc}
+  .pst-rojo{background:#fde8e6;color:#c0392b}
+  .pst-verde{background:#e7f6ec;color:#1a7f37}
+  .pst-azul{background:#e8f1fe;color:#1b64da}
+  /* banner de atrasados */
+  .pedalert{display:flex;align-items:center;gap:8px;background:#fde8e6;border:1px solid #f5c6c0;color:#b5331f;
+    border-radius:12px;padding:12px 16px;font-size:13px;margin-bottom:18px;cursor:pointer;font-weight:600}
+  .pedalert span{margin-left:auto;text-decoration:underline;font-weight:700;white-space:nowrap}
+  .chip.chip-alert{border-color:#f0b4ab;color:#b5331f}
+  .chip.chip-alert.on{background:#c0392b;border-color:#c0392b;color:#fff}
+  /* botones de acción en el detalle */
+  .peddetail .pfacts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:14px;border-top:1px solid var(--line-soft)}
+  .pfbtn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 15px;font-size:13px;font-weight:700;cursor:pointer;color:var(--txt);transition:all .12s}
+  .pfbtn:hover{border-color:#cdd2d8;background:#f7f8f9}
+  .pfbtn.env,.pfbtn.ok{background:linear-gradient(180deg,#34a853,#1a7f37);color:#fff;border-color:transparent}
+  .pfbtn.ent{background:linear-gradient(180deg,#3b82f6,#1b64da);color:#fff;border-color:transparent}
+  .pfbtn.env:hover,.pfbtn.ok:hover,.pfbtn.ent:hover{filter:brightness(1.05);background-image:linear-gradient(180deg,#34a853,#1a7f37)}
+  .pfbtn.ghost{color:var(--dim);font-weight:600}
 
   /* P&L resultado */
   .pnl{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:540px;box-shadow:var(--shadow)}
@@ -2900,15 +2923,44 @@
   }
 
   // ===================== PEDIDOS (tienda web) =====================
-  var PEDIDOS = null, pedLoading = false, pedFiltro = "todos", pedBusca = "";
+  var PEDIDOS = null, pedLoading = false, pedFiltro = "todos", pedBusca = "", FULFILL = {};
+  var HIST_DIAS = 10;   // pedidos pagados más viejos que esto y sin datos se asumen entregados (histórico)
   function cargarPedidos(){
     if(pedLoading) return; pedLoading = true;
     $("ped-status").textContent = "Cargando…";
-    fetch(API + "?action=pedidos", { headers: auth() }).then(function(r){ return r.json(); }).then(function(d){
+    Promise.all([
+      fetch(API + "?action=pedidos", { headers: auth() }).then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; }),
+      fetch(API + "?action=fulfill_get", { headers: auth() }).then(function(r){ return r.json(); }).catch(function(){ return { ok:false }; })
+    ]).then(function(res){
       pedLoading = false;
-      if(!d || !d.ok){ $("ped-status").textContent = "No se pudieron cargar los pedidos."; return; }
-      PEDIDOS = d.pedidos || []; $("ped-status").textContent = ""; renderPedidos();
+      if(!res[0] || !res[0].ok){ $("ped-status").textContent = "No se pudieron cargar los pedidos."; return; }
+      PEDIDOS = res[0].pedidos || [];
+      FULFILL = (res[1] && res[1].ok && res[1].fulfill) ? res[1].fulfill : {};
+      $("ped-status").textContent = ""; renderPedidos();
     }).catch(function(){ pedLoading = false; $("ped-status").textContent = "No se pudieron cargar los pedidos."; });
+  }
+  // estado/color del pedido según pago + despacho + entrega + tiempo
+  function pedEstado(x){
+    var f = (FULFILL && FULFILL[x.order_id]) || {};
+    var retiro = x.envio === "retiro";
+    if(f.ent) return { k:"entregado", lab: retiro?"Retirado":"Entregado", c:"azul" };
+    if(f.env) return { k:"enviado", lab:"Enviado", c:"verde" };
+    if(x.estado !== "pagado") return { k:"pendiente", lab:"Pendiente", c:"gris" };
+    var w = pedWhen(x), paid = w ? w.getTime() : 0;
+    var dias = paid ? (Date.now()-paid)/86400000 : 999;
+    if(dias > HIST_DIAS) return { k:"entregado", lab: retiro?"Retirado":"Entregado", c:"azul", hist:true };
+    if(retiro) return { k:"accion", lab:"Listo p/ retiro", c:"blanco" };
+    var horas = paid ? (Date.now()-paid)/3600000 : 0;
+    if(horas > 24) return { k:"atrasado", lab:"Atrasado", c:"rojo" };
+    return { k:"accion", lab:"Por enviar", c:"blanco" };
+  }
+  // marca enviado/entregado y refresca
+  function fulfillSet(oid, payload){
+    var body = Object.assign({ order_id: oid }, payload);
+    fetch(API + "?action=fulfill_set", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify(body) })
+      .then(function(r){ return r.json(); }).then(function(d){
+        if(d && d.ok){ FULFILL[oid] = d.entry || undefined; if(!d.entry) delete FULFILL[oid]; renderPedidos(); }
+      });
   }
   // fecha del pedido: paid_at si está pagado; si no, el timestamp que lleva el order_id (GOCE-<ms>-...)
   function pedWhen(o){ if(o.paid_at) return new Date(o.paid_at); var m=/GOCE-(\d+)/.exec(o.order_id||""); return m ? new Date(+m[1]) : null; }
@@ -2924,6 +2976,21 @@
     if(d.length===8) return "https://wa.me/569"+d;
     return "https://wa.me/"+d; }
   function pedGmail(e){ return "https://mail.google.com/mail/?view=cm&fs=1&to="+encodeURIComponent(e); }
+  // botones de acción según el estado del pedido (marcar enviado/entregado/retirado, deshacer)
+  function pedActions(x){
+    var st = pedEstado(x), oid = esc(x.order_id||"");
+    function b(cls,act,txt){ return '<button class="pfbtn '+cls+'" data-fa="'+act+'|'+oid+'" onclick="event.stopPropagation()">'+txt+'</button>'; }
+    var out = "";
+    if(st.k==="accion" || st.k==="atrasado"){
+      if(x.envio==="retiro") out += b("ok","ret","✅ Marcar como retirado");
+      else out += b("env","env","📦 Marcar como enviado");
+    } else if(st.k==="enviado"){
+      out += b("ent","ent","🔵 Marcar como entregado") + b("ghost","unenv","↩︎ Deshacer envío");
+    } else if(st.k==="entregado" && !st.hist){
+      out += b("ghost","unent","↩︎ Deshacer entrega");
+    }
+    return out ? '<div class="pfacts">'+out+'</div>' : "";
+  }
   // detalle completo de un pedido (todos los datos del Sheet), con email y teléfono pinchables.
   function pedDet(x){
     function row(k,v){ return '<div class="dl">'+k+'</div><div class="dv">'+(v||"—")+'</div>'; }
@@ -2943,41 +3010,48 @@
       + row("Entrega", ent)
       + row("Total", clp(Number(x.total)||0))
       + (x.payment_id?row("Pago MP", esc(x.payment_id)):"");
-    return '<div class="peddetail">'+html+'</div>';
+    var f = (FULFILL && FULFILL[x.order_id]) || {};
+    if(f.env) html += row("Enviado", pedFechaTxt(f.env));
+    if(f.ent) html += row("Entregado", pedFechaTxt(f.ent) + (f.trk?' · Nº '+esc(f.trk):""));
+    return '<div class="peddetail">'+html+pedActions(x)+'</div>';
   }
+  function pedFechaTxt(iso){ try{ var d=new Date(iso); var o=pedFechaCL(d); return o.f+(o.h?" "+o.h:""); }catch(e){ return esc(String(iso||"")); } }
   function renderPedidos(){
     var box=$("pedidosBox"); if(!box || !PEDIDOS) return;
     var P = PEDIDOS.slice();
     P.sort(function(a,b){ var da=pedWhen(a), db=pedWhen(b); return (db?db.getTime():0)-(da?da.getTime():0); });
-    var nTot=P.length, nPag=0, nPend=0, pagTot=0;
-    P.forEach(function(x){ if(x.estado==="pagado"){ nPag++; pagTot+=Number(x.total)||0; } else nPend++; });
-    var ticket = nPag>0 ? Math.round(pagTot/nPag) : 0;
+    var nTot=P.length, nPag=0, pagTot=0;
+    var cnt={todos:nTot, accion:0, atrasado:0, enviado:0, entregado:0, pendiente:0};
+    P.forEach(function(x){ if(x.estado==="pagado"){ nPag++; pagTot+=Number(x.total)||0; } var k=pedEstado(x).k; cnt[k]=(cnt[k]||0)+1; });
+    function kpi(k,v,s,cls){ return '<div class="prodkpi '+(cls||"")+'"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>'; }
     var h='<div class="prodkpis">'
-      + '<div class="prodkpi"><div class="k">Pedidos pagados</div><div class="v">'+nPag+'</div><div class="s">'+clp(pagTot)+' vendido</div></div>'
-      + '<div class="prodkpi"><div class="k">Ticket promedio</div><div class="v">'+clp(ticket)+'</div><div class="s">por pedido pagado</div></div>'
-      + '<div class="prodkpi"><div class="k">Pendientes</div><div class="v">'+nPend+'</div><div class="s">carros sin pagar</div></div>'
+      + kpi("Pedidos pagados", nPag, clp(pagTot)+" vendido", "")
+      + kpi("Por enviar", cnt.accion, "esperando despacho", "")
+      + kpi("Atrasados", cnt.atrasado, "+24h sin enviar", cnt.atrasado>0?"alert":"")
       + '</div>';
-    var chips=[["todos","Todos ("+nTot+")"],["pagado","✅ Pagados ("+nPag+")"],["pendiente","⏳ Pendientes ("+nPend+")"]];
-    $("ped-chips").innerHTML = chips.map(function(c){ return '<span class="chip'+(pedFiltro===c[0]?" on":"")+'" data-pf="'+c[0]+'">'+c[1]+'</span>'; }).join("");
+    var chips=[["todos","Todos ("+cnt.todos+")"],["accion","Por enviar ("+cnt.accion+")"],["atrasado","🔴 Atrasados ("+cnt.atrasado+")"],["enviado","Enviados ("+cnt.enviado+")"],["entregado","Entregados ("+cnt.entregado+")"],["pendiente","Pendientes ("+cnt.pendiente+")"]];
+    $("ped-chips").innerHTML = chips.map(function(c){ return '<span class="chip'+(pedFiltro===c[0]?" on":"")+(c[0]==="atrasado"&&cnt.atrasado>0?" chip-alert":"")+'" data-pf="'+c[0]+'">'+c[1]+'</span>'; }).join("");
     var q = pedBusca.trim().toLowerCase();
     var vista = P.filter(function(x){
-      if(pedFiltro!=="todos" && x.estado!==pedFiltro) return false;
+      if(pedFiltro!=="todos" && pedEstado(x).k!==pedFiltro) return false;
       if(q){ var t=((x.nombre||"")+" "+(x.detalle||"")+" "+(x.comuna||"")+" "+(x.region||"")+" "+(x.email||"")+" "+(x.telefono||"")).toLowerCase(); if(t.indexOf(q)===-1) return false; }
       return true;
     });
+    if(cnt.atrasado>0 && pedFiltro!=="atrasado") h += '<div class="pedalert" id="pedAlert">🔴 Tienes <b>'+cnt.atrasado+'</b> pedido'+(cnt.atrasado>1?"s":"")+' atrasado'+(cnt.atrasado>1?"s":"")+' (pagados hace +24h sin enviar).<span>Ver</span></div>';
     h += '<div class="tablewrap"><div class="thead"><h3>Pedidos de la web</h3><span class="mini">'+vista.length+((q||pedFiltro!=="todos")?(" de "+nTot):" pedidos")+' · toca uno para ver todo</span></div>'
       + '<div class="scroll"><table class="ptab"><thead><tr><th></th><th>Fecha</th><th>Estado</th><th>Cliente</th><th>Productos</th><th>Entrega</th><th class="r">Total</th></tr></thead><tbody>';
     if(!vista.length){ h += '<tr><td colspan="7" class="mini" style="padding:16px;text-align:center">Sin pedidos para este filtro.</td></tr>'; }
     vista.forEach(function(x, i){
       var w=pedWhen(x), fh=w?pedFechaCL(w):{f:"?",h:""};
       var pagado = x.estado==="pagado";
-      var pill = pagado ? '<span class="pstat ok">✅ Pagado</span>' : '<span class="pstat pend">⏳ Pendiente</span>';
+      var st = pedEstado(x);
+      var badge = '<span class="pst pst-'+st.c+'">'+esc(st.lab)+'</span>';
       var entrega = (x.envio==="retiro") ? '<span class="pent">🏪 Retiro</span>' : '<span class="pent">📦 Despacho</span>';
       var cli = '<div class="pname">'+esc(x.nombre||"—")+'</div>' + ((x.comuna||x.region)?'<div class="submeta">'+esc([x.comuna,x.region].filter(Boolean).join(", "))+'</div>':"");
       h += '<tr class="pedrow" data-pi="'+i+'" style="cursor:pointer">'
         + '<td class="arrow" data-arrow="'+i+'">▸</td>'
         + '<td class="c-fecha">'+fh.f+(fh.h?'<div class="submeta">'+fh.h+'</div>':"")+'</td>'
-        + '<td class="c-est">'+pill+'</td>'
+        + '<td class="c-est">'+badge+'</td>'
         + '<td class="c-cli">'+cli+'</td>'
         + '<td class="c-prod">'+esc(x.detalle||"")+'</td>'
         + '<td class="c-entrega">'+entrega+'</td>'
@@ -2988,6 +3062,16 @@
     box.innerHTML = h;
     Array.prototype.forEach.call(document.querySelectorAll("#ped-chips .chip"), function(c){
       c.addEventListener("click", function(){ pedFiltro=c.getAttribute("data-pf"); renderPedidos(); });
+    });
+    var al=$("pedAlert"); if(al) al.addEventListener("click", function(){ pedFiltro="atrasado"; renderPedidos(); });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-fa]"), function(btn){
+      btn.addEventListener("click", function(e){ e.stopPropagation();
+        var s=btn.getAttribute("data-fa"), i=s.indexOf("|"), act=s.slice(0,i), oid=s.slice(i+1);
+        if(act==="env") fulfillSet(oid,{enviado:true});
+        else if(act==="ent"||act==="ret") fulfillSet(oid,{entregado:true});
+        else if(act==="unenv") fulfillSet(oid,{enviado:false});
+        else if(act==="unent") fulfillSet(oid,{entregado:false});
+      });
     });
     Array.prototype.forEach.call(box.querySelectorAll(".pedrow"), function(rowEl){
       rowEl.addEventListener("click", function(){

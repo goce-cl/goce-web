@@ -241,7 +241,88 @@ module.exports = async (req, res) => {
       }
       // 5) marcar como vistos los movimientos actuales
       await sbSet("admin_push_state", JSON.stringify({ init: 1, ids: allIds.slice(0, 300) }));
-      res.status(200).json({ ok: true, nuevos: nuevos.length, enviados });
+
+      // 6) ALERTA DE ATRASADOS: pedidos pagados por despacho, +24h sin enviar (y <10 días, para no avisar histórico).
+      let atrasoPush = 0;
+      try {
+        const SB2 = process.env.SUPABASE_URL || "", KEY2 = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+        if (SB2 && KEY2) {
+          const pr = await fetch(SB2 + "/rest/v1/pedidos?select=order_id,nombre,comuna,envio,paid_at,estado&estado=eq.pagado&envio=eq.despacho&order=paid_at.desc.nullslast&limit=2000",
+            { headers: { apikey: KEY2, Authorization: "Bearer " + KEY2 }, signal: AbortSignal.timeout(10000) });
+          const peds = await pr.json();
+          let fulfill = {}; try { const raw = await sbGet("admin_fulfill"); if (raw) fulfill = JSON.parse(raw) || {}; } catch (e) {}
+          let aState = { init: 0, ids: [] }; try { const raw = await sbGet("admin_push_atraso"); if (raw) aState = JSON.parse(raw) || aState; } catch (e) {}
+          const aSeen = {}; (aState.ids || []).forEach(id => { aSeen[id] = 1; });
+          const aFirst = !aState.init;
+          const now = Date.now(); const atrasados = [], aAll = [];
+          (Array.isArray(peds) ? peds : []).forEach(p => {
+            const f = fulfill[p.order_id] || {};
+            if (f.env || f.ent) return;                       // ya enviado/entregado
+            const t = p.paid_at ? new Date(p.paid_at).getTime() : 0; if (!t) return;
+            const dias = (now - t) / 86400000, horas = (now - t) / 3600000;
+            if (dias > 10 || horas <= 24) return;             // histórico o aún dentro de 24h
+            aAll.push(p.order_id);
+            if (!aSeen[p.order_id]) atrasados.push(p);
+          });
+          if (aFirst) {
+            await sbSet("admin_push_atraso", JSON.stringify({ init: 1, ids: aAll.slice(0, 500) }));
+          } else if (atrasados.length) {
+            let subsObj = {}; try { const raw = await sbGet("admin_push_subs"); if (raw) subsObj = JSON.parse(raw) || {}; } catch (e) {}
+            const subs = Object.keys(subsObj).map(k => subsObj[k]).filter(Boolean);
+            if (subs.length) {
+              const webpush = require("web-push");
+              webpush.setVapidDetails("mailto:goce.salsas@gmail.com", VAPID_PUBLIC, VPRIV);
+              const n = atrasados.length;
+              const title = "🔴 Pedido" + (n > 1 ? "s" : "") + " atrasado" + (n > 1 ? "s" : "");
+              const body = n === 1
+                ? ((atrasados[0].nombre || "Un pedido") + (atrasados[0].comuna ? " · " + atrasados[0].comuna : "") + " · pagado hace +24h sin enviar")
+                : (n + " pedidos pagados hace +24h siguen sin enviar");
+              const payload = JSON.stringify({ title, body });
+              for (const s of subs) { try { await webpush.sendNotification(s, payload); atrasoPush++; } catch (err) {} }
+            }
+            const nuevoIds = (aState.ids || []).concat(atrasados.map(p => p.order_id));
+            await sbSet("admin_push_atraso", JSON.stringify({ init: 1, ids: nuevoIds.slice(-500) }));
+          } else {
+            await sbSet("admin_push_atraso", JSON.stringify({ init: 1, ids: aAll.slice(0, 500) }));
+          }
+        }
+      } catch (e) {}
+
+      res.status(200).json({ ok: true, nuevos: nuevos.length, enviados, atrasoPush });
+    } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
+    return;
+  }
+
+  // --- fulfill_delivered: lo llama el Apps Script de Gmail cuando llega un correo de Blue "entregado".
+  //     Autenticado por SYNC_TOKEN (?token= o header x-sync-token). Cruza por nombre+comuna y marca entregado. ---
+  if (action === "fulfill_delivered") {
+    const TK = process.env.SYNC_TOKEN || "";
+    const got = (body && body.token) || (req.query && req.query.token) || (req.headers && req.headers["x-sync-token"]) || "";
+    if (!TK || String(got) !== TK) { res.status(401).json({ ok: false, error: "no-auth" }); return; }
+    const SB = process.env.SUPABASE_URL || "", KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!SB || !KEY) { res.status(200).json({ ok: false, error: "sin-supabase" }); return; }
+    function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); }
+    const dest = norm(body.destinatario), comu = norm(body.comuna), fecha = String(body.fecha || "").slice(0, 25) || new Date().toISOString(), trk = String(body.tracking || "").slice(0, 40);
+    if (!dest) { res.status(200).json({ ok: false, error: "sin-destinatario" }); return; }
+    try {
+      const r = await fetch(SB + "/rest/v1/pedidos?select=order_id,nombre,comuna,estado,envio,paid_at&envio=eq.despacho&order=paid_at.desc.nullslast&limit=5000",
+        { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, signal: AbortSignal.timeout(10000) });
+      const rows = await r.json();
+      let fulfill = {}; try { const raw = await sbGet("admin_fulfill"); if (raw) fulfill = JSON.parse(raw) || {}; } catch (e) {}
+      const cand = (Array.isArray(rows) ? rows : []).filter(p => {
+        const nm = norm(p.nombre); if (!nm) return false;
+        const nameOk = nm === dest || nm.indexOf(dest) !== -1 || dest.indexOf(nm) !== -1;
+        if (!nameOk) return false;
+        if (comu) { const pc = norm(p.comuna); if (pc && pc !== comu && pc.indexOf(comu) === -1 && comu.indexOf(pc) === -1) return false; }
+        return true;
+      });
+      // preferir el que aún no está entregado, más reciente
+      cand.sort((a, b) => String(b.paid_at || "").localeCompare(String(a.paid_at || "")));
+      let pick = cand.find(p => !(fulfill[p.order_id] && fulfill[p.order_id].ent)) || cand[0];
+      if (!pick) { res.status(200).json({ ok: true, matched: null, candidatos: 0 }); return; }
+      const e = fulfill[pick.order_id] || {}; e.ent = fecha; if (trk) e.trk = trk; if (!e.env) e.env = fecha; fulfill[pick.order_id] = e;
+      await sbSet("admin_fulfill", JSON.stringify(fulfill));
+      res.status(200).json({ ok: true, matched: pick.order_id, candidatos: cand.length });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }
@@ -563,6 +644,33 @@ module.exports = async (req, res) => {
       const rows = await r.json();
       res.status(200).json({ ok: Array.isArray(rows), pedidos: Array.isArray(rows) ? rows : [] });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e), pedidos: [] }); }
+    return;
+  }
+
+  // --- fulfill_get: estado de despacho/entrega por pedido (mapa privado en config admin_fulfill). ---
+  if (action === "fulfill_get") {
+    let fulfill = {};
+    try { const raw = await sbGet("admin_fulfill"); if (raw) fulfill = JSON.parse(raw) || {}; } catch (e) {}
+    res.status(200).json({ ok: true, fulfill: (fulfill && typeof fulfill === "object") ? fulfill : {} });
+    return;
+  }
+  // --- fulfill_set: marca enviado/entregado a mano desde el panel. POST token. ---
+  //     body { order_id, enviado:bool?, entregado:bool? }  (true = marca ahora; false = deshace)
+  if (action === "fulfill_set") {
+    if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
+    const oid = String((body && body.order_id) || "").slice(0, 80);
+    if (!oid) { res.status(200).json({ ok: false, error: "sin-order_id" }); return; }
+    let fulfill = {};
+    try { const raw = await sbGet("admin_fulfill"); if (raw) fulfill = JSON.parse(raw) || {}; } catch (e) {}
+    const now = new Date().toISOString();
+    const e = fulfill[oid] || {};
+    if (body.enviado === true) e.env = e.env || now;
+    if (body.enviado === false) { delete e.env; }
+    if (body.entregado === true) { e.ent = now; if (!e.env) e.env = now; }
+    if (body.entregado === false) { delete e.ent; }
+    if (e.env || e.ent || e.trk) fulfill[oid] = e; else delete fulfill[oid];
+    try { await sbSet("admin_fulfill", JSON.stringify(fulfill)); res.status(200).json({ ok: true, order_id: oid, entry: fulfill[oid] || null }); }
+    catch (err) { res.status(200).json({ ok: false, error: String(err.message || err) }); }
     return;
   }
 
