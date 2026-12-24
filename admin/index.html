@@ -2943,7 +2943,7 @@
   }
 
   // ===================== PEDIDOS (tienda web) =====================
-  var PEDIDOS = null, pedLoading = false, pedFiltro = "todos", pedBusca = "", FULFILL = {}, pedSel = {}, pedVistaOids = [], RECOMPRA = [];
+  var PEDIDOS = null, pedLoading = false, pedFiltro = "todos", pedBusca = "", FULFILL = {}, pedSel = {}, pedVistaOids = [], RECOMPRA = [], RECUPERADOS = [];
   var HIST_DIAS = 10;   // pedidos pagados más viejos que esto y sin datos se asumen entregados (histórico)
   function cargarPedidos(){
     if(pedLoading) return; pedLoading = true;
@@ -3044,6 +3044,26 @@
     document.addEventListener("keydown", onEsc);
     document.body.appendChild(el);
   }
+  function openRecuperados(){
+    var old=document.getElementById("pdover"); if(old) old.remove();
+    var list=RECUPERADOS||[];
+    var rows = list.length ? list.map(function(c){
+      var meta=[];
+      if(c.abandono) meta.push("abandonó "+pedFechaCL(c.abandono).f);
+      if(c.pago) meta.push("pagó "+pedFechaCL(c.pago).f);
+      if(c.comuna) meta.push(c.comuna);
+      return '<div class="pdrow"><span class="pdt"><b>'+esc(c.nombre||"—")+'</b><div class="submeta">'+esc(meta.join(" · "))+'</div></span><span class="pdm">'+clp(c.total)+'</span></div>';
+    }).join("") : '<div class="pdempty">Aún no hay carritos recuperados.</div>';
+    var totRec = list.reduce(function(s,c){ return s+(c.total||0); }, 0);
+    var el=document.createElement("div"); el.className="pdover"; el.id="pdover";
+    el.innerHTML='<div class="pdbox"><div class="pdhead"><div><b>Carritos recuperados</b><span class="pdper"> · '+list.length+' carrito'+(list.length===1?"":"s")+'</span></div><button class="pdx" id="pdx" aria-label="Cerrar">✕</button></div>'
+      +'<div class="pdlist">'+rows+'</div>'
+      +'<div class="pdtot"><span>Valor de esos carritos</span><span class="pos">'+clp(totRec)+'</span></div></div>';
+    el.addEventListener("click", function(ev){ if(ev.target===el || ev.target.id==="pdx") el.remove(); });
+    function onEsc(ev){ if(ev.key==="Escape"){ var o=document.getElementById("pdover"); if(o) o.remove(); document.removeEventListener("keydown", onEsc); } }
+    document.addEventListener("keydown", onEsc);
+    document.body.appendChild(el);
+  }
   function renderPedidos(){
     var box=$("pedidosBox"); if(!box || !PEDIDOS) return;
     var P = PEDIDOS.slice();
@@ -3069,13 +3089,15 @@
           cd.n++; cd.total+=Number(x.total)||0; if(x.nombre && !cd.nombre) cd.nombre=x.nombre;
           if(w && (!cd.last||w>cd.last)) cd.last=w;
           if(w && (!custPaidLast[ck]||w>custPaidLast[ck])) custPaidLast[ck]=w; }
-      } else { cnt.nopagado++; abTot+=Number(x.total)||0; pendings.push({ck:ck, ts:w}); }
+      } else { cnt.nopagado++; abTot+=Number(x.total)||0; pendings.push({ck:ck, ts:w, nombre:x.nombre||"", total:Number(x.total)||0, comuna:x.comuna||""}); }
     });
     var ticket = nPag>0 ? Math.round(pagTot/nPag) : 0;
     var conv = nTot>0 ? Math.round(nPag/nTot*100) : 0;
     // carritos abandonados cuyo mismo cliente pagó otra compra después = recuperados
-    var recuperados=0;
-    pendings.forEach(function(p){ if(p.ck){ var lp=custPaidLast[p.ck]; if(lp && (!p.ts || lp>p.ts)) recuperados++; } });
+    RECUPERADOS = pendings.filter(function(p){ return p.ck && custPaidLast[p.ck] && (!p.ts || custPaidLast[p.ck]>p.ts); })
+      .map(function(p){ return {nombre:p.nombre, total:p.total, comuna:p.comuna, abandono:p.ts, pago:custPaidLast[p.ck]}; })
+      .sort(function(a,b){ return (b.pago?b.pago.getTime():0)-(a.pago?a.pago.getTime():0); });
+    var recuperados = RECUPERADOS.length;
     var tasaRecup = cnt.nopagado>0 ? Math.round(recuperados/cnt.nopagado*100) : 0;
     var clientesId = Object.keys(custData).length;
     RECOMPRA = Object.keys(custData).map(function(k){ return custData[k]; })
@@ -3090,7 +3112,7 @@
       + '<div class="prodkpi'+(recurrentes>0?" clickable":"")+'"'+(recurrentes>0?' id="kpiRecompra" title="Ver quién repite"':"")+'><div class="k">Tasa de recompra</div><div class="v">'+recompra+'%</div><div class="s">'+recurrentes+" de "+clientesId+" clientes repiten"+(recurrentes>0?' <span class="kpiarrow">· ver →</span>':"")+'</div></div>'
       + kpi("Tasa de conversión", conv+"%", nPag+" de "+nTot+" carritos pagados", "")
       + kpi("Carritos abandonados", clp(abTot), cnt.nopagado+" sin pagar", "")
-      + kpi("Tasa de recuperación", tasaRecup+"%", recuperados+" de "+cnt.nopagado+" volvieron y pagaron", "")
+      + '<div class="prodkpi'+(recuperados>0?" clickable":"")+'"'+(recuperados>0?' id="kpiRecup" title="Ver quién volvió y pagó"':"")+'><div class="k">Tasa de recuperación</div><div class="v">'+tasaRecup+'%</div><div class="s">'+recuperados+" de "+cnt.nopagado+" volvieron y pagaron"+(recuperados>0?' <span class="kpiarrow">· ver →</span>':"")+'</div></div>'
       + kpi("Por enviar", cnt.porenviar, "esperando despacho", "")
       + kpi("Atrasados", cnt.atrasado, "+24h sin enviar", cnt.atrasado>0?"alert":"")
       + '</div>';
@@ -3142,6 +3164,7 @@
     });
     var al=$("pedAlert"); if(al) al.addEventListener("click", function(){ pedFiltro="atrasado"; renderPedidos(); });
     var kr=$("kpiRecompra"); if(kr) kr.addEventListener("click", openRecompra);
+    var ku=$("kpiRecup"); if(ku) ku.addEventListener("click", openRecuperados);
     // clic en el badge de estado = avanzar al siguiente estado del ciclo
     Array.prototype.forEach.call(box.querySelectorAll("[data-cycle]"), function(b){
       b.addEventListener("click", function(e){ e.stopPropagation();
