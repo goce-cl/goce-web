@@ -3068,7 +3068,7 @@
       var pagado = x.estado==="pagado";
       var st = pedEstado(x);
       var oid = esc(x.order_id||"");
-      var badge = '<span class="pst pst-'+st.c+' clickable" data-cycle="'+oid+'" onclick="event.stopPropagation()" title="Clic para cambiar el estado">'+esc(st.lab)+'</span>';
+      var badge = pagado ? '<span class="pst pst-'+st.c+' clickable" data-cycle="'+oid+'" onclick="event.stopPropagation()" title="Clic para cambiar el estado">'+esc(st.lab)+'</span>' : '';
       var pay = pagado ? '<span class="ppay si">Pagado</span>' : '<span class="ppay no">No pagado</span>';
       var entIco = (x.envio==="retiro")?"🏪":"📦";
       var sub = [x.comuna,x.region].filter(Boolean).join(", ") || (x.envio==="retiro"?"Retiro en tienda":"Despacho");
