@@ -157,18 +157,19 @@
     background:#fbf7f1;border:1px solid #f0e7da;border-radius:12px;padding:13px 15px}
 
   /* ---------- PEDIDOS (tabla profesional) ---------- */
-  #pane-pedidos table.ptab{min-width:0;font-size:13px;table-layout:auto}
-  table.ptab thead th{padding:13px 20px;background:#fafbfc;border-bottom:1px solid var(--line)}
-  table.ptab tbody td{padding:15px 20px;vertical-align:top}
-  table.ptab td.arrow{width:34px;text-align:center;color:#c7ccd2;vertical-align:middle;font-size:11px}
+  #pane-pedidos table.ptab{min-width:0;width:100%;font-size:13px;table-layout:auto}
+  table.ptab thead th{padding:13px 12px;background:#fafbfc;border-bottom:1px solid var(--line)}
+  table.ptab tbody td{padding:14px 12px;vertical-align:top}
+  table.ptab td.arrow,table.ptab th:nth-child(2){width:20px;padding-left:0;padding-right:2px;text-align:center;color:#c7ccd2;vertical-align:middle;font-size:11px}
+  table.ptab td.c-sel,table.ptab th.c-sel{width:30px;padding-left:14px;padding-right:2px}
+  table.ptab td.c-act{padding-left:6px}
   table.ptab tr.pedrow{transition:background .12s}
-  table.ptab tr.pedrow:hover td{background:#fafcff}
   table.ptab td.c-fecha{white-space:nowrap;color:var(--txt);font-weight:600;vertical-align:middle}
   table.ptab td.c-fecha .submeta{font-weight:500;margin-top:2px}
   table.ptab td.c-est{vertical-align:middle}
-  table.ptab td.c-cli{white-space:normal;min-width:150px;vertical-align:middle}
+  table.ptab td.c-cli{white-space:normal;min-width:128px;vertical-align:middle}
   table.ptab td.c-cli .pname{font-weight:700;color:var(--txt);font-size:13.5px;line-height:1.3}
-  table.ptab td.c-prod{white-space:normal;color:#3d434b;min-width:165px;max-width:300px;line-height:1.5;vertical-align:middle}
+  table.ptab td.c-prod{white-space:normal;color:#3d434b;min-width:140px;max-width:260px;line-height:1.5;vertical-align:middle}
   table.ptab td.c-entrega{white-space:nowrap;color:var(--dim);vertical-align:middle}
   table.ptab td.c-tot{white-space:nowrap;font-weight:800;font-size:14.5px;vertical-align:middle}
   table.ptab tr.peddet > td{padding:0;border-bottom:1px solid var(--line)}
