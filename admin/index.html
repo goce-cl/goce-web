@@ -420,7 +420,7 @@
     table.ptab{min-width:0;width:100%}
     table.ptab thead{display:none}
     table.ptab, table.ptab tbody{display:block}
-    table.ptab tr.pedrow{display:grid;grid-template-columns:auto 1fr auto;
+    table.ptab tr.pedrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;
       grid-template-areas:"est cli tot" "fch prod tot";gap:3px 10px;align-items:center;
       padding:12px 14px;border-bottom:1px solid var(--line-soft);cursor:pointer}
     table.ptab tr.pedrow td{display:block;border:0;padding:0;white-space:normal}
