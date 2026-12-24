@@ -3099,6 +3099,8 @@
       .sort(function(a,b){ return (b.pago?b.pago.getTime():0)-(a.pago?a.pago.getTime():0); });
     var recuperados = RECUPERADOS.length;
     var tasaRecup = cnt.nopagado>0 ? Math.round(recuperados/cnt.nopagado*100) : 0;
+    var recupMonto = RECUPERADOS.reduce(function(s,c){ return s+(c.total||0); }, 0);
+    var abNeto = abTot - recupMonto, abCount = cnt.nopagado - recuperados;   // carritos realmente perdidos
     var clientesId = Object.keys(custData).length;
     RECOMPRA = Object.keys(custData).map(function(k){ return custData[k]; })
                  .filter(function(c){ return c.n>=2; })
@@ -3111,7 +3113,7 @@
       + kpi("Ticket promedio", clp(ticket), "por pedido pagado", "")
       + '<div class="prodkpi'+(recurrentes>0?" clickable":"")+'"'+(recurrentes>0?' id="kpiRecompra" title="Ver quién repite"':"")+'><div class="k">Tasa de recompra</div><div class="v">'+recompra+'%</div><div class="s">'+recurrentes+" de "+clientesId+" clientes repiten"+(recurrentes>0?' <span class="kpiarrow">· ver →</span>':"")+'</div></div>'
       + kpi("Tasa de conversión", conv+"%", nPag+" de "+nTot+" carritos pagados", "")
-      + kpi("Carritos abandonados", clp(abTot), cnt.nopagado+" sin pagar", "")
+      + kpi("Carritos abandonados", clp(abNeto), abCount+" sin recuperar", "")
       + '<div class="prodkpi'+(recuperados>0?" clickable":"")+'"'+(recuperados>0?' id="kpiRecup" title="Ver quién volvió y pagó"':"")+'><div class="k">Tasa de recuperación</div><div class="v">'+tasaRecup+'%</div><div class="s">'+recuperados+" de "+cnt.nopagado+" volvieron y pagaron"+(recuperados>0?' <span class="kpiarrow">· ver →</span>':"")+'</div></div>'
       + kpi("Por enviar", cnt.porenviar, "esperando despacho", "")
       + kpi("Atrasados", cnt.atrasado, "+24h sin enviar", cnt.atrasado>0?"alert":"")
