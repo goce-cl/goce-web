@@ -288,7 +288,51 @@ module.exports = async (req, res) => {
         }
       } catch (e) {}
 
-      res.status(200).json({ ok: true, nuevos: nuevos.length, enviados, atrasoPush });
+      // 7) RESUMEN MATINAL: a las 9:30 (hora Chile), 1 vez al día, cuántos pedidos pagados quedan por gestionar (despachos + retiros).
+      let dailyPush = 0;
+      try {
+        const pt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
+        const gp = t => (pt.find(x => x.type === t) || {}).value;
+        const hoyCL = gp("year") + "-" + gp("month") + "-" + gp("day");
+        const minutos = parseInt(gp("hour"), 10) * 60 + parseInt(gp("minute"), 10);
+        if (minutos >= 570) {                   // 9:30 = 570 min
+          let ds = {}; try { const raw = await sbGet("admin_push_daily"); if (raw) ds = JSON.parse(raw) || {}; } catch (e) {}
+          if (ds.date !== hoyCL) {
+            const SB3 = process.env.SUPABASE_URL || "", KEY3 = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+            if (SB3 && KEY3) {
+              const pr = await fetch(SB3 + "/rest/v1/pedidos?select=order_id,envio,paid_at,estado&estado=eq.pagado&limit=3000",
+                { headers: { apikey: KEY3, Authorization: "Bearer " + KEY3 }, signal: AbortSignal.timeout(10000) });
+              const peds2 = await pr.json();
+              let fulfill2 = {}; try { const raw = await sbGet("admin_fulfill"); if (raw) fulfill2 = JSON.parse(raw) || {}; } catch (e) {}
+              const now2 = Date.now(); let total = 0, atr = 0;
+              (Array.isArray(peds2) ? peds2 : []).forEach(p => {
+                const f = fulfill2[p.order_id] || {};
+                if (f.ent) return;                               // ya entregado/retirado
+                if (p.envio === "despacho" && f.env) return;     // ya enviado (en camino): no es tarea de hoy
+                total++;
+                if (p.envio === "despacho") {
+                  const t = p.paid_at ? new Date(p.paid_at).getTime() : 0;
+                  if (t) { const horas = (now2 - t) / 3600000, dias = (now2 - t) / 86400000; if (horas > 24 && dias <= 10) atr++; }
+                }
+              });
+              if (total > 0) {
+                let subsObj = {}; try { const raw = await sbGet("admin_push_subs"); if (raw) subsObj = JSON.parse(raw) || {}; } catch (e) {}
+                const subs = Object.keys(subsObj).map(k => subsObj[k]).filter(Boolean);
+                if (subs.length) {
+                  const webpush = require("web-push");
+                  webpush.setVapidDetails("mailto:goce.salsas@gmail.com", VAPID_PUBLIC, VPRIV);
+                  const body = atr > 0 ? (atr + " atrasado" + (atr > 1 ? "s" : "") + " · " + (total - atr) + " por preparar") : (total + " por preparar");
+                  const payload = JSON.stringify({ title: "☀️ Envíos de hoy: " + total, body: body });
+                  for (const s of subs) { try { await webpush.sendNotification(s, payload); dailyPush++; } catch (e) {} }
+                }
+              }
+              await sbSet("admin_push_daily", JSON.stringify({ date: hoyCL }));
+            }
+          }
+        }
+      } catch (e) {}
+
+      res.status(200).json({ ok: true, nuevos: nuevos.length, enviados, atrasoPush, dailyPush });
     } catch (e) { res.status(200).json({ ok: false, error: String(e.message || e) }); }
     return;
   }
