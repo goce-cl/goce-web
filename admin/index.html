@@ -3027,45 +3027,6 @@
   }
   function pedFechaTxt(iso){ try{ var d=new Date(iso); var o=pedFechaCL(d); return o.f+(o.h?" "+o.h:""); }catch(e){ return esc(String(iso||"")); } }
   function pedByOid(o){ for(var i=0;i<(PEDIDOS||[]).length;i++){ if(PEDIDOS[i].order_id===o) return PEDIDOS[i]; } return null; }
-  function openRecompra(){
-    var old=document.getElementById("pdover"); if(old) old.remove();
-    var list=RECOMPRA||[];
-    var rows = list.length ? list.map(function(c){
-      var meta=[c.n+" compras"];
-      if(c.last) meta.push("última "+pedFechaCL(c.last).f);
-      if(c.comuna) meta.push(c.comuna);
-      return '<div class="pdrow"><span class="pdt"><b>'+esc(c.nombre||"—")+'</b><div class="submeta">'+esc(meta.join(" · "))+'</div></span><span class="pdm">'+clp(c.total)+'</span></div>';
-    }).join("") : '<div class="pdempty">Aún no hay clientes que repitan.</div>';
-    var totGasto = list.reduce(function(s,c){ return s+(c.total||0); }, 0);
-    var el=document.createElement("div"); el.className="pdover"; el.id="pdover";
-    el.innerHTML='<div class="pdbox"><div class="pdhead"><div><b>Clientes que repiten</b><span class="pdper"> · '+list.length+' cliente'+(list.length===1?"":"s")+'</span></div><button class="pdx" id="pdx" aria-label="Cerrar">✕</button></div>'
-      +'<div class="pdlist">'+rows+'</div>'
-      +'<div class="pdtot"><span>Gastado por los que repiten</span><span class="pos">'+clp(totGasto)+'</span></div></div>';
-    el.addEventListener("click", function(ev){ if(ev.target===el || ev.target.id==="pdx") el.remove(); });
-    function onEsc(ev){ if(ev.key==="Escape"){ var o=document.getElementById("pdover"); if(o) o.remove(); document.removeEventListener("keydown", onEsc); } }
-    document.addEventListener("keydown", onEsc);
-    document.body.appendChild(el);
-  }
-  function openRecuperados(){
-    var old=document.getElementById("pdover"); if(old) old.remove();
-    var list=RECUPERADOS||[];
-    var rows = list.length ? list.map(function(c){
-      var meta=[];
-      if(c.abandono) meta.push("abandonó "+pedFechaCL(c.abandono).f);
-      if(c.pago) meta.push("pagó "+pedFechaCL(c.pago).f);
-      if(c.comuna) meta.push(c.comuna);
-      return '<div class="pdrow"><span class="pdt"><b>'+esc(c.nombre||"—")+'</b><div class="submeta">'+esc(meta.join(" · "))+'</div></span><span class="pdm">'+clp(c.total)+'</span></div>';
-    }).join("") : '<div class="pdempty">Aún no hay carritos recuperados.</div>';
-    var totRec = list.reduce(function(s,c){ return s+(c.total||0); }, 0);
-    var el=document.createElement("div"); el.className="pdover"; el.id="pdover";
-    el.innerHTML='<div class="pdbox"><div class="pdhead"><div><b>Carritos recuperados</b><span class="pdper"> · '+list.length+' carrito'+(list.length===1?"":"s")+'</span></div><button class="pdx" id="pdx" aria-label="Cerrar">✕</button></div>'
-      +'<div class="pdlist">'+rows+'</div>'
-      +'<div class="pdtot"><span>Valor de esos carritos</span><span class="pos">'+clp(totRec)+'</span></div></div>';
-    el.addEventListener("click", function(ev){ if(ev.target===el || ev.target.id==="pdx") el.remove(); });
-    function onEsc(ev){ if(ev.key==="Escape"){ var o=document.getElementById("pdover"); if(o) o.remove(); document.removeEventListener("keydown", onEsc); } }
-    document.addEventListener("keydown", onEsc);
-    document.body.appendChild(el);
-  }
   function renderPedidos(){
     var box=$("pedidosBox"); if(!box || !PEDIDOS) return;
     var P = PEDIDOS.slice();
@@ -3110,31 +3071,39 @@
                  .sort(function(a,b){ return (b.n-a.n) || (b.total-a.total); });
     var recurrentes = RECOMPRA.length;
     var recompra = clientesId>0 ? Math.round(recurrentes/clientesId*100) : 0;
-    function kpi(k,v,s,cls){ return '<div class="prodkpi '+(cls||"")+'"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>'; }
+    var recomSet={}, ordRecompra=0;   // clientes que repiten → para filtrar sus pedidos
+    Object.keys(custData).forEach(function(k){ if(custData[k].n>=2){ recomSet[k]=1; ordRecompra+=custData[k].n; } });
+    // kpi(): si lleva filt, la tarjeta es clickeable y filtra la tabla a ese grupo
+    function kpi(k,v,s,cls,filt){
+      var cl = (cls||"") + (filt?" clickable":"");
+      return '<div class="prodkpi'+(cl?" "+cl.trim():"")+'"'+(filt?' data-filter="'+filt+'" title="Filtrar la tabla"':"")+'><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+(filt?' <span class="kpiarrow">· filtrar →</span>':"")+'</div></div>';
+    }
     var h='<div class="prodkpis">'
       + kpi("Pedidos pagados", nPag, clp(pagTot)+" vendido", "")
       + kpi("Ticket promedio", clp(ticket), "por pedido pagado", "")
-      + '<div class="prodkpi'+(recurrentes>0?" clickable":"")+'"'+(recurrentes>0?' id="kpiRecompra" title="Ver quién repite"':"")+'><div class="k">Tasa de recompra</div><div class="v">'+recompra+'%</div><div class="s">'+recurrentes+" de "+clientesId+" clientes repiten"+(recurrentes>0?' <span class="kpiarrow">· ver →</span>':"")+'</div></div>'
+      + kpi("Tasa de recompra", recompra+"%", recurrentes+" de "+clientesId+" clientes repiten", "", recurrentes>0?"recompra":"")
       + kpi("Tasa de conversión", conv+"%", nPag+" de "+nTot+" carritos pagados", "")
-      + kpi("Carritos abandonados", clp(abNeto), abCount+" sin recuperar", "")
-      + '<div class="prodkpi'+(recuperados>0?" clickable":"")+'"'+(recuperados>0?' id="kpiRecup" title="Ver quién volvió y pagó"':"")+'><div class="k">Tasa de recuperación</div><div class="v">'+tasaRecup+'%</div><div class="s">'+recuperados+" de "+cnt.nopagado+" volvieron y pagaron"+(recuperados>0?' <span class="kpiarrow">· ver →</span>':"")+'</div></div>'
-      + kpi("Por enviar", cnt.porenviar, "esperando despacho", "")
-      + kpi("Atrasados", cnt.atrasado, "+24h sin enviar", cnt.atrasado>0?"alert":"")
+      + kpi("Carritos abandonados", clp(abNeto), abCount+" sin recuperar", "", abCount>0?"nopagado":"")
+      + kpi("Tasa de recuperación", tasaRecup+"%", recuperados+" de "+cnt.nopagado+" volvieron y pagaron", "", recuperados>0?"recuperado":"")
+      + kpi("Por enviar", cnt.porenviar, "esperando despacho", "", cnt.porenviar>0?"porenviar":"")
+      + kpi("Atrasados", cnt.atrasado, "+24h sin enviar", cnt.atrasado>0?"alert":"", cnt.atrasado>0?"atrasado":"")
       + '</div>';
-    var chips=[["todos","Todos ("+nTot+")"],["porenviar","Por enviar ("+cnt.porenviar+")"],["atrasado","🔴 Atrasados ("+cnt.atrasado+")"],["enviado","Enviados ("+cnt.enviado+")"],["entregado","Entregados ("+cnt.entregado+")"],["nopagado","No pagados ("+abCount+")"],["recuperado","🟣 Recuperados ("+recuperados+")"]];
+    var chips=[["todos","Todos ("+nTot+")"],["porenviar","Por enviar ("+cnt.porenviar+")"],["atrasado","🔴 Atrasados ("+cnt.atrasado+")"],["enviado","Enviados ("+cnt.enviado+")"],["entregado","Entregados ("+cnt.entregado+")"],["recompra","🔁 Repiten ("+ordRecompra+")"],["nopagado","No pagados ("+abCount+")"],["recuperado","🟣 Recuperados ("+recuperados+")"]];
     $("ped-chips").innerHTML = chips.map(function(c){ return '<span class="chip'+(pedFiltro===c[0]?" on":"")+(c[0]==="atrasado"&&cnt.atrasado>0?" chip-alert":"")+'" data-pf="'+c[0]+'">'+c[1]+'</span>'; }).join("");
     function match(x,f){ if(f==="todos") return true; var paid=x.estado==="pagado", k=pedEstado(x).k;
       if(f==="nopagado") return !paid && !recupSet[x.order_id];
       if(f==="recuperado") return !paid && !!recupSet[x.order_id];
+      if(f==="recompra") return paid && !!recomSet[custKey(x)];
       if(f==="porenviar") return paid && (k==="accion"||k==="atrasado");
       if(f==="atrasado") return paid && k==="atrasado";
       if(f==="enviado") return k==="enviado";
       if(f==="entregado") return k==="entregado";
       return true; }
-    var q = pedBusca.trim().toLowerCase();
+    function noAcc(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+    var q = noAcc(pedBusca.trim());
     var vista = P.filter(function(x){
       if(!match(x, pedFiltro)) return false;
-      if(q){ var t=((x.nombre||"")+" "+(x.detalle||"")+" "+(x.comuna||"")+" "+(x.region||"")+" "+(x.email||"")+" "+(x.telefono||"")).toLowerCase(); if(t.indexOf(q)===-1) return false; }
+      if(q){ var t=noAcc((x.nombre||"")+" "+(x.detalle||"")+" "+(x.comuna||"")+" "+(x.region||"")+" "+(x.email||"")+" "+(x.telefono||"")); if(t.indexOf(q)===-1) return false; }
       return true;
     });
     if(cnt.atrasado>0 && pedFiltro!=="atrasado") h += '<div class="pedalert" id="pedAlert">🔴 Tienes <b>'+cnt.atrasado+'</b> pedido'+(cnt.atrasado>1?"s":"")+' atrasado'+(cnt.atrasado>1?"s":"")+' (pagados hace +24h sin enviar).<span>Ver</span></div>';
@@ -3170,8 +3139,10 @@
       c.addEventListener("click", function(){ pedFiltro=c.getAttribute("data-pf"); renderPedidos(); });
     });
     var al=$("pedAlert"); if(al) al.addEventListener("click", function(){ pedFiltro="atrasado"; renderPedidos(); });
-    var kr=$("kpiRecompra"); if(kr) kr.addEventListener("click", openRecompra);
-    var ku=$("kpiRecup"); if(ku) ku.addEventListener("click", openRecuperados);
+    Array.prototype.forEach.call(box.querySelectorAll(".prodkpi[data-filter]"), function(t){
+      t.addEventListener("click", function(){ pedFiltro=t.getAttribute("data-filter"); renderPedidos();
+        var tw=$("pedidosBox") && $("pedidosBox").querySelector(".tablewrap"); if(tw) tw.scrollIntoView({behavior:"smooth",block:"nearest"}); });
+    });
     // clic en el badge de estado = avanzar al siguiente estado del ciclo
     Array.prototype.forEach.call(box.querySelectorAll("[data-cycle]"), function(b){
       b.addEventListener("click", function(e){ e.stopPropagation();
