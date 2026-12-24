@@ -3051,6 +3051,7 @@
     var nTot=P.length, nPag=0, pagTot=0, abTot=0;
     var cnt={porenviar:0, atrasado:0, enviado:0, entregado:0, nopagado:0};
     var custData={};   // clientes pagados por identidad (email>teléfono>rut), para recompra
+    var custPaidLast={}, pendings=[];   // para tasa de recuperación de carritos
     function custKey(x){
       var e=(x.email||"").trim().toLowerCase(); if(e) return "e:"+e;
       var t=(x.telefono||"").replace(/\D/g,""); if(t.length>=8) return "t:"+t.slice(-8);
@@ -3058,20 +3059,24 @@
       return null;
     }
     P.forEach(function(x){
-      var paid = x.estado==="pagado";
+      var paid = x.estado==="pagado", ck=custKey(x), w=pedWhen(x);
       if(paid){ nPag++; pagTot+=Number(x.total)||0; var k=pedEstado(x).k;
         if(k==="accion"||k==="atrasado") cnt.porenviar++;
         if(k==="atrasado") cnt.atrasado++;
         if(k==="enviado") cnt.enviado++;
         if(k==="entregado") cnt.entregado++;
-        var ck=custKey(x);
         if(ck){ var cd=custData[ck]||(custData[ck]={nombre:"", n:0, total:0, last:null, comuna:x.comuna||"", contacto:(x.email||x.telefono||"")});
           cd.n++; cd.total+=Number(x.total)||0; if(x.nombre && !cd.nombre) cd.nombre=x.nombre;
-          var w=pedWhen(x); if(w && (!cd.last||w>cd.last)) cd.last=w; }
-      } else { cnt.nopagado++; abTot+=Number(x.total)||0; }
+          if(w && (!cd.last||w>cd.last)) cd.last=w;
+          if(w && (!custPaidLast[ck]||w>custPaidLast[ck])) custPaidLast[ck]=w; }
+      } else { cnt.nopagado++; abTot+=Number(x.total)||0; pendings.push({ck:ck, ts:w}); }
     });
     var ticket = nPag>0 ? Math.round(pagTot/nPag) : 0;
     var conv = nTot>0 ? Math.round(nPag/nTot*100) : 0;
+    // carritos abandonados cuyo mismo cliente pagó otra compra después = recuperados
+    var recuperados=0;
+    pendings.forEach(function(p){ if(p.ck){ var lp=custPaidLast[p.ck]; if(lp && (!p.ts || lp>p.ts)) recuperados++; } });
+    var tasaRecup = cnt.nopagado>0 ? Math.round(recuperados/cnt.nopagado*100) : 0;
     var clientesId = Object.keys(custData).length;
     RECOMPRA = Object.keys(custData).map(function(k){ return custData[k]; })
                  .filter(function(c){ return c.n>=2; })
@@ -3085,6 +3090,7 @@
       + '<div class="prodkpi'+(recurrentes>0?" clickable":"")+'"'+(recurrentes>0?' id="kpiRecompra" title="Ver quién repite"':"")+'><div class="k">Tasa de recompra</div><div class="v">'+recompra+'%</div><div class="s">'+recurrentes+" de "+clientesId+" clientes repiten"+(recurrentes>0?' <span class="kpiarrow">· ver →</span>':"")+'</div></div>'
       + kpi("Tasa de conversión", conv+"%", nPag+" de "+nTot+" carritos pagados", "")
       + kpi("Carritos abandonados", clp(abTot), cnt.nopagado+" sin pagar", "")
+      + kpi("Tasa de recuperación", tasaRecup+"%", recuperados+" de "+cnt.nopagado+" volvieron y pagaron", "")
       + kpi("Por enviar", cnt.porenviar, "esperando despacho", "")
       + kpi("Atrasados", cnt.atrasado, "+24h sin enviar", cnt.atrasado>0?"alert":"")
       + '</div>';
