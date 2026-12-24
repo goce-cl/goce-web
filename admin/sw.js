@@ -1,7 +1,7 @@
 /* GOCE Admin — service worker (PWA offline shell).
    OJO privacidad/seguridad: NUNCA se cachea /api/ (datos token-gated del negocio).
    Solo se cachea el "cascarón" (HTML + íconos + manifest) para que abra sin conexión. */
-const CACHE = "goce-admin-v3";
+const CACHE = "goce-admin-v4";
 const SHELL = [
   "/admin",
   "/admin/manifest.webmanifest",
