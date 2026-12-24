@@ -293,6 +293,9 @@
   .prodkpi .k{font-size:12px;color:var(--dim);font-weight:600}
   .prodkpi .v{font-size:26px;font-weight:800;margin-top:4px}
   .prodkpi .s{font-size:12px;color:var(--dim);margin-top:2px}
+  .prodkpi.clickable{cursor:pointer;transition:box-shadow .12s,transform .12s}
+  .prodkpi.clickable:hover{box-shadow:0 4px 16px rgba(0,0,0,.1);transform:translateY(-1px)}
+  .prodkpi .kpiarrow{color:var(--accent);font-weight:700}
   .sabor{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
   .sabor h3{margin:0 0 12px}
   .sbar{display:flex;height:26px;border-radius:999px;overflow:hidden;margin-bottom:10px}
@@ -2940,7 +2943,7 @@
   }
 
   // ===================== PEDIDOS (tienda web) =====================
-  var PEDIDOS = null, pedLoading = false, pedFiltro = "todos", pedBusca = "", FULFILL = {}, pedSel = {}, pedVistaOids = [];
+  var PEDIDOS = null, pedLoading = false, pedFiltro = "todos", pedBusca = "", FULFILL = {}, pedSel = {}, pedVistaOids = [], RECOMPRA = [];
   var HIST_DIAS = 10;   // pedidos pagados más viejos que esto y sin datos se asumen entregados (histórico)
   function cargarPedidos(){
     if(pedLoading) return; pedLoading = true;
@@ -3022,13 +3025,32 @@
   }
   function pedFechaTxt(iso){ try{ var d=new Date(iso); var o=pedFechaCL(d); return o.f+(o.h?" "+o.h:""); }catch(e){ return esc(String(iso||"")); } }
   function pedByOid(o){ for(var i=0;i<(PEDIDOS||[]).length;i++){ if(PEDIDOS[i].order_id===o) return PEDIDOS[i]; } return null; }
+  function openRecompra(){
+    var old=document.getElementById("pdover"); if(old) old.remove();
+    var list=RECOMPRA||[];
+    var rows = list.length ? list.map(function(c){
+      var meta=[c.n+" compras"];
+      if(c.last) meta.push("última "+pedFechaCL(c.last).f);
+      if(c.comuna) meta.push(c.comuna);
+      return '<div class="pdrow"><span class="pdt"><b>'+esc(c.nombre||"—")+'</b><div class="submeta">'+esc(meta.join(" · "))+'</div></span><span class="pdm">'+clp(c.total)+'</span></div>';
+    }).join("") : '<div class="pdempty">Aún no hay clientes que repitan.</div>';
+    var totGasto = list.reduce(function(s,c){ return s+(c.total||0); }, 0);
+    var el=document.createElement("div"); el.className="pdover"; el.id="pdover";
+    el.innerHTML='<div class="pdbox"><div class="pdhead"><div><b>Clientes que repiten</b><span class="pdper"> · '+list.length+' cliente'+(list.length===1?"":"s")+'</span></div><button class="pdx" id="pdx" aria-label="Cerrar">✕</button></div>'
+      +'<div class="pdlist">'+rows+'</div>'
+      +'<div class="pdtot"><span>Gastado por los que repiten</span><span class="pos">'+clp(totGasto)+'</span></div></div>';
+    el.addEventListener("click", function(ev){ if(ev.target===el || ev.target.id==="pdx") el.remove(); });
+    function onEsc(ev){ if(ev.key==="Escape"){ var o=document.getElementById("pdover"); if(o) o.remove(); document.removeEventListener("keydown", onEsc); } }
+    document.addEventListener("keydown", onEsc);
+    document.body.appendChild(el);
+  }
   function renderPedidos(){
     var box=$("pedidosBox"); if(!box || !PEDIDOS) return;
     var P = PEDIDOS.slice();
     P.sort(function(a,b){ var da=pedWhen(a), db=pedWhen(b); return (db?db.getTime():0)-(da?da.getTime():0); });
     var nTot=P.length, nPag=0, pagTot=0, abTot=0;
     var cnt={porenviar:0, atrasado:0, enviado:0, entregado:0, nopagado:0};
-    var custMap={};   // clientes pagados por identidad (email>teléfono>rut), para recompra
+    var custData={};   // clientes pagados por identidad (email>teléfono>rut), para recompra
     function custKey(x){
       var e=(x.email||"").trim().toLowerCase(); if(e) return "e:"+e;
       var t=(x.telefono||"").replace(/\D/g,""); if(t.length>=8) return "t:"+t.slice(-8);
@@ -3042,19 +3064,25 @@
         if(k==="atrasado") cnt.atrasado++;
         if(k==="enviado") cnt.enviado++;
         if(k==="entregado") cnt.entregado++;
-        var ck=custKey(x); if(ck) custMap[ck]=(custMap[ck]||0)+1;
+        var ck=custKey(x);
+        if(ck){ var cd=custData[ck]||(custData[ck]={nombre:"", n:0, total:0, last:null, comuna:x.comuna||"", contacto:(x.email||x.telefono||"")});
+          cd.n++; cd.total+=Number(x.total)||0; if(x.nombre && !cd.nombre) cd.nombre=x.nombre;
+          var w=pedWhen(x); if(w && (!cd.last||w>cd.last)) cd.last=w; }
       } else { cnt.nopagado++; abTot+=Number(x.total)||0; }
     });
     var ticket = nPag>0 ? Math.round(pagTot/nPag) : 0;
     var conv = nTot>0 ? Math.round(nPag/nTot*100) : 0;
-    var clientesId = Object.keys(custMap).length;
-    var recurrentes = 0; for(var ck in custMap){ if(custMap[ck]>=2) recurrentes++; }
+    var clientesId = Object.keys(custData).length;
+    RECOMPRA = Object.keys(custData).map(function(k){ return custData[k]; })
+                 .filter(function(c){ return c.n>=2; })
+                 .sort(function(a,b){ return (b.n-a.n) || (b.total-a.total); });
+    var recurrentes = RECOMPRA.length;
     var recompra = clientesId>0 ? Math.round(recurrentes/clientesId*100) : 0;
     function kpi(k,v,s,cls){ return '<div class="prodkpi '+(cls||"")+'"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>'; }
     var h='<div class="prodkpis">'
       + kpi("Pedidos pagados", nPag, clp(pagTot)+" vendido", "")
       + kpi("Ticket promedio", clp(ticket), "por pedido pagado", "")
-      + kpi("Tasa de recompra", recompra+"%", recurrentes+" de "+clientesId+" clientes repiten", "")
+      + '<div class="prodkpi'+(recurrentes>0?" clickable":"")+'"'+(recurrentes>0?' id="kpiRecompra" title="Ver quién repite"':"")+'><div class="k">Tasa de recompra</div><div class="v">'+recompra+'%</div><div class="s">'+recurrentes+" de "+clientesId+" clientes repiten"+(recurrentes>0?' <span class="kpiarrow">· ver →</span>':"")+'</div></div>'
       + kpi("Tasa de conversión", conv+"%", nPag+" de "+nTot+" carritos pagados", "")
       + kpi("Carritos abandonados", clp(abTot), cnt.nopagado+" sin pagar", "")
       + kpi("Por enviar", cnt.porenviar, "esperando despacho", "")
@@ -3107,6 +3135,7 @@
       c.addEventListener("click", function(){ pedFiltro=c.getAttribute("data-pf"); renderPedidos(); });
     });
     var al=$("pedAlert"); if(al) al.addEventListener("click", function(){ pedFiltro="atrasado"; renderPedidos(); });
+    var kr=$("kpiRecompra"); if(kr) kr.addEventListener("click", openRecompra);
     // clic en el badge de estado = avanzar al siguiente estado del ciclo
     Array.prototype.forEach.call(box.querySelectorAll("[data-cycle]"), function(b){
       b.addEventListener("click", function(e){ e.stopPropagation();
