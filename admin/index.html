@@ -210,6 +210,38 @@
   .pfbtn.ent{background:linear-gradient(180deg,#3b82f6,#1b64da);color:#fff;border-color:transparent}
   .pfbtn.env:hover,.pfbtn.ok:hover,.pfbtn.ent:hover{filter:brightness(1.05);background-image:linear-gradient(180deg,#34a853,#1a7f37)}
   .pfbtn.ghost{color:var(--dim);font-weight:600}
+  /* tinte de fila completa según estado */
+  tr.pedrow td:first-child{box-shadow:inset 3px 0 0 var(--rowc,transparent)}
+  tr.pedrow.row-gris{--rowc:#c9ced4;background:#fbfbfc}
+  tr.pedrow.row-blanco{--rowc:#8a93a0;background:#fff}
+  tr.pedrow.row-rojo{--rowc:#e0503a;background:#fef5f4}
+  tr.pedrow.row-verde{--rowc:#3aa75a;background:#f2f9f4}
+  tr.pedrow.row-azul{--rowc:#3f82e6;background:#f2f7fe}
+  tr.pedrow:hover{filter:brightness(.986)}
+  tr.pedrow.sel{background:#eaf1fb !important}
+  tr.pedrow.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+  /* checkbox de selección */
+  td.c-sel{width:36px;text-align:center;vertical-align:middle;padding-left:16px}
+  .pcheck{width:17px;height:17px;cursor:pointer;accent-color:var(--accent);margin:0}
+  /* botón rápido en la fila (sin abrir) */
+  td.c-act{width:118px;text-align:right;vertical-align:middle;white-space:nowrap}
+  .pquick{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;color:var(--txt);transition:filter .12s}
+  .pquick.env,.pquick.ret{background:#1a7f37;color:#fff;border-color:transparent}
+  .pquick.ent{background:#1b64da;color:#fff;border-color:transparent}
+  .pquick:hover{filter:brightness(1.08)}
+  .pquick.undo{color:var(--dim);font-weight:600;padding:6px 10px}
+  /* barra flotante de acciones en lote */
+  .pbulk{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:80;display:none;
+    align-items:center;gap:12px;background:#15181c;color:#fff;border-radius:14px;padding:11px 14px 11px 18px;
+    box-shadow:0 10px 34px rgba(10,12,16,.4)}
+  .pbulk.on{display:flex}
+  .pbulk b{font-size:14px;white-space:nowrap}
+  .pbulk button{border:0;border-radius:9px;padding:9px 14px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .pbulk .bEnv{background:#34a853;color:#fff}
+  .pbulk .bEnt{background:#3b82f6;color:#fff}
+  .pbulk .bClr{background:transparent;color:#aeb6c0;padding:9px 8px}
+  .selall{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);cursor:pointer;font-weight:600;user-select:none}
+  .selall input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
 
   /* P&L resultado */
   .pnl{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:540px;box-shadow:var(--shadow)}
@@ -449,10 +481,11 @@
     table.ptab thead{display:none}
     table.ptab, table.ptab tbody{display:block}
     table.ptab tr.pedrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;
-      grid-template-areas:"est cli tot" "fch prod tot";gap:3px 10px;align-items:center;
-      padding:12px 14px;border-bottom:1px solid var(--line-soft);cursor:pointer}
+      grid-template-areas:"sel est tot" "sel cli tot" "sel fch act" "sel prod act";gap:3px 10px;align-items:center;
+      padding:12px 14px 12px 12px;border-bottom:1px solid var(--line-soft);cursor:pointer}
     table.ptab tr.pedrow td{display:block;border:0;padding:0;white-space:normal}
     table.ptab tr.pedrow td.arrow{display:none}
+    table.ptab tr.pedrow td.c-sel{grid-area:sel;align-self:center;width:auto;padding:0 2px 0 0}
     table.ptab td.c-est{grid-area:est}
     table.ptab td.c-cli{grid-area:cli;font-weight:700;font-size:14.5px;line-height:1.3}
     table.ptab td.c-cli .submeta{font-weight:500}
@@ -460,6 +493,7 @@
     table.ptab td.c-fecha .submeta{display:inline;margin-left:5px}
     table.ptab td.c-prod{grid-area:prod;color:var(--dim);font-size:12.5px}
     table.ptab tr.pedrow td.c-entrega{display:none}
+    table.ptab tr.pedrow td.c-act{grid-area:act;align-self:end;width:auto;text-align:right}
     table.ptab td.c-tot{grid-area:tot;align-self:center;text-align:right;font-size:17px;font-weight:800;white-space:nowrap}
     table.ptab tr.peddet{display:block;border-bottom:1px solid var(--line-soft)}
     table.ptab tr.peddet td{display:block;width:auto;padding:0}
@@ -2923,7 +2957,7 @@
   }
 
   // ===================== PEDIDOS (tienda web) =====================
-  var PEDIDOS = null, pedLoading = false, pedFiltro = "todos", pedBusca = "", FULFILL = {};
+  var PEDIDOS = null, pedLoading = false, pedFiltro = "todos", pedBusca = "", FULFILL = {}, pedSel = {}, pedVistaOids = [];
   var HIST_DIAS = 10;   // pedidos pagados más viejos que esto y sin datos se asumen entregados (histórico)
   function cargarPedidos(){
     if(pedLoading) return; pedLoading = true;
@@ -2961,6 +2995,32 @@
       .then(function(r){ return r.json(); }).then(function(d){
         if(d && d.ok){ FULFILL[oid] = d.entry || undefined; if(!d.entry) delete FULFILL[oid]; renderPedidos(); }
       });
+  }
+  // marca en LOTE (varios order_ids en un solo request)
+  function fulfillSetBulk(oids, payload){
+    if(!oids || !oids.length) return;
+    var body = Object.assign({ order_ids: oids }, payload);
+    fetch(API + "?action=fulfill_set", { method:"POST", headers: Object.assign({ "Content-Type":"application/json" }, auth()), body: JSON.stringify(body) })
+      .then(function(r){ return r.json(); }).then(function(d){
+        if(d && d.ok && d.entries){ Object.keys(d.entries).forEach(function(o){ if(d.entries[o]) FULFILL[o]=d.entries[o]; else delete FULFILL[o]; }); pedSel={}; renderPedidos(); }
+      });
+  }
+  function pedByOid(o){ for(var i=0;i<(PEDIDOS||[]).length;i++){ if(PEDIDOS[i].order_id===o) return PEDIDOS[i]; } return null; }
+  // acción rápida que corresponde a cada estado (botón en la fila, sin abrir)
+  function pedQuick(x, st){
+    if(st.k==="accion" || st.k==="atrasado"){
+      if(x.envio==="retiro") return { cls:"ret", act:"ret", txt:"✅ Retirado" };
+      return { cls:"env", act:"env", txt:"📦 Enviar" };
+    }
+    if(st.k==="enviado") return { cls:"ent", act:"ent", txt:"🔵 Entregar" };
+    if(st.k==="entregado" && !st.hist) return { cls:"undo", act:"unent", txt:"↩︎" };
+    return null;
+  }
+  function pedSyncBulk(){
+    var bar=$("pedBulk"); if(!bar) return;
+    var n=Object.keys(pedSel).length;
+    bar.classList.toggle("on", n>0);
+    var nb=$("pedBulkN"); if(nb) nb.textContent = n+" seleccionado"+(n>1?"s":"");
   }
   // fecha del pedido: paid_at si está pagado; si no, el timestamp que lleva el order_id (GOCE-<ms>-...)
   function pedWhen(o){ if(o.paid_at) return new Date(o.paid_at); var m=/GOCE-(\d+)/.exec(o.order_id||""); return m ? new Date(+m[1]) : null; }
@@ -3038,41 +3098,79 @@
       return true;
     });
     if(cnt.atrasado>0 && pedFiltro!=="atrasado") h += '<div class="pedalert" id="pedAlert">🔴 Tienes <b>'+cnt.atrasado+'</b> pedido'+(cnt.atrasado>1?"s":"")+' atrasado'+(cnt.atrasado>1?"s":"")+' (pagados hace +24h sin enviar).<span>Ver</span></div>';
-    h += '<div class="tablewrap"><div class="thead"><h3>Pedidos de la web</h3><span class="mini">'+vista.length+((q||pedFiltro!=="todos")?(" de "+nTot):" pedidos")+' · toca uno para ver todo</span></div>'
-      + '<div class="scroll"><table class="ptab"><thead><tr><th></th><th>Fecha</th><th>Estado</th><th>Cliente</th><th>Productos</th><th>Entrega</th><th class="r">Total</th></tr></thead><tbody>';
-    if(!vista.length){ h += '<tr><td colspan="7" class="mini" style="padding:16px;text-align:center">Sin pedidos para este filtro.</td></tr>'; }
+    pedVistaOids = vista.map(function(x){ return x.order_id; });
+    var allSel = pedVistaOids.length>0 && pedVistaOids.every(function(o){ return pedSel[o]; });
+    h += '<div class="tablewrap"><div class="thead"><h3>Pedidos de la web</h3>'
+      + '<label class="selall"><input type="checkbox" id="pedSelAll"'+(allSel?" checked":"")+'> Seleccionar todos</label>'
+      + '<span class="mini">'+vista.length+((q||pedFiltro!=="todos")?(" de "+nTot):" pedidos")+'</span></div>'
+      + '<div class="scroll"><table class="ptab"><thead><tr><th class="c-sel"></th><th></th><th>Fecha</th><th>Estado</th><th>Cliente</th><th>Productos</th><th class="r">Total</th><th>Acción</th></tr></thead><tbody>';
+    if(!vista.length){ h += '<tr><td colspan="8" class="mini" style="padding:16px;text-align:center">Sin pedidos para este filtro.</td></tr>'; }
     vista.forEach(function(x, i){
       var w=pedWhen(x), fh=w?pedFechaCL(w):{f:"?",h:""};
       var pagado = x.estado==="pagado";
       var st = pedEstado(x);
+      var oid = esc(x.order_id||"");
+      var sel = !!pedSel[x.order_id];
       var badge = '<span class="pst pst-'+st.c+'">'+esc(st.lab)+'</span>';
-      var entrega = (x.envio==="retiro") ? '<span class="pent">🏪 Retiro</span>' : '<span class="pent">📦 Despacho</span>';
-      var cli = '<div class="pname">'+esc(x.nombre||"—")+'</div>' + ((x.comuna||x.region)?'<div class="submeta">'+esc([x.comuna,x.region].filter(Boolean).join(", "))+'</div>':"");
-      h += '<tr class="pedrow" data-pi="'+i+'" style="cursor:pointer">'
+      var entIco = (x.envio==="retiro")?"🏪":"📦";
+      var sub = [x.comuna,x.region].filter(Boolean).join(", ") || (x.envio==="retiro"?"Retiro en tienda":"Despacho");
+      var cli = '<div class="pname">'+esc(x.nombre||"—")+'</div><div class="submeta">'+entIco+' '+esc(sub)+'</div>';
+      var q2 = pedQuick(x, st);
+      var qbtn = q2 ? '<button class="pquick '+q2.cls+'" data-fq="'+q2.act+'|'+oid+'" onclick="event.stopPropagation()">'+q2.txt+'</button>' : '';
+      h += '<tr class="pedrow row-'+st.c+(sel?' sel':'')+'" data-pi="'+i+'" style="cursor:pointer">'
+        + '<td class="c-sel"><input type="checkbox" class="pcheck" data-sel="'+oid+'"'+(sel?" checked":"")+' onclick="event.stopPropagation()"></td>'
         + '<td class="arrow" data-arrow="'+i+'">▸</td>'
         + '<td class="c-fecha">'+fh.f+(fh.h?'<div class="submeta">'+fh.h+'</div>':"")+'</td>'
         + '<td class="c-est">'+badge+'</td>'
         + '<td class="c-cli">'+cli+'</td>'
         + '<td class="c-prod">'+esc(x.detalle||"")+'</td>'
-        + '<td class="c-entrega">'+entrega+'</td>'
-        + '<td class="c-tot r" style="'+(pagado?"color:var(--ok)":"color:var(--dim)")+'">'+clp(Number(x.total)||0)+'</td></tr>'
-        + '<tr class="peddet" data-pd="'+i+'" style="display:none"><td colspan="7">'+pedDet(x)+'</td></tr>';
+        + '<td class="c-tot r" style="'+(pagado?"color:var(--ok)":"color:var(--dim)")+'">'+clp(Number(x.total)||0)+'</td>'
+        + '<td class="c-act">'+qbtn+'</td></tr>'
+        + '<tr class="peddet" data-pd="'+i+'" style="display:none"><td colspan="8">'+pedDet(x)+'</td></tr>';
     });
     h += '</tbody></table></div></div>';
+    h += '<div class="pbulk" id="pedBulk"><b id="pedBulkN">0 seleccionados</b>'
+      + '<button class="bEnv" id="pedBulkEnv">📦 Marcar enviados</button>'
+      + '<button class="bEnt" id="pedBulkEnt">🔵 Marcar entregados</button>'
+      + '<button class="bClr" id="pedBulkClr">✕</button></div>';
     box.innerHTML = h;
+    pedSyncBulk();
     Array.prototype.forEach.call(document.querySelectorAll("#ped-chips .chip"), function(c){
-      c.addEventListener("click", function(){ pedFiltro=c.getAttribute("data-pf"); renderPedidos(); });
+      c.addEventListener("click", function(){ pedSel={}; pedFiltro=c.getAttribute("data-pf"); renderPedidos(); });
     });
-    var al=$("pedAlert"); if(al) al.addEventListener("click", function(){ pedFiltro="atrasado"; renderPedidos(); });
-    Array.prototype.forEach.call(box.querySelectorAll("[data-fa]"), function(btn){
+    var al=$("pedAlert"); if(al) al.addEventListener("click", function(){ pedSel={}; pedFiltro="atrasado"; renderPedidos(); });
+    // botones de acción (detalle + fila rápida comparten mapeo)
+    Array.prototype.forEach.call(box.querySelectorAll("[data-fa],[data-fq]"), function(btn){
       btn.addEventListener("click", function(e){ e.stopPropagation();
-        var s=btn.getAttribute("data-fa"), i=s.indexOf("|"), act=s.slice(0,i), oid=s.slice(i+1);
+        var s=btn.getAttribute("data-fa")||btn.getAttribute("data-fq"), i=s.indexOf("|"), act=s.slice(0,i), oid=s.slice(i+1);
         if(act==="env") fulfillSet(oid,{enviado:true});
         else if(act==="ent"||act==="ret") fulfillSet(oid,{entregado:true});
         else if(act==="unenv") fulfillSet(oid,{enviado:false});
         else if(act==="unent") fulfillSet(oid,{entregado:false});
       });
     });
+    // checkboxes de selección
+    Array.prototype.forEach.call(box.querySelectorAll("[data-sel]"), function(cb){
+      cb.addEventListener("change", function(e){ e.stopPropagation();
+        var o=cb.getAttribute("data-sel");
+        if(cb.checked) pedSel[o]=1; else delete pedSel[o];
+        var tr=cb.closest("tr.pedrow"); if(tr) tr.classList.toggle("sel", cb.checked);
+        var sa2=$("pedSelAll"); if(sa2) sa2.checked = pedVistaOids.length>0 && pedVistaOids.every(function(z){ return pedSel[z]; });
+        pedSyncBulk();
+      });
+    });
+    var sa=$("pedSelAll"); if(sa) sa.addEventListener("change", function(){
+      if(sa.checked) pedVistaOids.forEach(function(o){ pedSel[o]=1; }); else pedVistaOids.forEach(function(o){ delete pedSel[o]; });
+      renderPedidos();
+    });
+    // barra de lote
+    var bEnv=$("pedBulkEnv"); if(bEnv) bEnv.onclick=function(){
+      var oids=Object.keys(pedSel).filter(function(o){ var x=pedByOid(o); return x && x.envio!=="retiro"; });
+      if(!oids.length){ alert("Selecciona pedidos por despacho para marcarlos enviados."); return; }
+      fulfillSetBulk(oids,{enviado:true});
+    };
+    var bEnt=$("pedBulkEnt"); if(bEnt) bEnt.onclick=function(){ fulfillSetBulk(Object.keys(pedSel),{entregado:true}); };
+    var bClr=$("pedBulkClr"); if(bClr) bClr.onclick=function(){ pedSel={}; renderPedidos(); };
     Array.prototype.forEach.call(box.querySelectorAll(".pedrow"), function(rowEl){
       rowEl.addEventListener("click", function(){
         var i = rowEl.getAttribute("data-pi");

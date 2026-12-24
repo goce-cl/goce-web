@@ -655,21 +655,28 @@ module.exports = async (req, res) => {
     return;
   }
   // --- fulfill_set: marca enviado/entregado a mano desde el panel. POST token. ---
-  //     body { order_id, enviado:bool?, entregado:bool? }  (true = marca ahora; false = deshace)
+  //     body { order_id | order_ids:[], enviado:bool?, entregado:bool? }  (true = marca ahora; false = deshace)
   if (action === "fulfill_set") {
     if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
-    const oid = String((body && body.order_id) || "").slice(0, 80);
-    if (!oid) { res.status(200).json({ ok: false, error: "sin-order_id" }); return; }
+    let oids = [];
+    if (Array.isArray(body && body.order_ids)) oids = body.order_ids.map(x => String(x || "").slice(0, 80)).filter(Boolean);
+    else if (body && body.order_id) oids = [String(body.order_id).slice(0, 80)];
+    oids = oids.slice(0, 500);
+    if (!oids.length) { res.status(200).json({ ok: false, error: "sin-order_id" }); return; }
     let fulfill = {};
     try { const raw = await sbGet("admin_fulfill"); if (raw) fulfill = JSON.parse(raw) || {}; } catch (e) {}
     const now = new Date().toISOString();
-    const e = fulfill[oid] || {};
-    if (body.enviado === true) e.env = e.env || now;
-    if (body.enviado === false) { delete e.env; }
-    if (body.entregado === true) { e.ent = now; if (!e.env) e.env = now; }
-    if (body.entregado === false) { delete e.ent; }
-    if (e.env || e.ent || e.trk) fulfill[oid] = e; else delete fulfill[oid];
-    try { await sbSet("admin_fulfill", JSON.stringify(fulfill)); res.status(200).json({ ok: true, order_id: oid, entry: fulfill[oid] || null }); }
+    const entries = {};
+    oids.forEach(oid => {
+      const e = fulfill[oid] || {};
+      if (body.enviado === true) e.env = e.env || now;
+      if (body.enviado === false) { delete e.env; }
+      if (body.entregado === true) { e.ent = now; if (!e.env) e.env = now; }
+      if (body.entregado === false) { delete e.ent; }
+      if (e.env || e.ent || e.trk) fulfill[oid] = e; else delete fulfill[oid];
+      entries[oid] = fulfill[oid] || null;
+    });
+    try { await sbSet("admin_fulfill", JSON.stringify(fulfill)); res.status(200).json({ ok: true, n: oids.length, entries: entries, order_id: oids[0], entry: entries[oids[0]] }); }
     catch (err) { res.status(200).json({ ok: false, error: String(err.message || err) }); }
     return;
   }
