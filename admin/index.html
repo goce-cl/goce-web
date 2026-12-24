@@ -3026,8 +3026,15 @@
     var box=$("pedidosBox"); if(!box || !PEDIDOS) return;
     var P = PEDIDOS.slice();
     P.sort(function(a,b){ var da=pedWhen(a), db=pedWhen(b); return (db?db.getTime():0)-(da?da.getTime():0); });
-    var nTot=P.length, nPag=0, pagTot=0;
+    var nTot=P.length, nPag=0, pagTot=0, abTot=0;
     var cnt={porenviar:0, atrasado:0, enviado:0, entregado:0, nopagado:0};
+    var custMap={};   // clientes pagados por identidad (email>teléfono>rut), para recompra
+    function custKey(x){
+      var e=(x.email||"").trim().toLowerCase(); if(e) return "e:"+e;
+      var t=(x.telefono||"").replace(/\D/g,""); if(t.length>=8) return "t:"+t.slice(-8);
+      var r=(x.rut||"").replace(/[^0-9kK]/g,"").toLowerCase(); if(r) return "r:"+r;
+      return null;
+    }
     P.forEach(function(x){
       var paid = x.estado==="pagado";
       if(paid){ nPag++; pagTot+=Number(x.total)||0; var k=pedEstado(x).k;
@@ -3035,11 +3042,21 @@
         if(k==="atrasado") cnt.atrasado++;
         if(k==="enviado") cnt.enviado++;
         if(k==="entregado") cnt.entregado++;
-      } else cnt.nopagado++;
+        var ck=custKey(x); if(ck) custMap[ck]=(custMap[ck]||0)+1;
+      } else { cnt.nopagado++; abTot+=Number(x.total)||0; }
     });
+    var ticket = nPag>0 ? Math.round(pagTot/nPag) : 0;
+    var conv = nTot>0 ? Math.round(nPag/nTot*100) : 0;
+    var clientesId = Object.keys(custMap).length;
+    var recurrentes = 0; for(var ck in custMap){ if(custMap[ck]>=2) recurrentes++; }
+    var recompra = clientesId>0 ? Math.round(recurrentes/clientesId*100) : 0;
     function kpi(k,v,s,cls){ return '<div class="prodkpi '+(cls||"")+'"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>'; }
     var h='<div class="prodkpis">'
       + kpi("Pedidos pagados", nPag, clp(pagTot)+" vendido", "")
+      + kpi("Ticket promedio", clp(ticket), "por pedido pagado", "")
+      + kpi("Tasa de recompra", recompra+"%", recurrentes+" de "+clientesId+" clientes repiten", "")
+      + kpi("Tasa de conversión", conv+"%", nPag+" de "+nTot+" carritos pagados", "")
+      + kpi("Carritos abandonados", clp(abTot), cnt.nopagado+" sin pagar", "")
       + kpi("Por enviar", cnt.porenviar, "esperando despacho", "")
       + kpi("Atrasados", cnt.atrasado, "+24h sin enviar", cnt.atrasado>0?"alert":"")
       + '</div>';
