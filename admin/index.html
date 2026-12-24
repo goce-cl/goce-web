@@ -159,7 +159,7 @@
   /* ---------- PEDIDOS (tabla profesional) ---------- */
   #pane-pedidos table.ptab{min-width:0;width:100%;font-size:13px;table-layout:auto}
   table.ptab thead th{padding:13px 12px;background:#fafbfc;border-bottom:1px solid var(--line)}
-  table.ptab tbody td{padding:14px 12px;vertical-align:top}
+  table.ptab tbody td{padding:14px 12px;vertical-align:middle}
   table.ptab td.arrow,table.ptab thead th:first-child{width:22px;padding-left:14px;padding-right:2px;text-align:center;color:#c7ccd2;vertical-align:middle;font-size:11px}
   table.ptab tr.pedrow{transition:background .12s}
   table.ptab td.c-fecha{white-space:nowrap;color:var(--txt);font-weight:600;vertical-align:middle}
@@ -212,6 +212,7 @@
   /* tinte de fila completa según estado (color notorio) */
   tr.pedrow td:first-child{box-shadow:inset 4px 0 0 var(--rowc,transparent)}
   tr.pedrow.row-blanco{--rowc:#b7bec8;background:#fff}
+  tr.pedrow.row-gris{--rowc:#aab0b8;background:#eef0f2}
   tr.pedrow.row-rojo{--rowc:#e0503a;background:#fbe3de}
   tr.pedrow.row-verde{--rowc:#2f9e4f;background:#e4f4e9}
   tr.pedrow.row-azul{--rowc:#3f82e6;background:#e3eefc}
@@ -3072,7 +3073,8 @@
       var entIco = (x.envio==="retiro")?"🏪":"📦";
       var sub = [x.comuna,x.region].filter(Boolean).join(", ") || (x.envio==="retiro"?"Retiro en tienda":"Despacho");
       var cli = '<div class="pname">'+esc(x.nombre||"—")+'</div><div class="submeta">'+entIco+' '+esc(sub)+'</div>';
-      h += '<tr class="pedrow row-'+st.c+'" data-pi="'+i+'" style="cursor:pointer">'
+      var rowc = pagado ? st.c : "gris";   // no pagado = fila gris completa
+      h += '<tr class="pedrow row-'+rowc+'" data-pi="'+i+'" style="cursor:pointer">'
         + '<td class="arrow" data-arrow="'+i+'">▸</td>'
         + '<td class="c-fecha">'+fh.f+(fh.h?'<div class="submeta">'+fh.h+'</div>':"")+'</td>'
         + '<td class="c-est">'+badge+'</td>'
